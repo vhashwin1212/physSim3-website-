@@ -17,7 +17,7 @@ with st.sidebar:
     t_end = st.slider("Time to simulate (s)", 1.0, 30.0, 10.0, 0.5)
 
 # ------------------------------------------------------------------
-# Collision time: ball 1 must be moving toward ball 2 and start behind it
+# Physics
 # ------------------------------------------------------------------
 rel = u1 - u2                          # closing speed (positive = approaching)
 collide = (rel > 0) and (x2_0 > x1_0)
@@ -43,6 +43,67 @@ else:
     x1 = x1_0 + u1 * t
     x2 = x2_0 + u2 * t
     KE = np.full_like(t, 0.5 * m1 * u1**2 + 0.5 * m2 * u2**2)
+
+
+# ------------------------------------------------------------------
+# Diagram helper
+# ------------------------------------------------------------------
+def draw_state(ax, vels, masses, names, colors, title):
+    """Draw two balls at fixed schematic positions with velocity arrows."""
+    xs = [-1.0, 1.0]
+    ax.set_title(title, fontsize=11, fontweight="bold")
+    ax.axhline(0, color="gray", lw=1)
+    for x, v, m, name, col in zip(xs, vels, masses, names, colors):
+        r = 0.25 + 0.08 * np.sqrt(m)          # bigger mass -> bigger ball
+        ax.add_patch(plt.Circle((x, r), r, color=col, alpha=0.8))
+        ax.text(x, r, name, ha="center", va="center",
+                color="white", fontsize=12, fontweight="bold")
+        ax.text(x, -0.45, f"m = {m:g} kg", ha="center", fontsize=9)
+
+        # Velocity arrow above the ball, length proportional to speed
+        y_arrow = 2 * r + 0.35
+        L = 0.15 * v
+        if abs(v) > 1e-9:
+            ax.annotate("", xy=(x + L, y_arrow), xytext=(x, y_arrow),
+                        arrowprops=dict(arrowstyle="-|>", color=col, lw=2.5))
+        ax.text(x + L / 2, y_arrow + 0.25, f"v = {v:+.2f} m/s",
+                ha="center", fontsize=9, color=col)
+
+    ax.set_xlim(-2.2, 2.2)
+    ax.set_ylim(-0.8, 2.6)
+    ax.set_yticks([])
+    ax.set_xticks([])
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+
+
+# ------------------------------------------------------------------
+# Diagrams at the top
+# ------------------------------------------------------------------
+st.subheader("Diagrams")
+fig_d, (ax_b, ax_a) = plt.subplots(1, 2, figsize=(12, 3.8))
+names = ["1", "2"]
+colors = ["tab:blue", "tab:orange"]
+
+if collide:
+    draw_state(ax_b, [u1, u2], [m1, m2], names, colors,
+               "Just before collision")
+    draw_state(ax_a, [v1, v2], [m1, m2], names, colors,
+               "Just after collision")
+    ax_b.annotate("", xy=(0.0, 0.2), xytext=(-0.35, 0.2),
+                  arrowprops=dict(arrowstyle="->", color="gray", lw=1))
+else:
+    draw_state(ax_b, [u1, u2], [m1, m2], names, colors,
+               "Velocities (no collision)")
+    draw_state(ax_a, [u1, u2], [m1, m2], names, colors,
+               "No collision happens with these settings")
+    ax_a.text(0, 1.9, "Ball 1 must start behind ball 2 and move toward it",
+              ha="center", fontsize=8, color="gray")
+
+fig_d.suptitle("Schematic, not to scale. Arrow length shows speed; "
+               "ball size shows mass.", fontsize=9, y=0.02)
+fig_d.tight_layout()
+st.pyplot(fig_d)
 
 # ------------------------------------------------------------------
 # Plots
@@ -96,7 +157,8 @@ else:
 
     c1, c2, c3 = st.columns(3)
     c1.metric("Collision time (s)", f"{tc:.3f}")
-    c2.metric("Energy lost (%)", f"{100 * (1 - K1 / K0):.1f}" if K0 > 0 else "0.0")
+    c2.metric("Energy lost (%)",
+              f"{100 * (1 - K1 / K0):.1f}" if K0 > 0 else "0.0")
     c3.metric("Restitution check", f"{closing_after / closing_before:.3f}")
 
     st.caption("Momentum stays the same in every case. The restitution check "
