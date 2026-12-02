@@ -1,5 +1,6 @@
 import math
 import numpy as np
+import pandas as pd
 import matplotlib.pyplot as plt
 import streamlit as st
 
@@ -124,7 +125,7 @@ def quad_arc(x_start, vx_s, u, g, c, e, w=0.0, dt=QUAD_DT):
         vx2, vy2 = vx_c + 0.5 * dt * a1x, vy_c + 0.5 * dt * a1y
         a2x, a2y = acc(vx2, vy2)
 
-        vx3, vy3 = vx_c + 0.5 * dt * a2x, vy_c + 0.5 * dt * a2y
+        vx3, vy3 = vx_c + 0.5 * dt * a2x, vya_c + 0.5 * dt * a2y
         a3x, a3y = acc(vx3, vy3)
 
         vx4, vy4 = vx_c + dt * a3x, vy_c + dt * a3y
@@ -408,7 +409,19 @@ def cached_run(v0, angle, g_mult, e, k, c_q, w):
 def cached_scan_basic(v0, g_mult, e, k, w, step):
     g = g_mult * G_EARTH
     grid = np.arange(step, 90.0 + 1e-9, step)
-    vals = np.array([simulate_metrics(a, v0, g, e, k, w) for a in grid])
+
+    vals = []
+    progress = st.progress(
+        0.0,
+        text="Scanning launch angles for no-drag and linear-drag models...",
+    )
+
+    for idx, angle in enumerate(grid):
+        vals.append(simulate_metrics(angle, v0, g, e, k, w))
+        progress.progress((idx + 1) / len(grid))
+
+    progress.empty()
+    vals = np.array(vals)
 
     ang_r_nd, val_r_nd = best_from(vals, grid, 1)
     ang_h_nd, val_h_nd = best_from(vals, grid, 0)
@@ -422,6 +435,7 @@ def cached_scan_basic(v0, g_mult, e, k, w, step):
             min(90.0, ang_r_d + 1.0) + 1e-9,
             0.02,
         )
+
         fine_vals = np.array(
             [simulate_metrics(a, v0, g, e, k, w) for a in fine]
         )
@@ -452,9 +466,10 @@ def cached_scan_basic(v0, g_mult, e, k, w, step):
 def cached_scan_quad(v0, g_mult, e, c_q, w, step):
     g = g_mult * G_EARTH
     grid = np.arange(step, 90.0 + 1e-9, step)
-    q_apex, q_range = scan_quadratic(grid, v0, g, c_q, e, w)
 
+    q_apex, q_range = scan_quadratic(grid, v0, g, c_q, e, w)
     qv = np.column_stack([q_apex, q_range])
+
     ang_h_q, val_h_q = best_from(qv, grid, 0)
     ang_r_q, val_r_q = best_from(qv, grid, 1)
 
@@ -518,8 +533,32 @@ def big_card(col, title, color, total_range, first, n_bounces):
     )
 
 
+def annotate_landing(ax, x, label, color, slot):
+    """Place landing labels in alternating vertical slots."""
+    offsets = [22, 48, 74, 100]
+    offset = offsets[slot % len(offsets)]
+
+    ax.plot(x, 0, "s", color=color, ms=9, zorder=5)
+    ax.annotate(
+        label,
+        (x, 0),
+        textcoords="offset points",
+        xytext=(-10, offset),
+        ha="right",
+        fontsize=10,
+        color=color,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="round,pad=0.25",
+            fc="white",
+            ec=color,
+            alpha=0.85,
+        ),
+    )
+
+
 def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
-    fig, ax = plt.subplots(figsize=(10.5, 5.8))
+    fig, ax = plt.subplots(figsize=(9, 4.8), dpi=120)
     quad_on = c_q >= EPS
     vx0, vy0 = res["vx0"], res["vy0"]
 
@@ -610,45 +649,37 @@ def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
             zorder=6,
         )
 
-    # Final resting points
-    ax.plot(res["total_range_nd"], 0, "s", color=C_NONE, ms=9, zorder=5)
-    ax.annotate(
+    # Landing annotations
+    slot = 0
+
+    annotate_landing(
+        ax,
+        res["total_range_nd"],
         f"No drag: {res['n_bounces_nd']} bounces, "
         f"R = {res['total_range_nd']:.1f} m",
-        (res["total_range_nd"], 0),
-        textcoords="offset points",
-        xytext=(-10, 22),
-        ha="right",
-        fontsize=10,
-        color=C_NONE,
-        fontweight="bold",
+        C_NONE,
+        slot,
     )
+    slot += 1
 
-    ax.plot(res["total_range_drag"], 0, "s", color=C_LIN, ms=9, zorder=6)
-    ax.annotate(
+    annotate_landing(
+        ax,
+        res["total_range_drag"],
         f"Linear drag: {res['n_bounces_drag']} bounces, "
         f"R = {res['total_range_drag']:.1f} m",
-        (res["total_range_drag"], 0),
-        textcoords="offset points",
-        xytext=(-10, 48),
-        ha="right",
-        fontsize=10,
-        color=C_LIN,
-        fontweight="bold",
+        C_LIN,
+        slot,
     )
+    slot += 1
 
     if quad_on:
-        ax.plot(res["total_range_quad"], 0, "s", color=C_QUAD, ms=9, zorder=7)
-        ax.annotate(
+        annotate_landing(
+            ax,
+            res["total_range_quad"],
             f"Quadratic drag: {res['n_bounces_quad']} bounces, "
             f"R = {res['total_range_quad']:.1f} m",
-            (res["total_range_quad"], 0),
-            textcoords="offset points",
-            xytext=(-10, 74),
-            ha="right",
-            fontsize=10,
-            color=C_QUAD,
-            fontweight="bold",
+            C_QUAD,
+            slot,
         )
 
     ax.plot([], [], "^", color="gray", label="Apex of first flight")
@@ -681,7 +712,7 @@ def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
 
 
 def plot_critical(basic, quad, v0, w, k, c_q):
-    fig, ax = plt.subplots(figsize=(9.5, 5.8))
+    fig, ax = plt.subplots(figsize=(9, 4.8), dpi=120)
     grid, vals = basic["grid"], basic["vals"]
 
     ax.plot(grid, vals[:, 1], color=C_NONE, lw=2.2, label="Range R, no drag")
@@ -715,6 +746,7 @@ def plot_critical(basic, quad, v0, w, k, c_q):
         (basic["ang_h_nd"], basic["val_h_nd"], C_NONE),
         (basic["ang_h_d"], basic["val_h_d"], C_LIN),
     ]
+
     y_max = max(
         basic["val_r_nd"],
         basic["val_h_nd"],
@@ -774,11 +806,13 @@ def show(fig):
 st.markdown(
     """
 <div style="background: linear-gradient(90deg, #1565C0, #2E7D32);
-            padding: 20px 26px; border-radius: 14px; margin-bottom: 14px;">
-  <div style="color: white; font-size: 2.3rem; font-weight: 800; line-height: 1.2;">
+            padding: 18px 20px; border-radius: 14px; margin-bottom: 14px;">
+  <div style="color: white; font-size: clamp(1.6rem, 5vw, 2.3rem);
+              font-weight: 800; line-height: 1.2;">
     🚀 Projectile Lab
   </div>
-  <div style="color: #E3F2FD; font-size: 1.1rem; margin-top: 4px;">
+  <div style="color: #E3F2FD; font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+              margin-top: 4px;">
     Bouncing projectiles with no drag, linear drag, quadratic drag and wind
   </div>
 </div>
@@ -838,12 +872,16 @@ with st.sidebar:
 
         scan_choice = st.selectbox(
             "Angle step (used by Figure 3 and the best-angle table)",
-            ["1 degree (fast)", "0.5 degree (slower, finer)"],
+            [
+                "1 degree (recommended)",
+                "0.5 degree (slower, finer)",
+            ],
         )
 
         st.caption(
-            "The scan runs only when Figure 3 or the best-angle table is "
-            "ticked, and only after you press the button."
+            "The scan runs only after pressing Run simulation. "
+            "Use 1° for normal exploration; use 0.5° only when you need a "
+            "more precise optimum."
         )
 
         submitted = st.form_submit_button(
@@ -937,16 +975,22 @@ if p["show_table"] and res_wind is not None:
         "launch to first landing. Impact speed is the speed at first contact."
     )
 
+    base_range = res_wind["total_range_nd"]
+
     rows = [
         {
             "Model": "No drag",
             "Bounces": res_wind["n_bounces_nd"],
             "Total range (m)": round(res_wind["total_range_nd"], 2),
+            "Change vs no drag": "—",
         },
         {
             "Model": f"Linear drag (k = {p['k']:g} 1/s)",
             "Bounces": res_wind["n_bounces_drag"],
             "Total range (m)": round(res_wind["total_range_drag"], 2),
+            "Change vs no drag": (
+                f"{100 * (res_wind['total_range_drag'] / base_range - 1):+.1f}%"
+            ),
         },
     ]
 
@@ -956,10 +1000,42 @@ if p["show_table"] and res_wind is not None:
                 "Model": f"Quadratic drag (c = {p['c_q']:g} 1/m)",
                 "Bounces": res_wind["n_bounces_quad"],
                 "Total range (m)": round(res_wind["total_range_quad"], 2),
+                "Change vs no drag": (
+                    f"{100 * (res_wind['total_range_quad'] / base_range - 1):+.1f}%"
+                ),
             }
         )
 
     st.table(rows)
+
+    csv_data = pd.DataFrame(rows).to_csv(index=False).encode("utf-8")
+
+    st.download_button(
+        label="Download results as CSV",
+        data=csv_data,
+        file_name="projectile_results.csv",
+        mime="text/csv",
+    )
+
+    best_model = max(
+        [
+            ("No drag", res_wind["total_range_nd"]),
+            ("Linear drag", res_wind["total_range_drag"]),
+        ],
+        key=lambda item: item[1],
+    )
+
+    if quad_on:
+        best_model = max(
+            best_model,
+            ("Quadratic drag", res_wind["total_range_quad"]),
+            key=lambda item: item[1],
+        )
+
+    st.success(
+        f"For these settings, **{best_model[0]}** gives the greatest total "
+        f"range: **{best_model[1]:.2f} m**."
+    )
 
 # ------------------------------------------------------------------
 # Assumptions
