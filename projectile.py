@@ -125,7 +125,7 @@ def quad_arc(x_start, vx_s, u, g, c, e, w=0.0, dt=QUAD_DT):
         vx2, vy2 = vx_c + 0.5 * dt * a1x, vy_c + 0.5 * dt * a1y
         a2x, a2y = acc(vx2, vy2)
 
-        vx3, vy3 = vx_c + 0.5 * dt * a2x, vya_c + 0.5 * dt * a2y
+        vx3, vy3 = vx_c + 0.5 * dt * a2x, vy_c + 0.5 * dt * a2y
         a3x, a3y = acc(vx3, vy3)
 
         vx4, vy4 = vx_c + dt * a3x, vy_c + dt * a3y
