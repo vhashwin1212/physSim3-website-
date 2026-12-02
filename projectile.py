@@ -248,7 +248,7 @@ def run_simulation(v0, angle, g, e, k, c_q, w):
     total_range_nd = x_pos
     first_nd = dict(t=t0, apex=vy0**2 / (2 * g), v=v0)
 
-    # 2. Linear drag
+    # 2. Linear drag with wind
     arcs_drag, info_drag = [], []
     first_lin = None
     u, vx_s, x_pos = vy0, vx0, 0.0
@@ -264,7 +264,7 @@ def run_simulation(v0, angle, g, e, k, c_q, w):
     n_bounces_drag = len(arcs_drag) - 1
     total_range_drag = x_pos
 
-    # 3. Quadratic drag
+    # 3. Quadratic drag with wind
     arcs_quad, info_quad = [], []
     first_quad = None
     if quad_on:
@@ -296,7 +296,6 @@ def run_simulation(v0, angle, g, e, k, c_q, w):
         n_bounces_quad=n_bounces_quad, total_range_quad=total_range_quad,
         first_quad=first_quad,
     )
-
 
 def best_from(vals, grid, col):
     i = int(np.argmax(vals[:, col]))
