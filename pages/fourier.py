@@ -31,16 +31,18 @@ def target(tt):
 
 
 # Fourier coefficients a_n and b_n from numerical integration
-# f(t) = a0/2 + sum_n [a_n cos(n w0 t) + b_n sin(n w0 t)]
-M = 4000                                  # samples for the integrals
+# Fourier coefficients a_n and b_n
+# For evenly spaced samples over one full period, the integral equals
+# T times the average of the samples, so the formulas reduce to means.
+M = 4000                                  # samples over one period
 ts = np.linspace(0, T, M, endpoint=False)
 fs = target(ts)
-a0 = 2 / T * np.trapz(fs, ts)
+a0 = 2 * np.mean(fs)                      # a0/2 is the mean value of f
 a_n = np.zeros(N + 1)
 b_n = np.zeros(N + 1)
 for n in range(1, N + 1):
-    a_n[n] = 2 / T * np.trapz(fs * np.cos(n * w0 * ts), ts)
-    b_n[n] = 2 / T * np.trapz(fs * np.sin(n * w0 * ts), ts)
+    a_n[n] = 2 * np.mean(fs * np.cos(n * w0 * ts))
+    b_n[n] = 2 * np.mean(fs * np.sin(n * w0 * ts))
 
 # Partial sum using the first N harmonics
 partial = np.full_like(t, a0 / 2)
