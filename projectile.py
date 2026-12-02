@@ -395,20 +395,24 @@ def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
     def alphas(n):
         return np.linspace(0.35, 1.0, max(n, 1))
 
+    top = 0.0   # highest point of any arc, used for the vertical axis
+
     # No drag (green)
     a_nd = alphas(len(res['arcs_nd']))
     for i, (x_start, t_arc, u_i, h_i) in enumerate(res['arcs_nd']):
         t = np.linspace(0.0, t_arc, 100)
-        ax.plot(x_start + vx0 * t, u_i * t - 0.5 * g * t**2,
-                color=C_NONE, lw=1.8, alpha=a_nd[i],
+        yy = u_i * t - 0.5 * g * t**2
+        top = max(top, float(np.max(yy)))
+        ax.plot(x_start + vx0 * t, yy, color=C_NONE, lw=1.8, alpha=a_nd[i],
                 label="No drag" if i == 0 else None)
-    if res.get('first_nd'):
-        ax.plot(vx0 * vy0 / g, res['first_nd']['apex'], marker="^",
-                color=C_NONE, ms=8, ls="none", zorder=6)
+    apex_nd = vy0**2 / (2 * g)
+    ax.plot(vx0 * vy0 / g, apex_nd, marker="^", color=C_NONE,
+            ms=8, ls="none", zorder=6)
 
     # Linear drag (red)
     a_d = alphas(len(res['arcs_drag']))
     for i, (xd, yd) in enumerate(res['arcs_drag']):
+        top = max(top, float(np.max(yd)))
         ax.plot(xd, yd, color=C_LIN, lw=2.4, alpha=a_d[i],
                 label=f"Linear drag (k = {k:g} 1/s)" if i == 0 else None)
     if res['arcs_drag']:
@@ -420,6 +424,7 @@ def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
     if quad_on and res['arcs_quad']:
         a_q = alphas(len(res['arcs_quad']))
         for i, (xq, yq) in enumerate(res['arcs_quad']):
+            top = max(top, float(np.max(yq)))
             ax.plot(xq, yq, color=C_QUAD, lw=2.0, alpha=a_q[i],
                     label=f"Quadratic drag (c = {c_q:g} 1/m)" if i == 0 else None)
         xq, yq = res['arcs_quad'][0]
@@ -459,7 +464,7 @@ def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
     x_min, x_max = min(all_x), max(all_x)
     x_span = max(x_max - x_min, 1.0)
     ax.set_xlim(x_min - 0.05 * x_span, x_max + 0.05 * x_span)
-    ax.set_ylim(0, max(res['first_nd']['apex'] * 1.25, 1.0))
+    ax.set_ylim(0, max(top * 1.25, 1.0))
 
     ax.set_title(f"{title}\n"
                  f"v0 = {v0:g} m/s at {angle:g}°,  g = {g:.2f} m/s²,  "
@@ -471,7 +476,6 @@ def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
     ax.legend(loc="upper right", frameon=True)
     fig.tight_layout()
     return fig
-
 
 def plot_critical(basic, quad, v0, w, k, c_q):
     fig, ax = plt.subplots(figsize=(9.5, 5.8))
