@@ -7,7 +7,7 @@ st.set_page_config(page_title="Collisions", layout="wide")
 
 C1 = "#1f77b4"        # ball 1: blue
 C2 = "#ff7f0e"        # ball 2: orange
-C_IMPACT = "#d62728"
+C_IMPACT = "#d62728"  # collision marker: red
 C_HEAD = "#263238"
 
 TABLE_CSS = """
@@ -35,14 +35,11 @@ PRESETS_1D = {
 }
 
 DEFAULTS = dict(
-    # shared
-    m1=2.0, m2=1.0, e=0.8, t_end=10.0,
-    # 1D
-    x1=-5.0, x2=5.0, u1=4.0, u2=-2.0,
-    # 2D
-    r1=0.5, r2=0.5,
-    px1=-5.0, py1=0.0, px2=5.0, py2=0.0,
-    vx1=4.0, vy1=0.5, vx2=-2.0, vy2=0.0,
+    m1=2.0, m2=1.0, e=0.8, t_end=10.0,                 # shared
+    x1=-5.0, x2=5.0, u1=4.0, u2=-2.0,                  # 1D
+    r1=0.5, r2=0.5,                                    # 2D radii
+    px1=-5.0, py1=0.0, px2=5.0, py2=0.0,               # 2D positions
+    vx1=4.0, vy1=0.5, vx2=-2.0, vy2=0.0,               # 2D velocities
 )
 for key, val in DEFAULTS.items():
     st.session_state.setdefault(key, val)
@@ -100,10 +97,10 @@ def solve_1d(m1, m2, x1_0, x2_0, u1, u2, e, t_end):
 
 # ------------------------------------------------------------------
 # Physics: 2D (circular balls, frictionless, impulse along the line of centres)
-#   relative position r(t) = p2 - p1 - (u1 - u2) t
+#   relative position r(t) = (p2 - p1) - (u1 - u2) t
 #   impact when |r| = r1 + r2
-#   v1 = u1 - (1+e) m2/(m1+m2) (rel.n) n
-#   v2 = u2 + (1+e) m1/(m1+m2) (rel.n) n
+#   v1 = u1 - (1+e) m2/(m1+m2) (rel . n) n
+#   v2 = u2 + (1+e) m1/(m1+m2) (rel . n) n
 # ------------------------------------------------------------------
 def solve_2d(m1, m2, r1, r2, p1, p2, u1, u2, e, t_end):
     """Returns (data, message). data is None when no collision happens."""
@@ -122,10 +119,10 @@ def solve_2d(m1, m2, r1, r2, p1, p2, u1, u2, e, t_end):
     c = d @ d - R * R
     disc = dr * dr - a * c
     if disc < 0:
-        return None, ("The paths miss: the balls pass each other without touching.")
+        return None, "The paths miss: the balls pass each other without touching."
     t_hit = (dr - np.sqrt(disc)) / a
     if t_hit < 0:
-        return None, ("The balls are moving apart, so they never collide.")
+        return None, "The balls are moving apart, so they never collide."
     if t_hit > t_end:
         return None, (f"The impact happens at t = {t_hit:.2f} s, after the simulated "
                       f"time of {t_end:.1f} s. Increase the time to simulate.")
@@ -154,17 +151,18 @@ def solve_2d(m1, m2, r1, r2, p1, p2, u1, u2, e, t_end):
     KE = np.where(t < t_hit, K0, K1)
 
     data = dict(t=t, pos1=pos1, pos2=pos2, KE=KE, tc=t_hit,
-                p1c=p1c, p2c=p2c, xc=(p1c + p2c) / 2,
+                p1c=p1c, p2c=p2c,
                 u1=u1, u2=u2, v1=v1, v2=v2, P0=P0, P1=P1, K0=K0, K1=K1,
                 loss=100 * (1 - K1 / K0) if K0 > 0 else 0.0,
                 restitution=((v2 - v1) @ n) / vn)
     return data, None
 
 
-def no_collision_paths_2d(p1, p2, u1, u2, t_end):
-    """Straight-line paths when the balls never meet."""
-    t = np.linspace(0.0, t_end, 1200)[:, None]
-    return t[:, 0], p1 + t * u1, p2 + t * u2
+def straight_paths_2d(p1, p2, u1, u2, t_end):
+    """Straight-line centre paths when the balls never meet."""
+    t = np.linspace(0.0, t_end, 1200)
+    tt = t[:, None]
+    return t, p1 + tt * u1, p2 + tt * u2
 
 
 # ------------------------------------------------------------------
@@ -285,13 +283,13 @@ with st.sidebar:
                         step=0.5, key="px2")
         py2 = st.slider("Position of ball 2, y₂ (m)", -10.0, 10.0,
                         step=0.5, key="py2")
-        vx1 = st.slider("Velocity of ball 1, uₓ₁ (m/s)", -10.0, 10.0,
+        vx1 = st.slider("Velocity of ball 1, x-component (m/s)", -10.0, 10.0,
                         step=0.5, key="vx1")
-        vy1 = st.slider("Velocity of ball 1, u_y₁ (m/s)", -10.0, 10.0,
+        vy1 = st.slider("Velocity of ball 1, y-component (m/s)", -10.0, 10.0,
                         step=0.5, key="vy1")
-        vx2 = st.slider("Velocity of ball 2, uₓ₂ (m/s)", -10.0, 10.0,
+        vx2 = st.slider("Velocity of ball 2, x-component (m/s)", -10.0, 10.0,
                         step=0.5, key="vx2")
-        vy2 = st.slider("Velocity of ball 2, u_y₂ (m/s)", -10.0, 10.0,
+        vy2 = st.slider("Velocity of ball 2, y-component (m/s)", -10.0, 10.0,
                         step=0.5, key="vy2")
 
     e = st.slider("Restitution e (0 = sticks, 1 = elastic)", 0.0, 1.0,
@@ -302,6 +300,8 @@ with st.sidebar:
 # ------------------------------------------------------------------
 # Solve
 # ------------------------------------------------------------------
+msg = None
+data = None
 if not is2d:
     data, msg = solve_1d(m1, m2, x1_0, x2_0, u1, u2, e, t_end)
     t_vec = np.linspace(0.0, t_end, 1200)
@@ -316,7 +316,7 @@ else:
     u2v = np.array([vx2, vy2])
     data, msg = solve_2d(m1, m2, r1, r2, p1, p2, u1v, u2v, e, t_end)
     if data is None:
-        t_nc, path1, path2 = no_collision_paths_2d(p1, p2, u1v, u2v, t_end)
+        t_nc, path1, path2 = straight_paths_2d(p1, p2, u1v, u2v, t_end)
         KE_nc = np.full_like(t_nc, 0.5 * m1 * (u1v @ u1v) + 0.5 * m2 * (u2v @ u2v))
 
 collide = data is not None
@@ -395,7 +395,7 @@ elif collide and is2d:
     v1v, v2v = data['v1'], data['v2']
     P0, P1 = data['P0'], data['P1']
     dP = P1 - P0
-xmid = (data['p1c'] + data['p2c']) / 2    # midpoint of the two centres at contact
+    xmid = (data['p1c'] + data['p2c']) / 2    # midpoint of the two centres at contact
     rows = [
         ("Ball 1 velocity, before (m/s)",
          [f2(u1v_[0]), f2(u1v_[1]), f2(np.hypot(*u1v_))], False),
@@ -463,12 +463,14 @@ else:
     st.subheader("Paths in the plane and kinetic energy over time")
     fig, (ax_xy, ax_ke) = plt.subplots(1, 2, figsize=(13, 5.5))
     if collide:
-        pos1, pos2, t_plot, KE_plot = data['pos1'], data['pos2'], data['t'], data['KE']
+        t_plot, pos1, pos2 = data['t'], data['pos1'], data['pos2']
+        KE_plot = data['KE']
         p1c, p2c = data['p1c'], data['p2c']
         ax_xy.add_patch(Circle(p1c, r1, fill=False, ec=C1, ls="--", lw=1.2))
         ax_xy.add_patch(Circle(p2c, r2, fill=False, ec=C2, ls="--", lw=1.2))
-        ax_xy.plot(*((p1c + p2c) / 2), "o", color=C_IMPACT, ms=9, zorder=6,
-                   label=f"collision at t = {data['tc']:.2f} s")
+        mid_contact = (p1c + p2c) / 2
+        ax_xy.plot(mid_contact[0], mid_contact[1], "o", color=C_IMPACT, ms=9,
+                   zorder=6, label=f"collision at t = {data['tc']:.2f} s")
         ax_ke.axvline(data['tc'], color="gray", ls=":", lw=1)
     else:
         t_plot, pos1, pos2 = t_nc, path1, path2
