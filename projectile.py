@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import streamlit as st
 
 # ------------------------------------------------------------------
-# Constants, consistent colours and plot fonts
+# Constants, colours and plot fonts
 # ------------------------------------------------------------------
 G_EARTH = 9.81
 MIN_BOUNCE_H = 0.01    # stop when a bounce would climb less than this (m)
@@ -287,8 +287,8 @@ def run_simulation(v0, angle, g, e, k, c_q, w):
 
     return dict(
         vx0=vx0, vy0=vy0,
-        arcs_nd=arcs_nd, n_bounces_nd=n_bounces_nd, total_range_nd=total_range_nd,
-        first_nd=first_nd,
+        arcs_nd=arcs_nd, n_bounces_nd=n_bounces_nd,
+        total_range_nd=total_range_nd, first_nd=first_nd,
         arcs_drag=arcs_drag, info_drag=info_drag,
         n_bounces_drag=n_bounces_drag, total_range_drag=total_range_drag,
         first_lin=first_lin,
@@ -369,9 +369,10 @@ def fmt(x, unit, nd=2):
 
 def big_card(col, title, color, total_range, first, n_bounces):
     """Summary card for one model with large key numbers."""
-    tf = fmt(first['t'], "s") if first else "—"
-    ap = fmt(first['apex'], "m") if first else "—"
-    vi = fmt(first['v'], "m/s") if first else "—"
+    first = first or {}
+    tf = fmt(first.get('t'), "s")
+    ap = fmt(first.get('apex'), "m")
+    vi = fmt(first.get('v'), "m/s")
     col.markdown(f"""
 <div style="border-left:6px solid {color}; background:#F7F9FB; border-radius:10px;
             padding:12px 16px; margin-bottom:8px;">
@@ -401,7 +402,7 @@ def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
         ax.plot(x_start + vx0 * t, u_i * t - 0.5 * g * t**2,
                 color=C_NONE, lw=1.8, alpha=a_nd[i],
                 label="No drag" if i == 0 else None)
-    if res['first_nd']:
+    if res.get('first_nd'):
         ax.plot(vx0 * vy0 / g, res['first_nd']['apex'], marker="^",
                 color=C_NONE, ms=8, ls="none", zorder=6)
 
@@ -416,15 +417,14 @@ def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
         ax.plot(xd[j], yd[j], marker="^", color=C_LIN, ms=8, ls="none", zorder=6)
 
     # Quadratic drag (blue)
-    if quad_on:
+    if quad_on and res['arcs_quad']:
         a_q = alphas(len(res['arcs_quad']))
         for i, (xq, yq) in enumerate(res['arcs_quad']):
             ax.plot(xq, yq, color=C_QUAD, lw=2.0, alpha=a_q[i],
                     label=f"Quadratic drag (c = {c_q:g} 1/m)" if i == 0 else None)
-        if res['arcs_quad']:
-            xq, yq = res['arcs_quad'][0]
-            j = int(np.argmax(yq))
-            ax.plot(xq[j], yq[j], marker="^", color=C_QUAD, ms=8, ls="none", zorder=6)
+        xq, yq = res['arcs_quad'][0]
+        j = int(np.argmax(yq))
+        ax.plot(xq[j], yq[j], marker="^", color=C_QUAD, ms=8, ls="none", zorder=6)
 
     # Final resting points with labels
     ax.plot(res['total_range_nd'], 0, "s", color=C_NONE, ms=9, zorder=5)
@@ -453,12 +453,13 @@ def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
     ax.plot([], [], "^", color="gray", label="Apex of first flight")
     ax.plot([], [], "s", color="gray", label="Final resting point")
 
-    all_x = [0.0, res['total_range_nd'], res['total_range_drag'],
-             res['total_range_quad'] if quad_on else 0.0]
+    all_x = [0.0, res['total_range_nd'], res['total_range_drag']]
+    if quad_on:
+        all_x.append(res['total_range_quad'])
     x_min, x_max = min(all_x), max(all_x)
     x_span = max(x_max - x_min, 1.0)
     ax.set_xlim(x_min - 0.05 * x_span, x_max + 0.05 * x_span)
-    ax.set_ylim(0, res['first_nd']['apex'] * 1.25)
+    ax.set_ylim(0, max(res['first_nd']['apex'] * 1.25, 1.0))
 
     ax.set_title(f"{title}\n"
                  f"v0 = {v0:g} m/s at {angle:g}°,  g = {g:.2f} m/s²,  "
@@ -504,7 +505,7 @@ def plot_critical(basic, quad, v0, w, k, c_q):
         ax.plot(ang_b, val_b, "o", color=c, ms=8, zorder=5)
         ax.axvline(ang_b, color=c, lw=0.8, alpha=0.35)
 
-    ax.set_title(f"Range and max height vs launch angle\n"
+    ax.set_title("Range and max height vs launch angle\n"
                  f"v0 = {v0:g} m/s,  w = {w:g} m/s  (circles mark the optima)")
     ax.set_xlabel("Launch angle θ (degrees)")
     ax.set_ylabel("Range R or max height H (m)")
@@ -599,26 +600,28 @@ if p['show_table']:
     st.subheader("Summary for this launch (with wind)")
     cols = st.columns(3 if quad_on else 2)
     big_card(cols[0], "No drag", C_NONE, res_wind['total_range_nd'],
-             res_wind['first_nd'], res_wind['n_bounces_nd'])
+             res_wind.get('first_nd'), res_wind['n_bounces_nd'])
     big_card(cols[1], "Linear drag", C_LIN, res_wind['total_range_drag'],
-             res_wind['first_lin'], res_wind['n_bounces_drag'])
+             res_wind.get('first_lin'), res_wind['n_bounces_drag'])
     if quad_on:
         big_card(cols[2], "Quadratic drag", C_QUAD, res_wind['total_range_quad'],
-                 res_wind['first_quad'], res_wind['n_bounces_quad'])
+                 res_wind.get('first_quad'), res_wind['n_bounces_quad'])
     st.caption("Total range is the distance until the ball stops. Flight time, "
                "apex height and impact speed refer to the first flight, from "
                "launch to first landing. Impact speed is the speed at first contact.")
 
-    st.table([
+    rows = [
         {"Model": "No drag", "Bounces": res_wind['n_bounces_nd'],
          "Total range (m)": round(res_wind['total_range_nd'], 2)},
         {"Model": f"Linear drag (k = {p['k']:g} 1/s)",
          "Bounces": res_wind['n_bounces_drag'],
          "Total range (m)": round(res_wind['total_range_drag'], 2)},
-    ] + ([{"Model": f"Quadratic drag (c = {p['c_q']:g} 1/m)",
-           "Bounces": res_wind['n_bounces_quad'],
-           "Total range (m)": round(res_wind['total_range_quad'], 2)}]
-         if quad_on else []))
+    ]
+    if quad_on:
+        rows.append({"Model": f"Quadratic drag (c = {p['c_q']:g} 1/m)",
+                     "Bounces": res_wind['n_bounces_quad'],
+                     "Total range (m)": round(res_wind['total_range_quad'], 2)})
+    st.table(rows)
 
 # ------------------------------------------------------------------
 # Assumptions
