@@ -288,6 +288,8 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd):
         ax.set_xlabel("Position x (m)")
         for side in ("top", "right", "left"):
             ax.spines[side].set_visible(False)
+        # Equal scaling keeps the balls round. The y-range expands to match.
+        ax.set_aspect("equal", adjustable="datalim")
     else:
         ax.set_aspect("equal", adjustable="box")
         ax.set_xlabel("x (m)")
