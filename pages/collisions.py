@@ -23,7 +23,7 @@ TABLE_CSS = """
 """.replace("HEAD", C_HEAD)
 
 PRESETS_1D = {
-    "Custom (use sliders)": None,
+    "Custom (use the boxes)": None,
     "Equal masses, elastic (e = 1)": dict(
         m1=1.0, m2=1.0, x1=-5.0, x2=5.0, u1=3.0, u2=-1.0, e=1.0, t_end=10.0),
     "Heavy ball hits light ball": dict(
@@ -46,7 +46,7 @@ for key, val in DEFAULTS.items():
 
 
 def apply_preset():
-    """Copy a 1D preset into the slider settings."""
+    """Copy a 1D preset into the input boxes."""
     p = PRESETS_1D[st.session_state["preset"]]
     if p is not None:
         for key, val in p.items():
@@ -245,7 +245,7 @@ def draw_state_2d(ax, pos1, pos2, vel1, vel2, r1, r2, title, tag):
 
 
 # ------------------------------------------------------------------
-# Sidebar
+# Sidebar: mode, preset, and input boxes grouped in labeled sections
 # ------------------------------------------------------------------
 with st.sidebar:
     st.header("Simulation type")
@@ -255,46 +255,57 @@ with st.sidebar:
     is2d = mode.startswith("2D")
 
     if not is2d:
-        st.header("Scenario")
-        st.selectbox("Preset scenario", list(PRESETS_1D.keys()),
+        st.header("Preset scenario")
+        st.selectbox("Choose a preset (fills the boxes)",
+                     list(PRESETS_1D.keys()),
                      key="preset", on_change=apply_preset)
 
-    st.header("Inputs")
-    m1 = st.slider("Mass of ball 1, m₁ (kg)", 0.1, 10.0, step=0.1, key="m1")
-    m2 = st.slider("Mass of ball 2, m₂ (kg)", 0.1, 10.0, step=0.1, key="m2")
+    with st.expander("Ball masses", expanded=True):
+        m1 = st.number_input("Mass of ball 1, m₁ (kg)", 0.1, 10.0,
+                             step=0.1, key="m1")
+        m2 = st.number_input("Mass of ball 2, m₂ (kg)", 0.1, 10.0,
+                             step=0.1, key="m2")
 
     if not is2d:
-        x1_0 = st.slider("Start position of ball 1, x₁ (m)", -10.0, 10.0,
-                         step=0.5, key="x1")
-        x2_0 = st.slider("Start position of ball 2, x₂ (m)", -10.0, 10.0,
-                         step=0.5, key="x2")
-        u1 = st.slider("Velocity of ball 1, u₁ (m/s)", -10.0, 10.0,
-                       step=0.5, key="u1")
-        u2 = st.slider("Velocity of ball 2, u₂ (m/s)", -10.0, 10.0,
-                       step=0.5, key="u2")
+        with st.expander("Starting positions and velocities", expanded=True):
+            x1_0 = st.number_input("Start position of ball 1, x₁ (m)",
+                                   -10.0, 10.0, step=0.5, key="x1")
+            x2_0 = st.number_input("Start position of ball 2, x₂ (m)",
+                                   -10.0, 10.0, step=0.5, key="x2")
+            u1 = st.number_input("Velocity of ball 1, u₁ (m/s)",
+                                 -10.0, 10.0, step=0.5, key="u1")
+            u2 = st.number_input("Velocity of ball 2, u₂ (m/s)",
+                                 -10.0, 10.0, step=0.5, key="u2")
     else:
-        r1 = st.slider("Radius of ball 1, r₁ (m)", 0.1, 3.0, step=0.1, key="r1")
-        r2 = st.slider("Radius of ball 2, r₂ (m)", 0.1, 3.0, step=0.1, key="r2")
-        px1 = st.slider("Position of ball 1, x₁ (m)", -10.0, 10.0,
-                        step=0.5, key="px1")
-        py1 = st.slider("Position of ball 1, y₁ (m)", -10.0, 10.0,
-                        step=0.5, key="py1")
-        px2 = st.slider("Position of ball 2, x₂ (m)", -10.0, 10.0,
-                        step=0.5, key="px2")
-        py2 = st.slider("Position of ball 2, y₂ (m)", -10.0, 10.0,
-                        step=0.5, key="py2")
-        vx1 = st.slider("Velocity of ball 1, x-component (m/s)", -10.0, 10.0,
-                        step=0.5, key="vx1")
-        vy1 = st.slider("Velocity of ball 1, y-component (m/s)", -10.0, 10.0,
-                        step=0.5, key="vy1")
-        vx2 = st.slider("Velocity of ball 2, x-component (m/s)", -10.0, 10.0,
-                        step=0.5, key="vx2")
-        vy2 = st.slider("Velocity of ball 2, y-component (m/s)", -10.0, 10.0,
-                        step=0.5, key="vy2")
+        with st.expander("Ball radii", expanded=True):
+            r1 = st.number_input("Radius of ball 1, r₁ (m)", 0.1, 3.0,
+                                 step=0.1, key="r1")
+            r2 = st.number_input("Radius of ball 2, r₂ (m)", 0.1, 3.0,
+                                 step=0.1, key="r2")
+        with st.expander("Positions (x, y)", expanded=True):
+            px1 = st.number_input("Ball 1, x (m)", -10.0, 10.0,
+                                  step=0.5, key="px1")
+            py1 = st.number_input("Ball 1, y (m)", -10.0, 10.0,
+                                  step=0.5, key="py1")
+            px2 = st.number_input("Ball 2, x (m)", -10.0, 10.0,
+                                  step=0.5, key="px2")
+            py2 = st.number_input("Ball 2, y (m)", -10.0, 10.0,
+                                  step=0.5, key="py2")
+        with st.expander("Velocities (x, y)", expanded=True):
+            vx1 = st.number_input("Ball 1, x-velocity (m/s)", -10.0, 10.0,
+                                  step=0.5, key="vx1")
+            vy1 = st.number_input("Ball 1, y-velocity (m/s)", -10.0, 10.0,
+                                  step=0.5, key="vy1")
+            vx2 = st.number_input("Ball 2, x-velocity (m/s)", -10.0, 10.0,
+                                  step=0.5, key="vx2")
+            vy2 = st.number_input("Ball 2, y-velocity (m/s)", -10.0, 10.0,
+                                  step=0.5, key="vy2")
 
-    e = st.slider("Restitution e (0 = sticks, 1 = elastic)", 0.0, 1.0,
-                  step=0.05, key="e")
-    t_end = st.slider("Time to simulate (s)", 1.0, 30.0, step=0.5, key="t_end")
+    with st.expander("Collision and time", expanded=True):
+        e = st.number_input("Restitution e (0 = sticks, 1 = elastic)",
+                            0.0, 1.0, step=0.05, key="e")
+        t_end = st.number_input("Time to simulate (s)", 1.0, 30.0,
+                                step=0.5, key="t_end")
 
 
 # ------------------------------------------------------------------
