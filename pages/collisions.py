@@ -71,8 +71,7 @@ PRESETS_2D = {
 
 def default_table():
     """Full 6-row table with default values."""
-    return pd.DataFrame({k: list(v) for k, v in DEF.items()},
-                        dtype=float)
+    return pd.DataFrame({k: list(v) for k, v in DEF.items()}, dtype=float)
 
 
 def apply_preset(key, presets):
@@ -86,13 +85,13 @@ def apply_preset(key, presets):
     tbl = default_table()
     for i in range(p["n"]):
         tbl.loc[i, COL_M] = p["m"][i]
-        if "x" in p:                       # 1D preset
+        if "x" in p:                        # 1D preset
             tbl.loc[i, COL_X] = p["x"][i]
             tbl.loc[i, COL_VX] = p["u"][i]
             tbl.loc[i, COL_R] = 0.0
             tbl.loc[i, COL_Y] = 0.0
             tbl.loc[i, COL_VY] = 0.0
-        else:                              # 2D preset
+        else:                               # 2D preset
             tbl.loc[i, COL_R] = p["r"][i]
             tbl.loc[i, COL_X] = p["px"][i]
             tbl.loc[i, COL_Y] = p["py"][i]
@@ -100,6 +99,7 @@ def apply_preset(key, presets):
             tbl.loc[i, COL_VY] = p["vy"][i]
     st.session_state["table"] = tbl
     st.session_state["ver"] = st.session_state.get("ver", 0) + 1
+    st.session_state["force_run"] = True    # run the preset straight away
 
 
 st.session_state.setdefault("table", default_table())
@@ -113,7 +113,7 @@ st.session_state.setdefault("t_end", 10.0)
 # Physics: event-driven simulation for N balls (1D or 2D)
 #   Two balls i, j meet when |d - w t| = r_i + r_j, where
 #   d = p_j - p_i and w = u_i - u_j.
-#   At each impact (along the normal n):
+#   At each impact, along the normal n:
 #       v_i' = u_i - (1+e) m_j/(m_i+m_j) * v_n * n
 #       v_j' = u_j + (1+e) m_i/(m_i+m_j) * v_n * n
 #   with v_n = (u_i - u_j).n the approach speed.
@@ -240,67 +240,102 @@ def results_table(headers, rows):
 f2 = lambda v: f"{v:.2f}"
 
 
-def draw_1d(ax, P, V, m, title):
-    """Balls on a line at their true x positions. Arrow length = speed."""
-    ax.set_title(title, fontsize=11, fontweight="bold")
-    ax.axhline(0, color="gray", lw=1)
-    xs = P[:, 0]
-    vmax = max(float(np.max(np.abs(V))), 1e-9)
+# ------------------------------------------------------------------
+# Diagram geometry and drawing
+# All panels on one figure share the same limits and arrow scale, so the
+# start and end pictures can be compared directly.
+# ------------------------------------------------------------------
+def make_geometry(P_list, V_list, m, r, is2d):
+    """Returns (limits, arrow scale, display radii) shared by all panels."""
+    m = np.asarray(m, dtype=float)
+    rd = np.asarray(r, dtype=float) if is2d else 0.25 + 0.08 * np.sqrt(m)
+    rmax = float(np.max(rd))
+    vmax = max(max(float(np.max(np.linalg.norm(V, axis=1))) for V in V_list), 1e-9)
+    arrow = 2.0 * rmax if is2d else 1.6        # longest arrow, in metres on the plot
+    s = arrow / vmax
+    allP = np.vstack(P_list)
+
+    if is2d:
+        xs, ys = allP[:, 0], allP[:, 1]
+        margin = rmax + arrow + 0.9
+        span = max(xs.max() - xs.min(), ys.max() - ys.min()) + 2 * margin
+        cx = (xs.max() + xs.min()) / 2
+        cy = (ys.max() + ys.min()) / 2
+        half = span / 2
+        lim = (cx - half, cx + half, cy - half, cy + half)
+    else:
+        xs = allP[:, 0]
+        margin = rmax + arrow + 0.8
+        xlo, xhi = xs.min() - margin, xs.max() + margin
+        if xhi - xlo < 6.0:
+            mid = (xlo + xhi) / 2
+            xlo, xhi = mid - 3.0, mid + 3.0
+        lim = (xlo, xhi, -0.7, 2 * rmax + 1.5)
+    return lim, s, rd
+
+
+def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd):
+    """One panel: balls at their positions, sized by radius (2D) or a fixed
+    display size (1D), with velocity arrows whose length shows speed."""
+    ax.set_facecolor("#FAFBFC")
+    ax.set_title(title, fontsize=12, fontweight="bold", pad=10)
+    ax.set_xlim(lim[0], lim[1])
+    ax.set_ylim(lim[2], lim[3])
+
+    if not is2d:
+        ax.axhline(0, color="#90A4AE", lw=1.5, zorder=1)   # the track
+        ax.set_yticks([])
+        ax.set_xlabel("Position x (m)")
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+    else:
+        ax.set_aspect("equal", adjustable="box")
+        ax.set_xlabel("x (m)")
+        ax.set_ylabel("y (m)")
+        ax.grid(alpha=0.25)
+
     for i in range(len(m)):
         col = BALL_COLORS[i]
-        rad = 0.2 + 0.06 * np.sqrt(m[i])
-        ax.add_patch(Circle((xs[i], rad), rad, color=col, alpha=0.85))
-        ax.text(xs[i], rad, f"{i + 1}", ha="center", va="center",
-                color="white", fontsize=11, fontweight="bold")
-        ax.text(xs[i], -0.35, f"m{i + 1} = {m[i]:.2f} kg", ha="center", fontsize=9)
-        y_arrow = 2 * rad + 0.3
-        dx = 1.2 * V[i, 0] / vmax
-        if abs(V[i, 0]) > 1e-9:
-            ax.annotate("", xy=(xs[i] + dx, y_arrow), xytext=(xs[i], y_arrow),
-                        arrowprops=dict(arrowstyle="-|>", color=col, lw=2.5))
-        ax.text(xs[i] + dx / 2, y_arrow + 0.25,
-                f"v{i + 1} = {V[i, 0]:+.2f} m/s",
-                ha="center", fontsize=9, color=col, fontweight="bold")
-    lo, hi = xs.min() - 2.0, xs.max() + 2.0
-    if hi - lo < 6.0:
-        mid = (lo + hi) / 2
-        lo, hi = mid - 3.0, mid + 3.0
-    ax.set_xlim(lo, hi)
-    ax.set_ylim(-0.7, 2.4)
-    ax.set_xlabel("x (m)")
-    ax.set_yticks([])
-    for spine in ("top", "right", "left"):
-        ax.spines[spine].set_visible(False)
+        R = rd[i]
+        if is2d:
+            c = np.array(P[i], dtype=float)
+        else:
+            c = np.array([P[i, 0], R])
+        ax.add_patch(Circle(c, R, facecolor=col, edgecolor="white",
+                            lw=1.5, alpha=0.92, zorder=3))
+        ax.text(c[0], c[1], f"{i + 1}", ha="center", va="center",
+                color="white", fontsize=12, fontweight="bold", zorder=4)
 
+        # Mass label under each ball
+        if is2d:
+            ax.text(c[0], c[1] - R - 0.12 * np.max(rd), f"m{i + 1} = {m[i]:.2f} kg",
+                    ha="center", va="top", fontsize=9, color="#37474F")
+        else:
+            ax.text(c[0], -0.45, f"m{i + 1} = {m[i]:.2f} kg",
+                    ha="center", va="top", fontsize=9, color="#37474F")
 
-def draw_2d(ax, P, V, r, title):
-    """Circles at their true positions and radii. Arrow length = speed."""
-    ax.set_title(title, fontsize=11, fontweight="bold")
-    rmax = float(np.max(r))
-    vmax = max(float(np.max(np.hypot(V[:, 0], V[:, 1]))), 1e-9)
-    scale = 1.5 * rmax / vmax
-    for i in range(len(r)):
-        col = BALL_COLORS[i]
-        ax.add_patch(Circle(P[i], r[i], color=col, alpha=0.85))
-        ax.text(P[i, 0], P[i, 1], f"{i + 1}", ha="center", va="center",
-                color="white", fontsize=11, fontweight="bold")
-        tip = P[i] + V[i] * scale
-        if np.hypot(V[i, 0], V[i, 1]) > 1e-9:
-            ax.annotate("", xy=tip, xytext=P[i],
-                        arrowprops=dict(arrowstyle="-|>", color=col, lw=2.5))
-        ax.text(tip[0], tip[1] + 0.15 * rmax,
-                f"v{i + 1} = ({V[i, 0]:+.2f}, {V[i, 1]:+.2f})",
-                ha="center", fontsize=8, color=col, fontweight="bold")
-    cx = (P[:, 0].min() + P[:, 0].max()) / 2
-    cy = (P[:, 1].min() + P[:, 1].max()) / 2
-    span = max(P[:, 0].max() - P[:, 0].min(), P[:, 1].max() - P[:, 1].min())
-    half = span / 2 + 3 * rmax + 1.5
-    ax.set_xlim(cx - half, cx + half)
-    ax.set_ylim(cy - half, cy + half)
-    ax.set_aspect("equal")
-    ax.set_xlabel("x (m)")
-    ax.set_ylabel("y (m)")
-    ax.grid(alpha=0.2)
+        speed = float(np.linalg.norm(V[i]))
+        if is2d:
+            tip = c + V[i] * s
+            if speed > 1e-9:
+                ax.annotate("", xy=tip, xytext=c,
+                            arrowprops=dict(arrowstyle="-|>", color=col, lw=2.6,
+                                            shrinkA=0, shrinkB=0), zorder=5)
+            ax.text(tip[0], tip[1] + 0.08 * np.max(rd),
+                    f"v{i + 1} = ({V[i, 0]:+.2f}, {V[i, 1]:+.2f}) m/s",
+                    ha="center", va="bottom", fontsize=9, color=col,
+                    fontweight="bold", zorder=6)
+        else:
+            anchor = np.array([c[0], 2 * R + 0.2])
+            dx = V[i, 0] * s
+            if abs(V[i, 0]) > 1e-9:
+                ax.annotate("", xy=(anchor[0] + dx, anchor[1]), xytext=anchor,
+                            arrowprops=dict(arrowstyle="-|>", color=col, lw=2.6,
+                                            shrinkA=0, shrinkB=0), zorder=5)
+            ax.text(anchor[0] + dx / 2, anchor[1] + 0.12,
+                    f"v{i + 1} = {V[i, 0]:+.2f} m/s",
+                    ha="center", va="bottom", fontsize=9, color=col,
+                    fontweight="bold", zorder=6)
 
 
 # ------------------------------------------------------------------
@@ -334,13 +369,14 @@ with st.sidebar:
                             max_value=30.0, step=0.01, key="t_end")
 
 # ------------------------------------------------------------------
-# Page title and ball input table
+# Page title and ball input table (inside a form, so only Simulate runs it)
 # ------------------------------------------------------------------
 st.title("Collisions of balls: 1D and 2D")
 
 st.subheader("Ball inputs")
-st.caption("Each row is one ball. Click a cell to edit it. Use the sidebar to "
-           "change the number of balls or pick a preset.")
+st.caption("Each row is one ball. Edit the cells, then press **Simulate**. "
+           "Use the sidebar to change the number of balls, the restitution, "
+           "the time, or to pick a preset.")
 
 cols = COLS_2D if is2d else COLS_1D
 base = st.session_state["table"]
@@ -363,20 +399,32 @@ column_config = {
 }
 
 with st.form("inputs_form"):
-edited = st.data_editor(
-    shown,
-    column_config=column_config,
-    num_rows="fixed",
-    key=f"editor_{int(is2d)}_{n}_{st.session_state['ver']}",
-)
+    edited = st.data_editor(
+        shown,
+        column_config=column_config,
+        num_rows="fixed",
+        key=f"editor_{int(is2d)}_{n}_{st.session_state['ver']}",
+    )
+    run_clicked = st.form_submit_button("▶ Simulate", type="primary")
 
-# Save the edited values back so they survive changes to n or the mode
-full = base.copy()
-for c in cols:
-    full.loc[full.index[:n], c] = edited[c].to_numpy(dtype=float)
-st.session_state["table"] = full
+force_run = st.session_state.pop("force_run", False)
+if run_clicked or force_run or "last_run" not in st.session_state:
+    # Save the typed values and the settings used for this run
+    full = base.copy()
+    for c in cols:
+        full.loc[full.index[:n], c] = edited[c].to_numpy(dtype=float)
+    st.session_state["table"] = full
+    st.session_state["last_run"] = dict(edited=edited.copy(), e=float(e),
+                                        t_end=float(t_end), is2d=is2d, n=int(n))
 
-# Arrays used by the physics
+# Everything below uses the values from the last Simulate press
+run = st.session_state["last_run"]
+edited = run["edited"]
+e = run["e"]
+t_end = run["t_end"]
+is2d = run["is2d"]
+n = run["n"]
+
 m = edited[COL_M].to_numpy(dtype=float)
 if is2d:
     r = edited[COL_R].to_numpy(dtype=float)
@@ -391,32 +439,34 @@ else:
 
 sim, msg = simulate(m, r, P0, V0, e, t_end)
 
+st.caption(f"Last simulated: {n} balls, {'2D' if is2d else '1D'}, "
+           f"e = {e:.2f}, time = {t_end:.2f} s.")
+
 if msg:
     st.error(msg)
 elif sim is not None and sim["capped"]:
     st.warning(f"More than {MAX_EVENTS} collisions occurred. The results stop there.")
 
 # ------------------------------------------------------------------
-# 1. Diagrams: start and end of the simulation
+# 1. Diagrams: start and end of the simulation, same scale
 # ------------------------------------------------------------------
 st.subheader("Diagrams")
 if sim is not None:
-    P_start, V_start = sim["P"][0], sim["V0"]
-    P_end, V_end = sim["P"][-1], sim["VF"]
+    Ps = [sim["P"][0], sim["P"][-1]]
+    Vs = [sim["V0"], sim["VF"]]
     end_title = f"At t = {t_end:.2f} s (after all collisions)"
 else:
-    P_start, V_start = P0, V0
-    P_end, V_end = P0, V0
-    end_title = "No simulation (fix the message above)"
+    Ps = [P0, P0]
+    Vs = [V0, V0]
+    end_title = "No simulation (see the message above)"
 
-if not is2d:
-    fig_d, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(12, 3.8))
-    draw_1d(ax_a, P_start, V_start, m, "At t = 0 (start)")
-    draw_1d(ax_b, P_end, V_end, m, end_title)
-else:
-    fig_d, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(12, 5.2))
-    draw_2d(ax_a, P_start, V_start, r, "At t = 0 (start)")
-    draw_2d(ax_b, P_end, V_end, r, end_title)
+lim, s, rd = make_geometry(Ps, Vs, m, r, is2d)
+fig_d, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(13, 4.8 if not is2d else 5.6))
+draw_scene(ax_a, Ps[0], Vs[0], m, r, is2d, "At t = 0 (start)", lim, s, rd)
+draw_scene(ax_b, Ps[1], Vs[1], m, r, is2d, end_title, lim, s, rd)
+fig_d.suptitle("Arrow length shows speed. Ball size shows radius (2D) or is fixed (1D). "
+               "Both panels use the same scale.",
+               fontsize=10, color="#546E7A", y=0.02)
 fig_d.tight_layout()
 st.pyplot(fig_d)
 plt.close(fig_d)
