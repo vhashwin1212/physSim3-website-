@@ -362,6 +362,7 @@ column_config = {
                                           step=0.01, format="%.2f"),
 }
 
+with st.form("inputs_form"):
 edited = st.data_editor(
     shown,
     column_config=column_config,
