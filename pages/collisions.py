@@ -395,8 +395,7 @@ elif collide and is2d:
     v1v, v2v = data['v1'], data['v2']
     P0, P1 = data['P0'], data['P1']
     dP = P1 - P0
-    xc, yc = data['p1c'] + 0.0, data['p2c'] + 0.0
-    xmid, ymid = (data['p1c'] + data['p2c']) / 2
+        xmid = (data['p1c'] + data['p2c']) / 2    # midpoint of the two centres at contact
     rows = [
         ("Ball 1 velocity, before (m/s)",
          [f2(u1v_[0]), f2(u1v_[1]), f2(np.hypot(*u1v_))], False),
