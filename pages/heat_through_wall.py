@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle
 import streamlit as st
 
 st.set_page_config(page_title="Heat conduction", layout="wide")
@@ -36,16 +37,76 @@ with st.sidebar:
 # ------------------------------------------------------------------
 dT = T_hot - T_cold
 R_th = L / (k * A)
-q = dT / R_th                       # same as k*A*dT/L
+q = dT / R_th                        # same as k*A*dT/L
 x = np.linspace(0.0, L, 200)
 T_profile = T_hot - dT * x / L
 
-# Heat flux per unit area and R-value (imperial-style insulation rating, m²K/W)
 flux = q / A
 R_value = L / k
 
+
 # ------------------------------------------------------------------
-# Plot: temperature profile through the wall
+# Diagram: the wall drawn to scale, with temperatures and heat flow
+# ------------------------------------------------------------------
+def draw_wall(ax):
+    """Wall of true thickness L, shaded from hot (left) to cold (right)."""
+    Tmin, Tmax = min(T_hot, T_cold), max(T_hot, T_cold)
+    if Tmax - Tmin < 1e-6:               # avoid a zero colour range
+        Tmax = Tmin + 1.0
+
+    # Colour strip: temperature varies linearly across the thickness
+    strip = np.linspace(T_hot, T_cold, 200).reshape(1, -1)
+    ax.imshow(strip, extent=[0, L, 0, 1], cmap="coolwarm",
+              vmin=Tmin, vmax=Tmax, aspect="auto", origin="lower")
+    ax.add_patch(Rectangle((0, 0), L, 1, fill=False, lw=2, color="black"))
+
+    # Heat-flow arrows across the wall (reverse if the flow is right-to-left)
+    d = 1 if q >= 0 else -1
+    x_from = -0.2 if d > 0 else L + 0.2
+    x_to = L + 0.2 if d > 0 else -0.2
+    for y in (0.25, 0.5, 0.75):
+        ax.annotate("", xy=(x_to, y), xytext=(x_from, y),
+                    arrowprops=dict(arrowstyle="-|>", lw=2.5, color="black"))
+
+    # Heat-flow value above the wall
+    ax.text(L / 2, 1.08, f"Heat flow q = {q:,.1f} W",
+            ha="center", va="bottom", fontsize=12, fontweight="bold",
+            color="darkred")
+
+    # Face temperatures, just outside each face
+    ax.text(-0.02, -0.04, f"T_hot = {T_hot:g} °C", ha="right", va="top",
+            fontsize=11, color="darkred")
+    ax.text(L + 0.02, -0.04, f"T_cold = {T_cold:g} °C", ha="left", va="top",
+            fontsize=11, color="darkblue")
+
+    # Thickness dimension line below the wall
+    ax.annotate("", xy=(L, -0.2), xytext=(0, -0.2),
+                arrowprops=dict(arrowstyle="<->", lw=1.2))
+    ax.text(L / 2, -0.24, f"L = {L * 100:.1f} cm", ha="center", va="top",
+            fontsize=10)
+
+    ax.set_xlim(-0.4, 1.4)               # fixed, so the wall visibly scales
+    ax.set_ylim(-0.35, 1.25)
+    ax.set_aspect("auto")
+    ax.set_xticks([])
+    ax.set_yticks([])
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.set_title("Wall drawn to scale (thickness, temperatures, heat flow)",
+                 fontsize=11)
+
+
+st.subheader("Wall diagram")
+fig_w, ax_w = plt.subplots(figsize=(10, 4.2))
+draw_wall(ax_w)
+fig_w.tight_layout()
+st.pyplot(fig_w)
+st.caption("The wall is drawn at its true thickness relative to the other "
+           "walls you see as you change L. Colour goes from hot (red) to "
+           "cold (blue). Arrows show the direction and the heat flow value.")
+
+# ------------------------------------------------------------------
+# Temperature profile through the wall
 # ------------------------------------------------------------------
 st.subheader("Temperature profile through the wall")
 fig, ax = plt.subplots(figsize=(9, 4.5))
