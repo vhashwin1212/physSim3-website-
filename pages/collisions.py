@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+import matplotlib.colors as mcolors
+import matplotlib.patheffects as pe
 import streamlit as st
-from matplotlib.patches import Circle, Rectangle
+from matplotlib.patches import Circle, Ellipse, Rectangle
 
 st.set_page_config(page_title="Collisions: 1D & 2D Simulator", layout="wide")
 
@@ -321,14 +323,11 @@ f2 = lambda v: f"{v:.2f}"
 # Diagram geometry and drawing (flat circles with labelled arrows)
 # ------------------------------------------------------------------
 def make_geometry(P_list, V_list, m, r, is2d, walls=None):
-    """Shared plot limits and velocity-arrow scale for all panels."""
+    """Shared plot limits, arrow scale and ball radii for all panels."""
     m = np.asarray(m, dtype=float)
     rd = np.asarray(r, dtype=float) if is2d else 0.32 + 0.10 * np.sqrt(m)
     rmax = float(np.max(rd))
-    vmax = max(
-        max(float(np.max(np.linalg.norm(V, axis=1))) for V in V_list),
-        1e-9,
-    )
+    vmax = max(max(float(np.max(np.linalg.norm(V, axis=1))) for V in V_list), 1e-9)
     arrow = 2.1 * rmax if is2d else 1.8
     s = arrow / vmax
 
@@ -338,7 +337,6 @@ def make_geometry(P_list, V_list, m, r, is2d, walls=None):
         xs, ys = allP[:, 0], allP[:, 1]
         label_margin = max(1.2, 1.6 * rmax)
         margin = rmax + arrow + label_margin
-
         if walls is not None:
             extent = walls + margin
             lim = (-extent, extent, -extent, extent)
@@ -357,7 +355,7 @@ def make_geometry(P_list, V_list, m, r, is2d, walls=None):
         if xhi - xlo < 6.0:
             mid = (xlo + xhi) / 2
             xlo, xhi = mid - 3.0, mid + 3.0
-        lim = (xlo, xhi, -0.45, 2 * rmax + 2.4)
+        lim = (xlo, xhi, -0.45, 2 * rmax + 2.15)
 
     return lim, s, rd
 
@@ -365,12 +363,11 @@ def make_geometry(P_list, V_list, m, r, is2d, walls=None):
 def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
                trajectories=None, events=None, walls=None):
     """One panel: flat coloured circles, each with a labelled velocity arrow.
-    The arrow length shows speed; the label gives speed and direction."""
+    Arrow length shows speed; the label gives speed and direction."""
     ax.set_facecolor("#F8FAFC")
     ax.set_title(title, fontsize=11.5, fontweight="bold", color=C_HEAD, pad=11)
     ax.set_xlim(lim[0], lim[1])
     ax.set_ylim(lim[2], lim[3])
-    rmax = float(np.max(rd))
 
     if not is2d:
         ax.axhspan(lim[2], 0.0, color="#E2E8F0", alpha=0.55, zorder=0)
@@ -380,7 +377,6 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
         for side in ("top", "right", "left"):
             ax.spines[side].set_visible(False)
         ax.spines["bottom"].set_color("#94A3B8")
-        # Equal scaling keeps the balls round; the y-range grows to match.
         ax.set_aspect("equal", adjustable="datalim")
     else:
         ax.set_aspect("equal", adjustable="box")
@@ -391,8 +387,7 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
             spine.set_color("#CBD5E1")
         if walls is not None:
             ax.add_patch(Rectangle((-walls, -walls), 2 * walls, 2 * walls,
-                                   fill=False, edgecolor="#334155", lw=2.2,
-                                   zorder=2))
+                                   fill=False, edgecolor="#334155", lw=2.2, zorder=2))
 
     # Optional dotted paths (2D) and impact markers
     if trajectories is not None and is2d:
@@ -415,9 +410,8 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
         badge = dict(boxstyle="round,pad=0.25", facecolor="white",
                      edgecolor=col, lw=1.6)
 
-        # Flat circle with a thin dark outline, and its number in the middle
-        ax.add_patch(Circle(c, R, facecolor=col, edgecolor=C_HEAD,
-                            lw=1.3, zorder=3))
+        # Flat circle with a thin dark outline and the ball number in the middle
+        ax.add_patch(Circle(c, R, facecolor=col, edgecolor=C_HEAD, lw=1.3, zorder=3))
         ax.text(c[0], c[1], f"{i + 1}", ha="center", va="center",
                 color="white", fontsize=12, fontweight="bold", zorder=4)
 
@@ -447,7 +441,7 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
                             fontsize=8, color=C_HEAD, fontweight="bold",
                             bbox=badge, zorder=7)
         else:
-            # Arrows sit in lanes above the track so labels never overlap
+            # Arrows sit in lanes above the track so labels do not overlap
             lane_y = 2 * R + 0.25 + (i % 3) * 0.42
             dx = 0.0
             if abs(v[0]) > 1e-9:
@@ -605,7 +599,7 @@ elif sim is not None and sim["capped"]:
     st.warning(f"More than {MAX_EVENTS} collisions occurred. The results stop there.")
 
 # ------------------------------------------------------------------
-# 1. Diagrams: start, time scrubber, and end
+# 1. Diagrams: start, time scrubber, and end (side by side, as before)
 # ------------------------------------------------------------------
 st.subheader("Diagrams")
 
@@ -648,11 +642,7 @@ if sim is not None:
     Vs = [V_start, V_mid, V_end]
     lim, s, rd = make_geometry(Ps, Vs, m, r, is2d, walls=walls)
 
-    if is2d:
-        fig_d, (ax_a, ax_m, ax_b) = plt.subplots(1, 3, figsize=(16, 5.4), dpi=160)
-    else:
-        fig_d, (ax_a, ax_m, ax_b) = plt.subplots(3, 1, figsize=(11, 10.5), dpi=160)
-
+    fig_d, (ax_a, ax_m, ax_b) = plt.subplots(1, 3, figsize=(16, 4.8 if not is2d else 5.4), dpi=160)
     frame_tag = " [COM frame]" if com_frame else ""
     draw_scene(ax_a, P_start, V_start, m, r, is2d,
                f"Start (t = 0.00 s){frame_tag}", lim, s, rd, walls=walls)
@@ -672,10 +662,7 @@ if sim is not None:
     plt.close(fig_d)
 else:
     lim, s, rd = make_geometry([P0, P0], [V0, V0], m, r, is2d, walls=walls)
-    if is2d:
-        fig_d, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(13, 5.5), dpi=160)
-    else:
-        fig_d, (ax_a, ax_b) = plt.subplots(2, 1, figsize=(11, 7.5), dpi=160)
+    fig_d, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(13, 4.8 if not is2d else 5.5), dpi=160)
     draw_scene(ax_a, P0, V0, m, r, is2d, "At t = 0 (start)", lim, s, rd, walls=walls)
     draw_scene(ax_b, P0, V0, m, r, is2d, "No simulation (see message above)",
                lim, s, rd, walls=walls)
