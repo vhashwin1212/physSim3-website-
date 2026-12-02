@@ -1,10 +1,8 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import matplotlib.colors as mcolors
-import matplotlib.patheffects as pe
 import streamlit as st
-from matplotlib.patches import Circle, Ellipse, Rectangle
+from matplotlib.patches import Circle, Rectangle
 
 st.set_page_config(page_title="Collisions: 1D & 2D Simulator", layout="wide")
 
@@ -320,93 +318,10 @@ f2 = lambda v: f"{v:.2f}"
 
 
 # ------------------------------------------------------------------
-# 3D Sphere Shader & Diagram Geometry
+# Diagram geometry and drawing (flat circles with labelled arrows)
 # ------------------------------------------------------------------
-@st.cache_data
-def _sphere_texture(hex_color, size=96):
-    """Generates an RGBA radial-shaded 3D sphere sprite with specular highlight."""
-    rgb = np.array(mcolors.to_rgb(hex_color), dtype=float)
-    y, x = np.ogrid[-1.0:1.0:complex(0, size), -1.0:1.0:complex(0, size)]
-    r2 = x * x + y * y
-    mask = r2 <= 1.0
-    z = np.sqrt(np.clip(1.0 - r2, 0.0, 1.0))
-
-    # Light source from upper-left-front (-0.42, -0.45, 0.79)
-    lx, ly, lz = -0.42, -0.45, 0.788
-    ndotl = np.clip(x * lx + y * ly + z * lz, 0.0, 1.0)
-
-    # Phong specular highlight
-    rx = 2.0 * ndotl * x - lx
-    ry = 2.0 * ndotl * y - ly
-    rz = 2.0 * ndotl * z - lz
-    spec = np.clip(rz, 0.0, 1.0) ** 28
-
-    # Rim darkening for spherical depth
-    shade = 0.32 + 0.68 * (ndotl ** 0.85)
-    img = np.zeros((size, size, 4), dtype=float)
-    for c_idx in range(3):
-        channel = rgb[c_idx] * shade + 0.65 * spec
-        img[..., c_idx] = np.clip(channel, 0.0, 1.0)
-    img[..., 3] = np.where(mask, 1.0, 0.0)
-    return img
-
-
-def draw_sphere(ax, center, radius, hex_color, idx, mass, is2d, alpha=1.0, show_labels=True):
-    """Renders a realistic 3D shaded ball with ground/ambient shadow and crisp text."""
-    cx, cy = float(center[0]), float(center[1])
-
-    # 1. Ground / ambient shadow
-    if is2d:
-        ax.add_patch(Circle(
-            (cx + 0.08 * radius, cy - 0.09 * radius), radius * 0.98,
-            facecolor="#0F172A", edgecolor="none", alpha=0.16 * alpha, zorder=2
-        ))
-    else:
-        # Elliptical contact shadow directly on the y=0 track beneath the ball
-        ax.add_patch(Ellipse(
-            (cx, 0.0), width=radius * 1.85, height=radius * 0.24,
-            facecolor="#0F172A", edgecolor="none", alpha=0.22 * alpha, zorder=2
-        ))
-
-    # 2. Shaded 3D sphere sprite clipped to a crisp circle
-    tex = _sphere_texture(hex_color)
-    im = ax.imshow(
-        tex,
-        extent=(cx - radius, cx + radius, cy - radius, cy + radius),
-        origin="upper",
-        interpolation="bilinear",
-        alpha=alpha,
-        zorder=3,
-    )
-    clip_circle = Circle((cx, cy), radius, transform=ax.transData)
-    im.set_clip_path(clip_circle)
-
-    # Thin outer rim stroke to keep edges razor-sharp on light backgrounds
-    ax.add_patch(Circle(
-        (cx, cy), radius,
-        facecolor="none", edgecolor=hex_color, lw=1.0, alpha=0.55 * alpha, zorder=4
-    ))
-
-    # 3. High-contrast labels inside the sphere
-    if show_labels:
-        outline = [pe.withStroke(linewidth=2.2, foreground="#0F172A", alpha=0.55 * alpha)]
-        t_num = ax.text(
-            cx, cy + 0.16 * radius, f"#{idx + 1}",
-            ha="center", va="center", color="white",
-            fontsize=10.5, fontweight="bold", alpha=alpha, zorder=5
-        )
-        t_num.set_path_effects(outline)
-
-        t_mass = ax.text(
-            cx, cy - 0.34 * radius, f"{mass:.1f} kg",
-            ha="center", va="center", color="#F8FAFC",
-            fontsize=7.3, fontweight="semibold", alpha=0.95 * alpha, zorder=5
-        )
-        t_mass.set_path_effects(outline)
-
-
 def make_geometry(P_list, V_list, m, r, is2d, walls=None):
-    """Calculate shared plot limits and velocity-arrow scale for all panels."""
+    """Shared plot limits and velocity-arrow scale for all panels."""
     m = np.asarray(m, dtype=float)
     rd = np.asarray(r, dtype=float) if is2d else 0.32 + 0.10 * np.sqrt(m)
     rmax = float(np.max(rd))
@@ -417,18 +332,14 @@ def make_geometry(P_list, V_list, m, r, is2d, walls=None):
     arrow = 2.1 * rmax if is2d else 1.8
     s = arrow / vmax
 
-    # P_list includes the displayed snapshots and, when available, every
-    # simulated event position. This prevents paths/markers being cropped.
     allP = np.vstack(P_list)
 
     if is2d:
         xs, ys = allP[:, 0], allP[:, 1]
-        label_margin = max(0.9, 1.2 * rmax)
+        label_margin = max(1.2, 1.6 * rmax)
         margin = rmax + arrow + label_margin
 
         if walls is not None:
-            # Keep the whole arena visible, but leave room outside it for
-            # velocity arrows and their labels.
             extent = walls + margin
             lim = (-extent, extent, -extent, extent)
         else:
@@ -446,29 +357,31 @@ def make_geometry(P_list, V_list, m, r, is2d, walls=None):
         if xhi - xlo < 6.0:
             mid = (xlo + xhi) / 2
             xlo, xhi = mid - 3.0, mid + 3.0
-        lim = (xlo, xhi, -0.45, 2 * rmax + 2.15)
+        lim = (xlo, xhi, -0.45, 2 * rmax + 2.4)
 
     return lim, s, rd
 
 
 def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
                trajectories=None, events=None, walls=None):
-    """Draws one clean scene with 3D shaded balls and non-overlapping pill badges."""
+    """One panel: flat coloured circles, each with a labelled velocity arrow.
+    The arrow length shows speed; the label gives speed and direction."""
     ax.set_facecolor("#F8FAFC")
-    ax.set_title(title, fontsize=11.5, fontweight="bold", color="#1E293B", pad=11)
+    ax.set_title(title, fontsize=11.5, fontweight="bold", color=C_HEAD, pad=11)
     ax.set_xlim(lim[0], lim[1])
     ax.set_ylim(lim[2], lim[3])
+    rmax = float(np.max(rd))
 
     if not is2d:
-        # Subtle floor surface beneath the track
         ax.axhspan(lim[2], 0.0, color="#E2E8F0", alpha=0.55, zorder=0)
-        ax.axhline(0, color="#475569", lw=2.2, zorder=1)
+        ax.axhline(0, color="#475569", lw=2.0, zorder=1)
         ax.set_yticks([])
         ax.set_xlabel("Position x (m)", fontsize=9.5, color="#334155")
         for side in ("top", "right", "left"):
             ax.spines[side].set_visible(False)
         ax.spines["bottom"].set_color("#94A3B8")
-        # Preserve circular balls without expanding the y-limits into empty space.\n        ax.set_aspect("equal", adjustable="box")
+        # Equal scaling keeps the balls round; the y-range grows to match.
+        ax.set_aspect("equal", adjustable="datalim")
     else:
         ax.set_aspect("equal", adjustable="box")
         ax.set_xlabel("x (m)", fontsize=9.5, color="#334155")
@@ -479,9 +392,9 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
         if walls is not None:
             ax.add_patch(Rectangle((-walls, -walls), 2 * walls, 2 * walls,
                                    fill=False, edgecolor="#334155", lw=2.2,
-                                   ls="-", zorder=2))
+                                   zorder=2))
 
-    # Optional trajectories and impact crosshairs
+    # Optional dotted paths (2D) and impact markers
     if trajectories is not None and is2d:
         for i in range(len(m)):
             ax.plot(trajectories[:, i, 0], trajectories[:, i, 1],
@@ -493,64 +406,65 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
             ax.scatter([ex], [ey], marker="x", s=55, linewidths=2.0,
                        color=C_IMPACT, zorder=7)
 
-    badge_style = dict(boxstyle="round,pad=0.22", facecolor="white",
-                       edgecolor="#CBD5E1", alpha=0.92)
-
     for i in range(len(m)):
         col = BALL_COLORS[i]
         R = rd[i]
         c = np.array(P[i], dtype=float) if is2d else np.array([P[i, 0], R])
+        v = np.array(V[i], dtype=float)
+        speed = float(np.linalg.norm(v))
+        badge = dict(boxstyle="round,pad=0.25", facecolor="white",
+                     edgecolor=col, lw=1.6)
 
-        draw_sphere(ax, c, R, col, i, m[i], is2d=is2d)
+        # Flat circle with a thin dark outline, and its number in the middle
+        ax.add_patch(Circle(c, R, facecolor=col, edgecolor=C_HEAD,
+                            lw=1.3, zorder=3))
+        ax.text(c[0], c[1], f"{i + 1}", ha="center", va="center",
+                color="white", fontsize=12, fontweight="bold", zorder=4)
 
-        speed = float(np.linalg.norm(V[i]))
         if is2d:
+            ax.text(c[0], c[1] - R - 0.08 * rmax, f"m{i + 1} = {m[i]:.2f} kg",
+                    ha="center", va="top", fontsize=8.5, color="#334155")
             if speed > 1e-9:
-                vec = V[i] * s
-                tip = c + vec
-                ax.annotate("", xy=tip, xytext=c,
-                            arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.35",
-                                            color=col, lw=2.2, shrinkA=0, shrinkB=0),
+                unit = v / speed
+                start = c + unit * R
+                tip = start + unit * (s * speed)
+                ax.annotate("", xy=tip, xytext=start,
+                            arrowprops=dict(arrowstyle="-|>,head_length=0.6,head_width=0.35",
+                                            color=col, lw=2.6, shrinkA=0, shrinkB=0),
                             zorder=6)
-                v_txt = f"v{i + 1}=({V[i, 0]:+.1f}, {V[i, 1]:+.1f})"
-                # Place compact labels just beyond the arrow tip. Different
-                # point offsets reduce collisions when several balls are shown.
-                offsets = [(0, 10), (0, -13), (12, 9), (-12, -11),
-                           (14, 0), (-14, 0)]
-                offset = offsets[i % len(offsets)]
-                ax.annotate(
-                    v_txt, xy=tip, xytext=offset, textcoords="offset points",
-                    ha="center", va="center", fontsize=7.5, color=col,
-                    fontweight="bold", bbox=badge_style, zorder=7,
-                )
+                angle = np.degrees(np.arctan2(v[1], v[0]))
+                txt = f"v{i + 1} = {speed:.2f} m/s, {angle:.0f}°"
+                ha = "left" if v[0] >= 0 else "right"
+                va = "bottom" if v[1] >= 0 else "top"
+                ax.annotate(txt, xy=tip,
+                            xytext=(8 if v[0] >= 0 else -8, 8 if v[1] >= 0 else -8),
+                            textcoords="offset points", ha=ha, va=va,
+                            fontsize=8, color=C_HEAD, fontweight="bold",
+                            bbox=badge, zorder=7)
             else:
-                v_txt = f"v{i + 1}=0"
-                offsets = [(0, 13), (0, -13), (12, 10), (-12, -10),
-                           (14, 0), (-14, 0)]
-                ax.annotate(
-                    v_txt, xy=c, xytext=offsets[i % len(offsets)],
-                    textcoords="offset points", ha="center", va="center",
-                    fontsize=7.5, color=col, fontweight="bold",
-                    bbox=badge_style, zorder=7,
-                )
+                ax.annotate(f"v{i + 1} = 0 (at rest)", xy=c, xytext=(0, 14),
+                            textcoords="offset points", ha="center", va="bottom",
+                            fontsize=8, color=C_HEAD, fontweight="bold",
+                            bbox=badge, zorder=7)
         else:
-            # Three label lanes are clearer than alternating only two lanes
-            # when the user displays four to six balls.
-            track_y = 2 * R + 0.32 + (i % 3) * 0.48
-            anchor = np.array([c[0], track_y])
-            dx = V[i, 0] * s
-            if abs(V[i, 0]) > 1e-9:
-                ax.annotate("", xy=(anchor[0] + dx, anchor[1]), xytext=anchor,
-                            arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.35",
-                                            color=col, lw=2.2, shrinkA=0, shrinkB=0),
+            # Arrows sit in lanes above the track so labels never overlap
+            lane_y = 2 * R + 0.25 + (i % 3) * 0.42
+            dx = 0.0
+            if abs(v[0]) > 1e-9:
+                dx = v[0] * s
+                ax.annotate("", xy=(c[0] + dx, lane_y), xytext=(c[0], lane_y),
+                            arrowprops=dict(arrowstyle="-|>,head_length=0.6,head_width=0.35",
+                                            color=col, lw=2.6, shrinkA=0, shrinkB=0),
                             zorder=6)
-                v_txt = f"v{i + 1}={V[i, 0]:+.2f} m/s"
+                arrow_dir = "→" if v[0] > 0 else "←"
+                txt = f"v{i + 1} = {abs(v[0]):.2f} m/s {arrow_dir}"
             else:
-                v_txt = f"v{i + 1}=0.00 m/s"
-
-            ax.text(anchor[0] + dx / 2, anchor[1] + 0.16, v_txt,
-                    ha="center", va="bottom", fontsize=7.5, color=col,
-                    fontweight="bold", bbox=badge_style, zorder=7)
+                txt = f"v{i + 1} = 0 (at rest)"
+            ax.text(c[0] + dx / 2, lane_y + 0.12, txt,
+                    ha="center", va="bottom", fontsize=8, color=C_HEAD,
+                    fontweight="bold", bbox=badge, zorder=7)
+            ax.text(c[0], -0.08 * rmax, f"m{i + 1} = {m[i]:.2f} kg",
+                    ha="center", va="top", fontsize=8.5, color="#334155")
 
 
 # ------------------------------------------------------------------
@@ -691,7 +605,7 @@ elif sim is not None and sim["capped"]:
     st.warning(f"More than {MAX_EVENTS} collisions occurred. The results stop there.")
 
 # ------------------------------------------------------------------
-# 1. Interactive Diagrams: Start, Time Scrubber, and End
+# 1. Diagrams: start, time scrubber, and end
 # ------------------------------------------------------------------
 st.subheader("Diagrams")
 
@@ -730,15 +644,15 @@ if sim is not None:
         trajs_com = sim["P"]
         evs_com = sim["events"]
 
-    Ps = [P_start, P_mid, P_end]
-    # Include every event-time centre position in both 1D and 2D bounds.
-    Ps.append(trajs_com.reshape(-1, 2 if is2d else 1))
+    Ps = [P_start, P_mid, P_end, trajs_com.reshape(-1, 2 if is2d else 1)]
     Vs = [V_start, V_mid, V_end]
     lim, s, rd = make_geometry(Ps, Vs, m, r, is2d, walls=walls)
 
-    fig_d, (ax_a, ax_m, ax_b) = plt.subplots(
-        1, 3, figsize=(16, 4.8 if not is2d else 5.4), dpi=160
-    )
+    if is2d:
+        fig_d, (ax_a, ax_m, ax_b) = plt.subplots(1, 3, figsize=(16, 5.4), dpi=160)
+    else:
+        fig_d, (ax_a, ax_m, ax_b) = plt.subplots(3, 1, figsize=(11, 10.5), dpi=160)
+
     frame_tag = " [COM frame]" if com_frame else ""
     draw_scene(ax_a, P_start, V_start, m, r, is2d,
                f"Start (t = 0.00 s){frame_tag}", lim, s, rd, walls=walls)
@@ -750,18 +664,18 @@ if sim is not None:
     draw_scene(ax_b, P_end, V_end, m, r, is2d,
                f"End (t = {t_end:.2f} s){frame_tag}", lim, s, rd,
                trajectories=trajs_com, events=evs_com, walls=walls)
-    fig_d.suptitle("Arrow length = speed  •  Dotted lines = paths  •  Red × = impact points",
+    fig_d.suptitle("Arrow length = speed  •  Label = speed and direction  •  "
+                   "Dotted lines = paths  •  Red × = impact points",
                    fontsize=9.5, color="#475569", y=0.01)
     fig_d.tight_layout()
     st.pyplot(fig_d)
     plt.close(fig_d)
 else:
-    Ps = [P0, P0]
-    Vs = [V0, V0]
-    lim, s, rd = make_geometry(Ps, Vs, m, r, is2d, walls=walls)
-    fig_d, (ax_a, ax_b) = plt.subplots(
-        1, 2, figsize=(13, 4.8 if not is2d else 5.5), dpi=160
-    )
+    lim, s, rd = make_geometry([P0, P0], [V0, V0], m, r, is2d, walls=walls)
+    if is2d:
+        fig_d, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(13, 5.5), dpi=160)
+    else:
+        fig_d, (ax_a, ax_b) = plt.subplots(2, 1, figsize=(11, 7.5), dpi=160)
     draw_scene(ax_a, P0, V0, m, r, is2d, "At t = 0 (start)", lim, s, rd, walls=walls)
     draw_scene(ax_b, P0, V0, m, r, is2d, "No simulation (see message above)",
                lim, s, rd, walls=walls)
@@ -900,7 +814,7 @@ if sim is not None:
             ax1.scatter([ev["t"]], [ev["point"][0]], color=C_IMPACT, s=45, zorder=5)
         ax1.axvline(t_inspect, color="#6366F1", ls="--", lw=1.2, alpha=0.8, label="Inspect t")
         ax1.set_title("Position against time (red dots = collisions)",
-                      fontsize=11, fontweight="bold", color="#1E293B")
+                      fontsize=11, fontweight="bold", color=C_HEAD)
         ax1.set_ylabel("Position x (m)", color="#334155")
         ax1.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
@@ -933,11 +847,14 @@ if sim is not None:
             col = BALL_COLORS[i]
             ax_xy.plot(Pa[:, i, 0], Pa[:, i, 1], color=col, lw=2.2,
                        label=f"Ball {i + 1} path")
-            # Ghost sphere at start (t=0) and solid 3D sphere at end (t=t_end)
-            draw_sphere(ax_xy, Pa[0, i], r[i], col, i, m[i], is2d=True,
-                        alpha=0.38, show_labels=False)
-            draw_sphere(ax_xy, Pa[-1, i], r[i], col, i, m[i], is2d=True,
-                        alpha=0.95, show_labels=True)
+            # Faded circle at the start, solid circle with its number at the end
+            ax_xy.add_patch(Circle(Pa[0, i], r[i], facecolor=col, edgecolor=col,
+                                   alpha=0.25, lw=1.0, zorder=3))
+            ax_xy.add_patch(Circle(Pa[-1, i], r[i], facecolor=col, edgecolor=C_HEAD,
+                                   alpha=0.95, lw=1.3, zorder=4))
+            ax_xy.text(Pa[-1, i, 0], Pa[-1, i, 1], f"{i + 1}", ha="center",
+                       va="center", color="white", fontsize=11,
+                       fontweight="bold", zorder=5)
         for ev in sim["events"]:
             ax_xy.scatter([ev["point"][0]], [ev["point"][1]], marker="x",
                           color=C_IMPACT, s=55, linewidths=2.0, zorder=6)
@@ -945,7 +862,7 @@ if sim is not None:
         ax_xy.set_xlabel("x (m)", color="#334155")
         ax_xy.set_ylabel("y (m)", color="#334155")
         ax_xy.set_title("Ball trajectories (faded = start, solid = end, × = impact)",
-                        fontsize=10.5, fontweight="bold", color="#1E293B")
+                        fontsize=10.5, fontweight="bold", color=C_HEAD)
         ax_xy.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
         kt, kk = ke_series(T, sim["ke_int"])
@@ -959,7 +876,7 @@ if sim is not None:
         ax_ke.set_xlabel("Time t (s)", color="#334155")
         ax_ke.set_ylabel("Kinetic energy (J)", color="#334155")
         ax_ke.set_title("Kinetic energy over time",
-                        fontsize=11, fontweight="bold", color="#1E293B")
+                        fontsize=11, fontweight="bold", color=C_HEAD)
         ax_ke.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
         fig.tight_layout()
         st.pyplot(fig)
