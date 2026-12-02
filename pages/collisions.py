@@ -1,9 +1,9 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="Collisions", layout="wide")
-st.title("One-dimensional collision of two balls")
 
 C1 = "#1f77b4"      # ball 1: blue
 C2 = "#ff7f0e"      # ball 2: orange
@@ -62,10 +62,8 @@ with st.sidebar:
 
 # ------------------------------------------------------------------
 # Physics
-#   gap          d0 = x2 - x1          (m)
-#   closing rate rel = u1 - u2         (m/s)
-#   Balls meet when d0 and rel have the same sign.
-#   Impact time  tc = d0 / rel
+#   gap d0 = x2 - x1 (m), closing rate rel = u1 - u2 (m/s)
+#   Balls meet when d0 and rel have the same sign: tc = d0 / rel
 # ------------------------------------------------------------------
 d0 = x2_0 - x1_0
 rel = u1 - u2
@@ -96,15 +94,18 @@ elif tc > t_end:
     collide = False
 
 if collide:
-    P = m1 * u1 + m2 * u2
-    v1 = (P - m2 * e * rel) / (m1 + m2)
+    P0 = m1 * u1 + m2 * u2
+    v1 = (P0 - m2 * e * rel) / (m1 + m2)
     v2 = v1 + e * rel
+    P1 = m1 * v1 + m2 * v2
+    K0 = 0.5 * m1 * u1**2 + 0.5 * m2 * u2**2
+    K1 = 0.5 * m1 * v1**2 + 0.5 * m2 * v2**2
+    loss_pct = 100 * (1 - K1 / K0) if K0 > 0 else 0.0
+    restitution_check = (v2 - v1) / rel
 
     x1 = np.where(t < tc, x1_0 + u1 * t, xc + v1 * (t - tc))
     x2 = np.where(t < tc, x2_0 + u2 * t, xc + v2 * (t - tc))
-    KE = np.where(t < tc,
-                  0.5 * m1 * u1**2 + 0.5 * m2 * u2**2,
-                  0.5 * m1 * v1**2 + 0.5 * m2 * v2**2)
+    KE = np.where(t < tc, K0, K1)
 else:
     x1 = x1_0 + u1 * t
     x2 = x2_0 + u2 * t
@@ -112,11 +113,58 @@ else:
 
 
 # ------------------------------------------------------------------
-# Diagram helper: two balls with mass labels and velocity arrows
+# Warnings
 # ------------------------------------------------------------------
-def draw_state(ax, vels, masses, colors, title):
+if warning_msg:
+    st.warning(warning_msg)
+
+
+# ------------------------------------------------------------------
+# Main table (the central element of the page)
+# ------------------------------------------------------------------
+st.title("One-dimensional collision of two balls")
+
+if collide:
+    st.subheader("Collision results")
+    key_cols = st.columns(3)
+    key_cols[0].metric("Collision time (s)", f"{tc:.2f}")
+    key_cols[1].metric("Kinetic energy lost (%)", f"{loss_pct:.2f}")
+    key_cols[2].metric("Restitution check (v₂−v₁)/(u₁−u₂)",
+                       f"{restitution_check:.2f}")
+
+    results_df = pd.DataFrame({
+        "Quantity": [
+            "Momentum (kg·m/s)",
+            "Kinetic energy (J)",
+            "Ball 1 velocity (m/s)",
+            "Ball 2 velocity (m/s)",
+            "Collision time (s)",
+            "Kinetic energy lost (%)",
+            "Restitution check (v₂−v₁)/(u₁−u₂)",
+        ],
+        "Before collision": [
+            f"{P0:.2f}", f"{K0:.2f}", f"{u1:.2f}", f"{u2:.2f}",
+            "—", "—", "—",
+        ],
+        "After collision": [
+            f"{P1:.2f}", f"{K1:.2f}", f"{v1:.2f}", f"{v2:.2f}",
+            f"{tc:.2f}", f"{loss_pct:.2f}", f"{restitution_check:.2f}",
+        ],
+    })
+    st.dataframe(results_df, use_container_width=True, hide_index=True,
+                 height=300)
+    st.caption(f"Momentum change = {P1 - P0:.2f} kg·m/s (should be 0). "
+               f"The restitution check should equal e = {e:.2f}.")
+else:
+    st.info("No collision with these settings, so there is no result table. "
+            "See the warning above.")
+
+# ------------------------------------------------------------------
+# Diagrams
+# ------------------------------------------------------------------
+def draw_state(ax, vels, masses, colors, title, label_prefix):
     """Schematic balls at fixed positions. Arrow length shows speed,
-    ball size shows mass. Colours match the plots below."""
+    ball size shows mass."""
     xs = [-1.0, 1.0]
     ax.set_title(title, fontsize=11, fontweight="bold")
     ax.axhline(0, color="gray", lw=1)
@@ -132,8 +180,8 @@ def draw_state(ax, vels, masses, colors, title):
         if abs(v) > 1e-9:
             ax.annotate("", xy=(x + L, y_arrow), xytext=(x, y_arrow),
                         arrowprops=dict(arrowstyle="-|>", color=col, lw=2.5))
-        ax.text(x + L / 2, y_arrow + 0.25, f"u = {v:+.2f} m/s"
-                if title.startswith("Just before") else f"v = {v:+.2f} m/s",
+        ax.text(x + L / 2, y_arrow + 0.25,
+                f"{label_prefix}{idx + 1} = {v:+.2f} m/s",
                 ha="center", fontsize=10, color=col, fontweight="bold")
 
     ax.set_xlim(-2.2, 2.2)
@@ -144,30 +192,19 @@ def draw_state(ax, vels, masses, colors, title):
         spine.set_visible(False)
 
 
-# ------------------------------------------------------------------
-# Warnings
-# ------------------------------------------------------------------
-if warning_msg:
-    st.warning(warning_msg)
-
-# ------------------------------------------------------------------
-# Diagrams at the top
-# ------------------------------------------------------------------
 st.subheader("Diagrams")
 fig_d, (ax_b, ax_a) = plt.subplots(1, 2, figsize=(12, 3.8))
 colors = [C1, C2]
-
 if collide:
     draw_state(ax_b, [u1, u2], [m1, m2], colors,
-               "Just before collision (u = velocity before)")
+               "Just before collision", "u")
     draw_state(ax_a, [v1, v2], [m1, m2], colors,
-               "Just after collision (v = velocity after)")
+               "Just after collision", "v")
 else:
     draw_state(ax_b, [u1, u2], [m1, m2], colors,
-               "Just before (no collision happens)")
+               "Before (no collision)", "u")
     draw_state(ax_a, [u1, u2], [m1, m2], colors,
-               "Velocities stay the same")
-
+               "Velocities stay the same", "u")
 fig_d.suptitle("Schematic, not to scale. Arrow length = speed, "
                "ball size = mass.", fontsize=10, y=0.02)
 fig_d.tight_layout()
@@ -202,51 +239,14 @@ st.pyplot(fig)
 plt.close(fig)
 
 # ------------------------------------------------------------------
-# Physics equations, with the current numbers substituted
+# Equations: optional, collapsed by default
 # ------------------------------------------------------------------
-st.subheader("Equations")
-st.latex(r"\text{Momentum:}\quad m_1 u_1 + m_2 u_2 = m_1 v_1 + m_2 v_2")
-st.latex(r"\text{Restitution:}\quad e = \frac{v_2 - v_1}{u_1 - u_2}")
-st.latex(r"\text{Impact time:}\quad t_c = \frac{x_2(0) - x_1(0)}{u_1 - u_2}")
-
-if collide:
-    P0 = m1 * u1 + m2 * u2
-    st.latex(rf"\text{{Momentum before}} = {m1:.2f}({u1:.2f}) + {m2:.2f}({u2:.2f})"
-             rf" = {P0:.2f}\ \mathrm{{kg\,m/s}}")
-    st.latex(rf"v_1 = \frac{{m_1 u_1 + m_2 u_2 - m_2 e (u_1 - u_2)}}{{m_1 + m_2}}"
-             rf" = {v1:.2f}\ \mathrm{{m/s}}")
-    st.latex(rf"v_2 = v_1 + e(u_1 - u_2) = {v2:.2f}\ \mathrm{{m/s}}")
-    st.latex(rf"t_c = \frac{{{d0:.2f}}}{{{rel:.2f}}} = {tc:.2f}\ \mathrm{{s}}")
-
-# ------------------------------------------------------------------
-# Results
-# ------------------------------------------------------------------
-if collide:
-    P1 = m1 * v1 + m2 * v2
-    K0 = 0.5 * m1 * u1**2 + 0.5 * m2 * u2**2
-    K1 = 0.5 * m1 * v1**2 + 0.5 * m2 * v2**2
-    closing_after = v2 - v1
-    closing_before = rel
-    loss_pct = 100 * (1 - K1 / K0) if K0 > 0 else 0.0
-
-    st.subheader("Results")
-    st.table([
-        {"Quantity": "Momentum (kg·m/s)", "Before": f"{P0:.2f}",
-         "After": f"{P1:.2f}"},
-        {"Quantity": "Kinetic energy (J)", "Before": f"{K0:.2f}",
-         "After": f"{K1:.2f}"},
-        {"Quantity": "Ball 1 velocity (m/s)", "Before": f"{u1:.2f}",
-         "After": f"{v1:.2f}"},
-        {"Quantity": "Ball 2 velocity (m/s)", "Before": f"{u2:.2f}",
-         "After": f"{v2:.2f}"},
-    ])
-
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Collision time (s)", f"{tc:.2f}")
-    c2.metric("Kinetic energy lost (%)", f"{loss_pct:.2f}")
-    c3.metric("Restitution check, (v₂−v₁)/(u₁−u₂)",
-              f"{closing_after / closing_before:.2f}")
-
-    st.caption(f"Momentum change = {P1 - P0:.2f} kg·m/s (should be 0). The "
-               f"restitution check should equal e = {e:.2f}. With e = 1 no "
-               "energy is lost; with e = 0 the balls stick together.")
+with st.expander("Show the equations (optional)"):
+    st.latex(r"m_1 u_1 + m_2 u_2 = m_1 v_1 + m_2 v_2 \quad \text{(momentum)}")
+    st.latex(r"e = \frac{v_2 - v_1}{u_1 - u_2} \quad \text{(restitution)}")
+    st.latex(r"t_c = \frac{x_2(0) - x_1(0)}{u_1 - u_2} \quad \text{(impact time)}")
+    if collide:
+        st.latex(rf"v_1 = \frac{{m_1 u_1 + m_2 u_2 - m_2 e (u_1 - u_2)}}"
+                 rf"{{m_1 + m_2}} = {v1:.2f}\ \mathrm{{m/s}}")
+        st.latex(rf"v_2 = v_1 + e(u_1 - u_2) = {v2:.2f}\ \mathrm{{m/s}}")
+        st.latex(rf"t_c = \frac{{{d0:.2f}}}{{{rel:.2f}}} = {tc:.2f}\ \mathrm{{s}}")
