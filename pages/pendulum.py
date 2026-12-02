@@ -56,39 +56,59 @@ else:
 T_small = 2 * np.pi * np.sqrt(L / g)
 T_used = period if period is not None else T_small
 
+# Largest speed in the run, used to scale the velocity arrows
+v_max = float(np.max(np.abs(v))) if np.max(np.abs(v)) > 0 else 1.0
+
 
 # ------------------------------------------------------------------
 # Diagrams of the pendulum at 0, T/4, T/2, 3T/4
 # ------------------------------------------------------------------
-def theta_at(time_s):
-    """Angle (rad) at a given time, read from the simulated series."""
+def state_at(time_s):
+    """Angle (rad) and angular speed (rad/s) at a given time."""
     idx = int(np.clip(round(time_s / dt), 0, n))
-    return theta[idx]
+    return theta[idx], omega[idx]
 
 
-def draw_pendulum(ax, th, label):
-    """Draw the pivot, string and bob at angle th (0 = hanging straight down)."""
-    pivot = (0.0, 0.0)
+def draw_pendulum(ax, th, om, label):
+    """Draw pivot, string, bob, angle arc and velocity arrow.
+    th = 0 means hanging straight down."""
     bob = (L * np.sin(th), -L * np.cos(th))
-    ax.plot([0, 0], [0, -L * 1.15], color="lightgray", lw=1, ls="--")  # vertical ref
-    ax.plot([pivot[0], bob[0]], [pivot[1], bob[1]], color="black", lw=2)
-    ax.plot(*pivot, "ko", ms=5)
+    ax.plot([0, 0], [0, -L * 1.15], color="lightgray", lw=1, ls="--")
+    ax.plot([0, bob[0]], [0, bob[1]], color="black", lw=2.5)
+    ax.plot(0, 0, "ko", ms=6)
     r = 0.08 * max(L, 0.5)
     ax.add_patch(plt.Circle(bob, r, color="tab:blue", zorder=3))
 
     # Arc showing the angle from the vertical
     arc_t = np.linspace(0, th, 40)
     arc_r = 0.3 * L
-    ax.plot(arc_r * np.sin(arc_t), -arc_r * np.cos(arc_t), color="tab:red", lw=1)
-    ax.text(arc_r * np.sin(th / 2) * 1.5, -arc_r * np.cos(th / 2) * 1.5,
-            f"{np.degrees(th):.1f}°", color="tab:red", fontsize=9,
+    ax.plot(arc_r * np.sin(arc_t), -arc_r * np.cos(arc_t),
+            color="tab:red", lw=1.2)
+    ax.text(arc_r * np.sin(th / 2) * 1.6, -arc_r * np.cos(th / 2) * 1.6,
+            f"{np.degrees(th):.1f}°", color="tab:red", fontsize=11,
             ha="center", va="center")
 
-    lim = 1.3 * L
+    # Velocity arrow: tangent to the path, length proportional to speed.
+    # Direction of motion is (cos th, sin th) times the signed speed L*om.
+    v_t = L * om
+    length = 0.6 * L * (v_t / v_max)
+    dx, dy = np.cos(th), np.sin(th)
+    if abs(length) > 1e-6:
+        tip = (bob[0] + length * dx, bob[1] + length * dy)
+        ax.annotate("", xy=tip, xytext=bob,
+                    arrowprops=dict(arrowstyle="-|>", color="tab:green", lw=2.5))
+        ax.text(tip[0] + 0.05 * L, tip[1] + 0.05 * L,
+                f"v = {v_t:+.2f} m/s", color="tab:green",
+                fontsize=11, ha="left", va="bottom")
+    else:
+        ax.text(bob[0] + 0.1 * L, bob[1] + 0.1 * L, "v = 0 m/s",
+                color="tab:green", fontsize=11, ha="left", va="bottom")
+
+    lim = 1.7 * L
     ax.set_xlim(-lim, lim)
-    ax.set_ylim(-1.3 * L, 0.3 * L)
+    ax.set_ylim(-1.5 * L, 0.5 * L)
     ax.set_aspect("equal")
-    ax.set_title(label, fontsize=10)
+    ax.set_title(label, fontsize=12.5)
     ax.set_xticks([])
     ax.set_yticks([])
     ax.grid(False)
@@ -101,9 +121,10 @@ moments = [
     (T_used / 2, "t = T/2"),
     (3 * T_used / 4, "t = 3T/4"),
 ]
-fig_d, axes = plt.subplots(1, 4, figsize=(14, 3.6))
+fig_d, axes = plt.subplots(1, 4, figsize=(17.5, 4.5))   # 25% larger than before
 for ax, (tm, lab) in zip(axes, moments):
-    draw_pendulum(ax, theta_at(tm), f"{lab} = {tm:.2f} s")
+    th_m, om_m = state_at(tm)
+    draw_pendulum(ax, th_m, om_m, f"{lab} = {tm:.2f} s")
 fig_d.tight_layout()
 st.pyplot(fig_d)
 
@@ -111,8 +132,18 @@ if period is None:
     st.caption("Not enough swings were found in the simulated time, so the "
                "small-angle period is used for T. Increase the time to simulate.")
 else:
-    st.caption(f"T is the measured period, {period:.3f} s. The bob's position "
-               "is read from the simulation at each time.")
+    st.caption(f"T is the measured period, {period:.3f} s. The green arrow is the "
+               "bob's velocity, tangent to the path, and its length is proportional "
+               "to speed.")
+
+# Table of the numbers shown in the diagrams
+rows = []
+for tm, lab in moments:
+    th_m, om_m = state_at(tm)
+    rows.append({"Moment": lab, "Time (s)": round(tm, 3),
+                 "Angle (deg)": round(float(np.degrees(th_m)), 2),
+                 "Speed (m/s)": round(float(L * om_m), 3)})
+st.table(rows)
 
 # ------------------------------------------------------------------
 # Angle and energy over time
