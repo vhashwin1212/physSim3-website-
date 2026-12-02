@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+import matplotlib.colors as mcolors
+import matplotlib.patheffects as pe
 import streamlit as st
-from matplotlib.patches import Circle, Rectangle
+from matplotlib.patches import Circle, Ellipse, Rectangle
 
 st.set_page_config(page_title="Collisions: 1D & 2D Simulator", layout="wide")
 
@@ -318,12 +320,95 @@ f2 = lambda v: f"{v:.2f}"
 
 
 # ------------------------------------------------------------------
-# Diagram geometry and drawing
+# 3D Sphere Shader & Diagram Geometry
 # ------------------------------------------------------------------
+@st.cache_data
+def _sphere_texture(hex_color, size=96):
+    """Generates an RGBA radial-shaded 3D sphere sprite with specular highlight."""
+    rgb = np.array(mcolors.to_rgb(hex_color), dtype=float)
+    y, x = np.ogrid[-1.0:1.0:complex(0, size), -1.0:1.0:complex(0, size)]
+    r2 = x * x + y * y
+    mask = r2 <= 1.0
+    z = np.sqrt(np.clip(1.0 - r2, 0.0, 1.0))
+
+    # Light source from upper-left-front (-0.42, -0.45, 0.79)
+    lx, ly, lz = -0.42, -0.45, 0.788
+    ndotl = np.clip(x * lx + y * ly + z * lz, 0.0, 1.0)
+
+    # Phong specular highlight
+    rx = 2.0 * ndotl * x - lx
+    ry = 2.0 * ndotl * y - ly
+    rz = 2.0 * ndotl * z - lz
+    spec = np.clip(rz, 0.0, 1.0) ** 28
+
+    # Rim darkening for spherical depth
+    shade = 0.32 + 0.68 * (ndotl ** 0.85)
+    img = np.zeros((size, size, 4), dtype=float)
+    for c_idx in range(3):
+        channel = rgb[c_idx] * shade + 0.65 * spec
+        img[..., c_idx] = np.clip(channel, 0.0, 1.0)
+    img[..., 3] = np.where(mask, 1.0, 0.0)
+    return img
+
+
+def draw_sphere(ax, center, radius, hex_color, idx, mass, is2d, alpha=1.0, show_labels=True):
+    """Renders a realistic 3D shaded ball with ground/ambient shadow and crisp text."""
+    cx, cy = float(center[0]), float(center[1])
+
+    # 1. Ground / ambient shadow
+    if is2d:
+        ax.add_patch(Circle(
+            (cx + 0.08 * radius, cy - 0.09 * radius), radius * 0.98,
+            facecolor="#0F172A", edgecolor="none", alpha=0.16 * alpha, zorder=2
+        ))
+    else:
+        # Elliptical contact shadow directly on the y=0 track beneath the ball
+        ax.add_patch(Ellipse(
+            (cx, 0.0), width=radius * 1.85, height=radius * 0.24,
+            facecolor="#0F172A", edgecolor="none", alpha=0.22 * alpha, zorder=2
+        ))
+
+    # 2. Shaded 3D sphere sprite clipped to a crisp circle
+    tex = _sphere_texture(hex_color)
+    im = ax.imshow(
+        tex,
+        extent=(cx - radius, cx + radius, cy - radius, cy + radius),
+        origin="upper",
+        interpolation="bilinear",
+        alpha=alpha,
+        zorder=3,
+    )
+    clip_circle = Circle((cx, cy), radius, transform=ax.transData)
+    im.set_clip_path(clip_circle)
+
+    # Thin outer rim stroke to keep edges razor-sharp on light backgrounds
+    ax.add_patch(Circle(
+        (cx, cy), radius,
+        facecolor="none", edgecolor=hex_color, lw=1.0, alpha=0.55 * alpha, zorder=4
+    ))
+
+    # 3. High-contrast labels inside the sphere
+    if show_labels:
+        outline = [pe.withStroke(linewidth=2.2, foreground="#0F172A", alpha=0.55 * alpha)]
+        t_num = ax.text(
+            cx, cy + 0.16 * radius, f"#{idx + 1}",
+            ha="center", va="center", color="white",
+            fontsize=10.5, fontweight="bold", alpha=alpha, zorder=5
+        )
+        t_num.set_path_effects(outline)
+
+        t_mass = ax.text(
+            cx, cy - 0.34 * radius, f"{mass:.1f} kg",
+            ha="center", va="center", color="#F8FAFC",
+            fontsize=7.3, fontweight="semibold", alpha=0.95 * alpha, zorder=5
+        )
+        t_mass.set_path_effects(outline)
+
+
 def make_geometry(P_list, V_list, m, r, is2d, walls=None):
     """Returns (limits, arrow scale, display radii) shared by all panels."""
     m = np.asarray(m, dtype=float)
-    rd = np.asarray(r, dtype=float) if is2d else 0.28 + 0.09 * np.sqrt(m)
+    rd = np.asarray(r, dtype=float) if is2d else 0.32 + 0.10 * np.sqrt(m)
     rmax = float(np.max(rd))
     vmax = max(max(float(np.max(np.linalg.norm(V, axis=1))) for V in V_list), 1e-9)
     arrow = 2.1 * rmax if is2d else 1.8
@@ -348,20 +433,22 @@ def make_geometry(P_list, V_list, m, r, is2d, walls=None):
         if xhi - xlo < 6.0:
             mid = (xlo + xhi) / 2
             xlo, xhi = mid - 3.0, mid + 3.0
-        lim = (xlo, xhi, -0.55, 2 * rmax + 1.85)
+        lim = (xlo, xhi, -0.45, 2 * rmax + 1.95)
     return lim, s, rd
 
 
 def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
                trajectories=None, events=None, walls=None):
-    """Draws one clean scene with non-overlapping pill badges and optional paths."""
+    """Draws one clean scene with 3D shaded balls and non-overlapping pill badges."""
     ax.set_facecolor("#F8FAFC")
     ax.set_title(title, fontsize=11.5, fontweight="bold", color="#1E293B", pad=11)
     ax.set_xlim(lim[0], lim[1])
     ax.set_ylim(lim[2], lim[3])
 
     if not is2d:
-        ax.axhline(0, color="#64748B", lw=2.0, zorder=1)
+        # Subtle floor surface beneath the track
+        ax.axhspan(lim[2], 0.0, color="#E2E8F0", alpha=0.55, zorder=0)
+        ax.axhline(0, color="#475569", lw=2.2, zorder=1)
         ax.set_yticks([])
         ax.set_xlabel("Position x (m)", fontsize=9.5, color="#334155")
         for side in ("top", "right", "left"):
@@ -384,7 +471,7 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
     if trajectories is not None and is2d:
         for i in range(len(m)):
             ax.plot(trajectories[:, i, 0], trajectories[:, i, 1],
-                    color=BALL_COLORS[i], ls=":", lw=1.4, alpha=0.55, zorder=2)
+                    color=BALL_COLORS[i], ls=":", lw=1.5, alpha=0.6, zorder=1)
     if events:
         for ev in events:
             pt = ev["point"]
@@ -400,17 +487,7 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
         R = rd[i]
         c = np.array(P[i], dtype=float) if is2d else np.array([P[i, 0], R])
 
-        # Soft drop shadow + crisp ball body
-        ax.add_patch(Circle(c + np.array([0.04, -0.04]) * R, R,
-                            facecolor="#0F172A", alpha=0.10, zorder=2))
-        ax.add_patch(Circle(c, R, facecolor=col, edgecolor="white",
-                            lw=1.8, alpha=0.95, zorder=3))
-
-        # Ball index + mass neatly stacked inside the circle
-        ax.text(c[0], c[1] + 0.16 * R, f"#{i + 1}", ha="center", va="center",
-                color="white", fontsize=10.5, fontweight="bold", zorder=4)
-        ax.text(c[0], c[1] - 0.34 * R, f"{m[i]:.1f} kg", ha="center", va="center",
-                color="white", fontsize=7.2, alpha=0.92, zorder=4)
+        draw_sphere(ax, c, R, col, i, m[i], is2d=is2d)
 
         speed = float(np.linalg.norm(V[i]))
         if is2d:
@@ -419,35 +496,35 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
                 tip = c + vec
                 ax.annotate("", xy=tip, xytext=c,
                             arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.35",
-                                            color=col, lw=2.3, shrinkA=0, shrinkB=0),
-                            zorder=5)
+                                            color=col, lw=2.4, shrinkA=0, shrinkB=0),
+                            zorder=6)
                 u_hat = vec / np.linalg.norm(vec)
                 perp = np.array([-u_hat[1], u_hat[0]])
-                label_pos = c + 0.55 * vec + perp * (0.42 * np.max(rd))
+                label_pos = c + 0.55 * vec + perp * (0.44 * np.max(rd))
                 v_txt = f"v{i + 1}=({V[i, 0]:+.1f}, {V[i, 1]:+.1f})"
             else:
-                label_pos = c + np.array([0.0, R + 0.35 * np.max(rd)])
+                label_pos = c + np.array([0.0, R + 0.36 * np.max(rd)])
                 v_txt = f"v{i + 1}=0"
 
             ax.text(label_pos[0], label_pos[1], v_txt,
                     ha="center", va="center", fontsize=8.0, color=col,
-                    fontweight="bold", bbox=badge_style, zorder=6)
+                    fontweight="bold", bbox=badge_style, zorder=7)
         else:
-            track_y = 2 * R + 0.28 + (i % 2) * 0.42
+            track_y = 2 * R + 0.30 + (i % 2) * 0.44
             anchor = np.array([c[0], track_y])
             dx = V[i, 0] * s
             if abs(V[i, 0]) > 1e-9:
                 ax.annotate("", xy=(anchor[0] + dx, anchor[1]), xytext=anchor,
                             arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.35",
-                                            color=col, lw=2.3, shrinkA=0, shrinkB=0),
-                            zorder=5)
+                                            color=col, lw=2.4, shrinkA=0, shrinkB=0),
+                            zorder=6)
                 v_txt = f"v{i + 1}={V[i, 0]:+.2f} m/s"
             else:
                 v_txt = f"v{i + 1}=0.00 m/s"
 
             ax.text(anchor[0] + dx / 2, anchor[1] + 0.18, v_txt,
                     ha="center", va="bottom", fontsize=8.0, color=col,
-                    fontweight="bold", bbox=badge_style, zorder=6)
+                    fontweight="bold", bbox=badge_style, zorder=7)
 
 
 # ------------------------------------------------------------------
@@ -826,18 +903,19 @@ if sim is not None:
             col = BALL_COLORS[i]
             ax_xy.plot(Pa[:, i, 0], Pa[:, i, 1], color=col, lw=2.2,
                        label=f"Ball {i + 1} path")
-            ax_xy.plot(Pa[0, i, 0], Pa[0, i, 1], "o", color=col, ms=6)
-            ax_xy.plot(Pa[-1, i, 0], Pa[-1, i, 1], "s", color=col, ms=6)
-            ax_xy.add_patch(Circle(Pa[-1, i], r[i], fill=False, ec=col,
-                                   ls="--", lw=1.1, alpha=0.7))
+            # Ghost sphere at start (t=0) and solid 3D sphere at end (t=t_end)
+            draw_sphere(ax_xy, Pa[0, i], r[i], col, i, m[i], is2d=True,
+                        alpha=0.38, show_labels=False)
+            draw_sphere(ax_xy, Pa[-1, i], r[i], col, i, m[i], is2d=True,
+                        alpha=0.95, show_labels=True)
         for ev in sim["events"]:
             ax_xy.scatter([ev["point"][0]], [ev["point"][1]], marker="x",
                           color=C_IMPACT, s=55, linewidths=2.0, zorder=6)
         ax_xy.set_aspect("equal")
         ax_xy.set_xlabel("x (m)", color="#334155")
         ax_xy.set_ylabel("y (m)", color="#334155")
-        ax_xy.set_title("Centre paths (● start, ■ end, × impact)",
-                        fontsize=11, fontweight="bold", color="#1E293B")
+        ax_xy.set_title("Ball trajectories (faded = start, solid = end, × = impact)",
+                        fontsize=10.5, fontweight="bold", color="#1E293B")
         ax_xy.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
         kt, kk = ke_series(T, sim["ke_int"])
