@@ -1,6 +1,5 @@
 import numpy as np
 import matplotlib.pyplot as plt
-import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="Collisions", layout="wide")
@@ -8,6 +7,7 @@ st.set_page_config(page_title="Collisions", layout="wide")
 C1 = "#1f77b4"      # ball 1: blue
 C2 = "#ff7f0e"      # ball 2: orange
 C_IMPACT = "#d62728"
+C_HEAD = "#263238"
 
 # ------------------------------------------------------------------
 # Preset scenarios: each one sets all the sliders
@@ -113,55 +113,39 @@ else:
 
 
 # ------------------------------------------------------------------
-# Warnings
+# Helpers
 # ------------------------------------------------------------------
-if warning_msg:
-    st.warning(warning_msg)
+def results_html(rows):
+    """Large, styled HTML table. Key rows are highlighted."""
+    body = ""
+    for name, before, after, key in rows:
+        cls = ' class="key"' if key else ""
+        body += (f"<tr{cls}><td>{name}</td>"
+                 f"<td class='num'>{before}</td>"
+                 f"<td class='num'>{after}</td></tr>")
+    return (
+        "<style>"
+        ".res-card{background:#F7F9FB;border-radius:14px;padding:18px 22px;"
+        "box-shadow:0 2px 8px rgba(0,0,0,0.08);}"
+        ".res-table{width:100%;border-collapse:collapse;font-size:1.25rem;}"
+        f".res-table th{{background:{C_HEAD};color:white;text-align:left;"
+        "padding:14px 16px;font-size:1.2rem;}"
+        ".res-table th.num{text-align:right;}"
+        ".res-table td{padding:13px 16px;border-bottom:1px solid #E0E6EB;"
+        "color:#263238;}"
+        ".res-table td.num{text-align:right;font-variant-numeric:tabular-nums;"
+        "font-weight:600;}"
+        ".res-table tr.key td{background:#FFF3E0;font-weight:800;"
+        "font-size:1.35rem;color:#B71C1C;}"
+        "</style>"
+        "<div class='res-card'><table class='res-table'>"
+        "<thead><tr><th>Quantity</th>"
+        "<th class='num'>Before collision</th>"
+        "<th class='num'>After collision</th></tr></thead>"
+        f"<tbody>{body}</tbody></table></div>"
+    )
 
 
-# ------------------------------------------------------------------
-# Main table (the central element of the page)
-# ------------------------------------------------------------------
-st.title("One-dimensional collision of two balls")
-
-if collide:
-    st.subheader("Collision results")
-    key_cols = st.columns(3)
-    key_cols[0].metric("Collision time (s)", f"{tc:.2f}")
-    key_cols[1].metric("Kinetic energy lost (%)", f"{loss_pct:.2f}")
-    key_cols[2].metric("Restitution check (v₂−v₁)/(u₁−u₂)",
-                       f"{restitution_check:.2f}")
-
-    results_df = pd.DataFrame({
-        "Quantity": [
-            "Momentum (kg·m/s)",
-            "Kinetic energy (J)",
-            "Ball 1 velocity (m/s)",
-            "Ball 2 velocity (m/s)",
-            "Collision time (s)",
-            "Kinetic energy lost (%)",
-            "Restitution check (v₂−v₁)/(u₁−u₂)",
-        ],
-        "Before collision": [
-            f"{P0:.2f}", f"{K0:.2f}", f"{u1:.2f}", f"{u2:.2f}",
-            "—", "—", "—",
-        ],
-        "After collision": [
-            f"{P1:.2f}", f"{K1:.2f}", f"{v1:.2f}", f"{v2:.2f}",
-            f"{tc:.2f}", f"{loss_pct:.2f}", f"{restitution_check:.2f}",
-        ],
-    })
-    st.dataframe(results_df, use_container_width=True, hide_index=True,
-                 height=300)
-    st.caption(f"Momentum change = {P1 - P0:.2f} kg·m/s (should be 0). "
-               f"The restitution check should equal e = {e:.2f}.")
-else:
-    st.info("No collision with these settings, so there is no result table. "
-            "See the warning above.")
-
-# ------------------------------------------------------------------
-# Diagrams
-# ------------------------------------------------------------------
 def draw_state(ax, vels, masses, colors, title, label_prefix):
     """Schematic balls at fixed positions. Arrow length shows speed,
     ball size shows mass."""
@@ -192,6 +176,17 @@ def draw_state(ax, vels, masses, colors, title, label_prefix):
         spine.set_visible(False)
 
 
+# ------------------------------------------------------------------
+# Page: title and warning
+# ------------------------------------------------------------------
+st.title("One-dimensional collision of two balls")
+
+if warning_msg:
+    st.warning(warning_msg)
+
+# ------------------------------------------------------------------
+# 1. Diagrams first
+# ------------------------------------------------------------------
 st.subheader("Diagrams")
 fig_d, (ax_b, ax_a) = plt.subplots(1, 2, figsize=(12, 3.8))
 colors = [C1, C2]
@@ -212,7 +207,29 @@ st.pyplot(fig_d)
 plt.close(fig_d)
 
 # ------------------------------------------------------------------
-# Plots with units on every axis
+# 2. Results table: the main data of the simulation
+# ------------------------------------------------------------------
+st.subheader("Collision results")
+if collide:
+    rows = [
+        ("Momentum (kg·m/s)", f"{P0:.2f}", f"{P1:.2f}", False),
+        ("Kinetic energy (J)", f"{K0:.2f}", f"{K1:.2f}", False),
+        ("Ball 1 velocity (m/s)", f"{u1:.2f}", f"{v1:.2f}", False),
+        ("Ball 2 velocity (m/s)", f"{u2:.2f}", f"{v2:.2f}", False),
+        ("Collision time (s)", "—", f"{tc:.2f}", True),
+        ("Kinetic energy lost (%)", "—", f"{loss_pct:.2f}", True),
+        ("Restitution check (v₂−v₁)/(u₁−u₂)", "—",
+         f"{restitution_check:.2f}", True),
+    ]
+    st.markdown(results_html(rows), unsafe_allow_html=True)
+    st.caption(f"Momentum change = {P1 - P0:.2f} kg·m/s (should be 0). "
+               f"The restitution check should equal e = {e:.2f}.")
+else:
+    st.info("No collision with these settings, so there is no result table. "
+            "See the warning above.")
+
+# ------------------------------------------------------------------
+# 3. Positions and kinetic energy over time
 # ------------------------------------------------------------------
 st.subheader("Positions and kinetic energy over time")
 fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
@@ -239,7 +256,7 @@ st.pyplot(fig)
 plt.close(fig)
 
 # ------------------------------------------------------------------
-# Equations: optional, collapsed by default
+# 4. Equations: optional, collapsed by default
 # ------------------------------------------------------------------
 with st.expander("Show the equations (optional)"):
     st.latex(r"m_1 u_1 + m_2 u_2 = m_1 v_1 + m_2 v_2 \quad \text{(momentum)}")
