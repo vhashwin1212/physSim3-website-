@@ -95,11 +95,11 @@ def apply_preset(key, presets):
     p = presets[st.session_state[key]]
     if p is None:
         return
-    st.session_state["n"] = p["n"]
-    st.session_state["e"] = p["e"]
-    st.session_state["t_end"] = p["t_end"]
+    st.session_state["col_n"] = p["n"]
+    st.session_state["col_e"] = p["e"]
+    st.session_state["col_t_end"] = p["t_end"]
     if "walls" in p:
-        st.session_state["use_walls"] = p["walls"]
+        st.session_state["col_use_walls"] = p["walls"]
     tbl = default_table()
     for i in range(p["n"]):
         tbl.loc[i, COL_M] = p["m"][i]
@@ -115,19 +115,19 @@ def apply_preset(key, presets):
             tbl.loc[i, COL_Y] = p["py"][i]
             tbl.loc[i, COL_VX] = p["vx"][i]
             tbl.loc[i, COL_VY] = p["vy"][i]
-    st.session_state["table"] = tbl
-    st.session_state["ver"] = st.session_state.get("ver", 0) + 1
-    st.session_state["force_run"] = True
+    st.session_state["col_table"] = tbl
+    st.session_state["col_ver"] = st.session_state.get("col_ver", 0) + 1
+    st.session_state["col_force_run"] = True
 
 
-st.session_state.setdefault("table", default_table())
-st.session_state.setdefault("ver", 0)
-st.session_state.setdefault("n", 2)
-st.session_state.setdefault("e", 0.8)
-st.session_state.setdefault("t_end", 10.0)
-st.session_state.setdefault("use_walls", False)
-st.session_state.setdefault("wall_half", 8.0)
-st.session_state.setdefault("e_wall", 1.0)
+st.session_state.setdefault("col_table", default_table())
+st.session_state.setdefault("col_ver", 0)
+st.session_state.setdefault("col_n", 2)
+st.session_state.setdefault("col_e", 0.8)
+st.session_state.setdefault("col_t_end", 10.0)
+st.session_state.setdefault("col_use_walls", False)
+st.session_state.setdefault("col_wall_half", 8.0)
+st.session_state.setdefault("col_e_wall", 1.0)
 
 
 # ------------------------------------------------------------------
@@ -234,7 +234,11 @@ def simulate(m, r, P0, V0, e, t_end, walls=None, e_wall=1.0):
             vel[i, ax_idx] = -e_wall * vel[i, ax_idx]
             pt = pos[i].copy()
             pt[ax_idx] += sign * r[i]
-            wall_name = ("Right" if sign > 0 else "Left") if ax_idx == 0 else ("Top" if sign > 0 else "Bottom")
+            wall_name = (
+                ("Right" if sign > 0 else "Left")
+                if ax_idx == 0
+                else ("Top" if sign > 0 else "Bottom")
+            )
             events.append(dict(t=t_now, kind="wall", i=i, j=-1,
                                label=f"Ball {i + 1} & {wall_name} wall",
                                point=pt, e=e_wall))
@@ -453,37 +457,37 @@ with st.sidebar:
     st.header("Simulation type")
     mode = st.radio("Choose the simulation",
                     ["1D (balls on a line)", "2D (balls in a plane)"],
-                    key="mode")
+                    key="col_mode")
     is2d = mode.startswith("2D")
 
     st.header("Number of balls")
     n = st.number_input("Number of balls", min_value=2, max_value=MAX_BALLS,
-                        step=1, key="n")
+                        step=1, key="col_n")
 
     st.header("Preset scenario")
     if is2d:
         st.selectbox("Choose a preset (fills the table)", list(PRESETS_2D),
-                     key="preset_2d", on_change=apply_preset,
-                     args=("preset_2d", PRESETS_2D))
+                     key="col_preset_2d", on_change=apply_preset,
+                     args=("col_preset_2d", PRESETS_2D))
     else:
         st.selectbox("Choose a preset (fills the table)", list(PRESETS_1D),
-                     key="preset_1d", on_change=apply_preset,
-                     args=("preset_1d", PRESETS_1D))
+                     key="col_preset_1d", on_change=apply_preset,
+                     args=("col_preset_1d", PRESETS_1D))
 
     st.header("Collision settings")
     e = st.number_input("Restitution e (0 = sticks, 1 = elastic)",
-                        min_value=0.0, max_value=1.0, step=0.01, key="e")
+                        min_value=0.0, max_value=1.0, step=0.01, key="col_e")
     t_end = st.number_input("Time to simulate (s)", min_value=1.0,
-                            max_value=30.0, step=0.5, key="t_end")
+                            max_value=30.0, step=0.5, key="col_t_end")
 
     if is2d:
         st.header("Arena walls (2D)")
-        use_walls = st.checkbox("Enclose balls in a square box", key="use_walls")
+        use_walls = st.checkbox("Enclose balls in a square box", key="col_use_walls")
         if use_walls:
             wall_half = st.number_input("Box half-width L (m)", min_value=2.0,
-                                        max_value=20.0, step=0.5, key="wall_half")
+                                        max_value=20.0, step=0.5, key="col_wall_half")
             e_wall = st.number_input("Wall restitution e_wall", min_value=0.0,
-                                     max_value=1.0, step=0.05, key="e_wall")
+                                     max_value=1.0, step=0.05, key="col_e_wall")
         else:
             wall_half, e_wall = None, 1.0
     else:
@@ -500,7 +504,7 @@ st.caption("Each row is one ball. Edit the cells, then press **Simulate**. "
            "arena walls, simulation time, or to pick a preset.")
 
 cols = COLS_2D if is2d else COLS_1D
-base = st.session_state["table"]
+base = st.session_state["col_table"]
 shown = base.iloc[:n][cols].copy()
 shown.index = [f"Ball {i + 1}" for i in range(n)]
 
@@ -519,36 +523,46 @@ column_config = {
                                           step=0.01, format="%.2f"),
 }
 
-with st.form("inputs_form"):
+with st.form("col_inputs_form"):
     edited = st.data_editor(
         shown,
         column_config=column_config,
         num_rows="fixed",
-        key=f"editor_{int(is2d)}_{n}_{st.session_state['ver']}",
+        key=f"col_editor_{int(is2d)}_{n}_{st.session_state['col_ver']}",
     )
     run_clicked = st.form_submit_button("▶ Simulate", type="primary")
 
-force_run = st.session_state.pop("force_run", False)
-if run_clicked or force_run or "last_run" not in st.session_state:
+force_run = st.session_state.pop("col_force_run", False)
+stale_cache = (
+    "col_last_run" not in st.session_state
+    or not isinstance(st.session_state["col_last_run"], dict)
+    or "walls" not in st.session_state["col_last_run"]
+)
+
+if run_clicked or force_run or stale_cache:
+    clean_edited = edited.fillna(shown)
     full = base.copy()
     for c in cols:
-        full.loc[full.index[:n], c] = edited[c].to_numpy(dtype=float)
-    st.session_state["table"] = full
-    st.session_state["last_run"] = dict(
-        edited=edited.copy(), e=float(e), t_end=float(t_end),
-        is2d=is2d, n=int(n),
-        walls=float(wall_half) if (is2d and use_walls) else None,
+        full.loc[full.index[:n], c] = clean_edited[c].to_numpy(dtype=float)
+    st.session_state["col_table"] = full
+    st.session_state["col_last_run"] = dict(
+        edited=clean_edited.copy(),
+        e=float(e),
+        t_end=float(t_end),
+        is2d=bool(is2d),
+        n=int(n),
+        walls=float(wall_half) if (is2d and use_walls and wall_half is not None) else None,
         e_wall=float(e_wall),
     )
 
-run = st.session_state["last_run"]
+run = st.session_state["col_last_run"]
 edited = run["edited"]
-e = run["e"]
-t_end = run["t_end"]
-is2d = run["is2d"]
-n = run["n"]
-walls = run["walls"]
-e_wall = run["e_wall"]
+e = run.get("e", 0.8)
+t_end = run.get("t_end", 10.0)
+is2d = run.get("is2d", False)
+n = run.get("n", 2)
+walls = run.get("walls", None)
+e_wall = run.get("e_wall", 1.0)
 
 m = edited[COL_M].to_numpy(dtype=float)
 if is2d:
@@ -585,6 +599,7 @@ if sim is not None:
             "Inspect intermediate time t (s)",
             min_value=0.0, max_value=float(t_end),
             value=round(float(t_end) / 2.0, 2), step=0.05,
+            key="col_t_inspect",
         )
     with ctrl_col2:
         st.write("")
@@ -592,6 +607,7 @@ if sim is not None:
             "Center-of-Mass (COM) frame",
             value=False,
             disabled=(walls is not None),
+            key="col_com_frame",
             help="Transform positions and velocities so total momentum is zero (disabled when arena walls are active).",
         )
         if walls is not None:
@@ -623,7 +639,8 @@ if sim is not None:
                f"Start (t = 0.00 s){frame_tag}", lim, s, rd, walls=walls)
     draw_scene(ax_m, P_mid, V_mid, m, r, is2d,
                f"Inspect (t = {t_inspect:.2f} s){frame_tag}", lim, s, rd,
-               trajectories=trajs_com, events=[ev for ev in evs_com if ev["t"] <= t_inspect],
+               trajectories=trajs_com,
+               events=[ev for ev in evs_com if ev["t"] <= t_inspect],
                walls=walls)
     draw_scene(ax_b, P_end, V_end, m, r, is2d,
                f"End (t = {t_end:.2f} s){frame_tag}", lim, s, rd,
@@ -744,6 +761,7 @@ if sim is not None:
             data=pd.DataFrame(csv_records).to_csv(index=False).encode("utf-8"),
             file_name=f"collisions_{'2d' if is2d else '1d'}.csv",
             mime="text/csv",
+            key="col_download_csv",
         )
     else:
         st.info("No collisions happen within the simulated time, so every ball "
