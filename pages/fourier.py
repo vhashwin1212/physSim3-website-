@@ -9,15 +9,29 @@ with st.sidebar:
     st.header("Inputs")
     shape = st.selectbox(
         "Periodic function",
-        ["Square wave", "Sawtooth", "Triangle wave", "Custom formula"],
-    )
-    formula = st.text_input(
-        "Custom f(x), x from 0 to 1 over one period",
-        value="np.sin(2*np.pi*x) + 0.3*np.sin(6*np.pi*x)",
+        ["Square wave", "Sawtooth", "Triangle wave", "Custom segments"],
     )
     N = st.slider("Number of harmonics N", 1, 50, 5, 1)
     period = st.slider("Period T (s)", 0.5, 5.0, 2.0, 0.1)
     amp = st.slider("Peak amplitude A", 0.1, 5.0, 1.0, 0.1)
+
+    # Custom segments: the user chooses how many, then fills each one in
+    seg_list = []
+    if shape == "Custom segments":
+        st.subheader("Custom segments")
+        n_seg = st.number_input("Number of segments", 1, 20, 2, 1)
+        defaults = [(0.0, 0.5, 1.0), (0.5, 1.0, -1.0)]
+        for i in range(int(n_seg)):
+            d_start, d_end, d_val = defaults[i] if i < len(defaults) else (0.0, 1.0, 0.0)
+            st.markdown(f"**Segment {i + 1}**")
+            c_a, c_b, c_c = st.columns(3)
+            s_start = c_a.number_input("Start (s)", 0.0, 10.0, d_start, 0.05,
+                                       key=f"s{i}")
+            s_end = c_b.number_input("End (s)", 0.0, 10.0, d_end, 0.05,
+                                     key=f"e{i}")
+            s_val = c_c.number_input("Value", -10.0, 10.0, d_val, 0.1,
+                                     key=f"v{i}")
+            seg_list.append((s_start, s_end, s_val))
 
 # ------------------------------------------------------------------
 # Time setup
@@ -40,14 +54,10 @@ def target(tt):
         return amp * (2 * x - 1)
     if shape == "Triangle wave":
         return amp * (1 - 4 * np.abs(x - 0.5))
-    # Custom formula: evaluate the user's text with only numpy available
-    try:
-        y = eval(formula, {"np": np, "__builtins__": {}}, {"x": x})
-        y = np.broadcast_to(np.asarray(y, dtype=float), x.shape)
-    except Exception:
-        st.error("Could not read the formula. Use x and np, "
-                 "for example np.sin(2*np.pi*x)")
-        y = np.zeros_like(x)
+    # Custom segments: times are in seconds, so compare tt with start/end
+    y = np.zeros_like(tt)
+    for start, end, value in seg_list:
+        y[(tt >= start) & (tt < end)] = value
     return amp * y
 
 
