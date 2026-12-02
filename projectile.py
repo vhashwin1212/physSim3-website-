@@ -140,8 +140,7 @@ def simulate_metrics(ang_deg, speed, g, e, k, w):
 
 
 def scan_quadratic(angles_deg, speed, g, c, e, w, dt=0.002):
-    """Ranges and throw apexes for many angles at once (vectorized RK4).
-    Returns (apexes, ranges)."""
+    """Ranges and throw apexes for many angles at once (vectorized RK4)."""
     th = np.radians(np.asarray(angles_deg, dtype=float))
     n = len(th)
     vx = speed * np.cos(th)
@@ -268,28 +267,26 @@ def best_from(vals, grid, col):
 
 
 # ------------------------------------------------------------------
-# Cached computations (Streamlit reruns the script on every slider move,
-# so caching keeps repeated visits fast)
+# Cached computations. Each one runs only when its inputs change,
+# so reruns after a checkbox change are instant.
 # ------------------------------------------------------------------
-@st.cache_data(show_spinner="Running the trajectories...")
+@st.cache_data(show_spinner="Running trajectories...")
 def cached_run(v0, angle, g_mult, e, k, c_q, w):
+    return run_simulation(v0, angle, g_mult * G_EARTH, e, k, c_q, w)
+
+
+@st.cache_data(show_spinner="Scanning angles for the linear and no-drag models...")
+def cached_scan_basic(v0, g_mult, e, k, w, step):
     g = g_mult * G_EARTH
-    return run_simulation(v0, angle, g, e, k, c_q, w)
+    grid = np.arange(step, 90.0 + 1e-9, step)
+    vals = np.array([simulate_metrics(a, v0, g, e, k, w) for a in grid])
 
-
-@st.cache_data(show_spinner="Scanning launch angles (this can take a while)...")
-def cached_scan(v0, g_mult, e, k, c_q, w):
-    g = g_mult * G_EARTH
-    coarse_grid = np.arange(0.5, 90.001, 0.5)
-    coarse_vals = np.array(
-        [simulate_metrics(a, v0, g, e, k, w) for a in coarse_grid])
-
-    ang_r_nd, val_r_nd = best_from(coarse_vals, coarse_grid, 1)
-    ang_h_nd, val_h_nd = best_from(coarse_vals, coarse_grid, 0)
-    ang_h_d, val_h_d = best_from(coarse_vals, coarse_grid, 2)
+    ang_r_nd, val_r_nd = best_from(vals, grid, 1)
+    ang_h_nd, val_h_nd = best_from(vals, grid, 0)
+    ang_h_d, val_h_d = best_from(vals, grid, 2)
 
     if k >= EPS:
-        ang_r_d, val_r_d = best_from(coarse_vals, coarse_grid, 3)
+        ang_r_d, val_r_d = best_from(vals, grid, 3)
         fine = np.arange(max(0.5, ang_r_d - 1.0),
                          min(90.0, ang_r_d + 1.0) + 1e-9, 0.02)
         fine_vals = np.array([simulate_metrics(a, v0, g, e, k, w) for a in fine])
@@ -299,28 +296,30 @@ def cached_scan(v0, g_mult, e, k, c_q, w):
     else:
         ang_r_d, val_r_d = ang_r_nd, val_r_nd
 
-    out = dict(coarse_grid=coarse_grid, coarse_vals=coarse_vals,
-               ang_r_nd=ang_r_nd, val_r_nd=val_r_nd,
-               ang_h_nd=ang_h_nd, val_h_nd=val_h_nd,
-               ang_h_d=ang_h_d, val_h_d=val_h_d,
-               ang_r_d=ang_r_d, val_r_d=val_r_d,
-               q_apex=None, q_range=None,
-               ang_r_q=None, val_r_q=None, ang_h_q=None, val_h_q=None)
+    return dict(grid=grid, vals=vals,
+                ang_r_nd=ang_r_nd, val_r_nd=val_r_nd,
+                ang_h_nd=ang_h_nd, val_h_nd=val_h_nd,
+                ang_h_d=ang_h_d, val_h_d=val_h_d,
+                ang_r_d=ang_r_d, val_r_d=val_r_d)
 
-    if c_q >= EPS:
-        q_apex, q_range = scan_quadratic(coarse_grid, v0, g, c_q, e, w)
-        qv = np.column_stack([q_apex, q_range])
-        ang_h_q, val_h_q = best_from(qv, coarse_grid, 0)
-        ang_r_q, val_r_q = best_from(qv, coarse_grid, 1)
-        fine_q = np.arange(max(0.5, ang_r_q - 1.0),
-                           min(90.0, ang_r_q + 1.0) + 1e-9, 0.02)
-        _, fr_q = scan_quadratic(fine_q, v0, g, c_q, e, w)
-        iq = int(np.argmax(fr_q))
-        if fr_q[iq] >= val_r_q:
-            ang_r_q, val_r_q = float(fine_q[iq]), float(fr_q[iq])
-        out.update(q_apex=q_apex, q_range=q_range, ang_r_q=ang_r_q,
-                   val_r_q=val_r_q, ang_h_q=ang_h_q, val_h_q=val_h_q)
-    return out
+
+@st.cache_data(show_spinner="Scanning angles for quadratic drag (slowest part)...")
+def cached_scan_quad(v0, g_mult, e, c_q, w, step):
+    g = g_mult * G_EARTH
+    grid = np.arange(step, 90.0 + 1e-9, step)
+    q_apex, q_range = scan_quadratic(grid, v0, g, c_q, e, w)
+    qv = np.column_stack([q_apex, q_range])
+    ang_h_q, val_h_q = best_from(qv, grid, 0)
+    ang_r_q, val_r_q = best_from(qv, grid, 1)
+    fine_q = np.arange(max(0.5, ang_r_q - 1.0),
+                       min(90.0, ang_r_q + 1.0) + 1e-9, 0.02)
+    _, fr_q = scan_quadratic(fine_q, v0, g, c_q, e, w)
+    iq = int(np.argmax(fr_q))
+    if fr_q[iq] >= val_r_q:
+        ang_r_q, val_r_q = float(fine_q[iq]), float(fr_q[iq])
+    return dict(q_apex=q_apex, q_range=q_range, grid=grid,
+                ang_r_q=ang_r_q, val_r_q=val_r_q,
+                ang_h_q=ang_h_q, val_h_q=val_h_q)
 
 
 # ------------------------------------------------------------------
@@ -389,27 +388,28 @@ def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
     return fig
 
 
-def plot_critical(scan, v0, w, k, c_q):
+def plot_critical(basic, quad, v0, w, k, c_q):
     fig, ax = plt.subplots(figsize=(9, 5.5))
-    grid = scan['coarse_grid']
-    vals = scan['coarse_vals']
+    grid, vals = basic['grid'], basic['vals']
     ax.plot(grid, vals[:, 1], color='tab:green', label='total range, no drag')
     ax.plot(grid, vals[:, 3], color='tab:red', label=f'total range, drag k = {k:g}')
     ax.plot(grid, vals[:, 0], '--', color='tab:blue', label='max height, no drag')
     ax.plot(grid, vals[:, 2], '--', color='tab:orange', label='max height, linear drag')
-    if c_q >= EPS:
-        ax.plot(grid, scan['q_range'], color='tab:purple',
-                label=f'total range, quadratic drag c = {c_q:g}')
-        ax.plot(grid, scan['q_apex'], '-.', color='slategray',
-                label='max height, quadratic drag')
+    opt_points = [(basic['ang_r_nd'], basic['val_r_nd'], 'tab:green'),
+                  (basic['ang_r_d'], basic['val_r_d'], 'tab:red'),
+                  (basic['ang_h_nd'], basic['val_h_nd'], 'tab:blue'),
+                  (basic['ang_h_d'], basic['val_h_d'], 'tab:orange')]
+    y_max = max(basic['val_r_nd'], basic['val_h_nd'], basic['val_r_d'])
 
-    opt_points = [(scan['ang_r_nd'], scan['val_r_nd'], 'tab:green'),
-                  (scan['ang_r_d'], scan['val_r_d'], 'tab:red'),
-                  (scan['ang_h_nd'], scan['val_h_nd'], 'tab:blue'),
-                  (scan['ang_h_d'], scan['val_h_d'], 'tab:orange')]
-    if c_q >= EPS:
-        opt_points += [(scan['ang_r_q'], scan['val_r_q'], 'tab:purple'),
-                       (scan['ang_h_q'], scan['val_h_q'], 'slategray')]
+    if quad is not None:
+        ax.plot(quad['grid'], quad['q_range'], color='tab:purple',
+                label=f'total range, quadratic drag c = {c_q:g}')
+        ax.plot(quad['grid'], quad['q_apex'], '-.', color='slategray',
+                label='max height, quadratic drag')
+        opt_points += [(quad['ang_r_q'], quad['val_r_q'], 'tab:purple'),
+                       (quad['ang_h_q'], quad['val_h_q'], 'slategray')]
+        y_max = max(y_max, quad['val_r_q'])
+
     for ang_b, val_b, c in opt_points:
         ax.plot(ang_b, val_b, 'o', color=c, ms=7, zorder=5)
         ax.axvline(ang_b, color=c, lw=0.8, alpha=0.4)
@@ -419,8 +419,6 @@ def plot_critical(scan, v0, w, k, c_q):
     ax.set_xlabel('Launch angle (degrees)')
     ax.set_ylabel('Distance or height (m)')
     ax.set_xlim(0, 92)
-    y_max = max(scan['val_r_nd'], scan['val_h_nd'], scan['val_r_d'],
-                scan['val_r_q'] if c_q >= EPS else 0.0)
     ax.set_ylim(0, max(y_max, 1.0) * 1.15)
     ax.grid(alpha=0.3)
     ax.legend(loc='upper left', fontsize=8)
@@ -428,86 +426,139 @@ def plot_critical(scan, v0, w, k, c_q):
     return fig
 
 
+def show(fig):
+    """Display a figure and free its memory."""
+    st.pyplot(fig)
+    plt.close(fig)
+
+
 # ------------------------------------------------------------------
-# Sidebar inputs (replace the old input() prompts)
+# Sidebar: inputs and output choices, inside a form so that nothing
+# is recomputed until the user presses the Run button.
 # ------------------------------------------------------------------
 st.title("Projectile with bounces, drag and wind")
 
 with st.sidebar:
-    st.header("Inputs")
-    v0 = st.slider("Launch speed v0 (m/s)", 1.0, 50.0, 20.0, 0.5)
-    angle = st.slider("Launch angle (degrees)", 1.0, 89.0, 45.0, 1.0)
-    g_mult = st.slider("Gravity (multiple of Earth g)", 0.1, 3.0, 1.0, 0.01)
-    e = st.slider("Vertical speed kept per bounce (e)", 0.0, 0.95, 0.6, 0.05)
-    k = st.slider("Linear drag k (1/s)", 0.0, 1.0, 0.2, 0.01)
-    c_q = st.slider("Quadratic drag c (1/m)", 0.0, 0.05, 0.005, 0.0005)
-    w = st.slider("Wind w (m/s, + = tailwind)", -10.0, 10.0, 0.0, 0.5)
+    with st.form("inputs"):
+        st.header("Inputs")
+        v0 = st.slider("Launch speed v0 (m/s)", 1.0, 50.0, 20.0, 0.5)
+        angle = st.slider("Launch angle (degrees)", 1.0, 89.0, 45.0, 1.0)
+        g_mult = st.slider("Gravity (multiple of Earth g)", 0.1, 3.0, 1.0, 0.01)
+        e = st.slider("Vertical speed kept per bounce (e)", 0.0, 0.95, 0.6, 0.05)
+        k = st.slider("Linear drag k (1/s)", 0.0, 1.0, 0.2, 0.01)
+        c_q = st.slider("Quadratic drag c (1/m)", 0.0, 0.05, 0.005, 0.0005)
+        w = st.slider("Wind w (m/s, + = tailwind)", -10.0, 10.0, 0.0, 0.5)
 
-g = g_mult * G_EARTH
-quad_on = c_q >= EPS
+        st.header("What to show")
+        show_traj_w = st.checkbox("Trajectories with wind (Figure 1)", value=True)
+        show_traj_nw = st.checkbox("Trajectories without wind (Figure 2)", value=True)
+        show_table = st.checkbox("Results table for this launch", value=True)
+        show_scan = st.checkbox("Range and height vs angle (Figure 3)", value=False)
+        show_opt = st.checkbox("Best-angle table", value=False)
+
+        st.header("Speed settings")
+        scan_choice = st.selectbox(
+            "Angle scan step (used by Figure 3 and the best-angle table)",
+            ["1 degree (fast)", "0.5 degree (slower, finer)"],
+        )
+        st.caption("The angle scan is the slow part. Leave Figure 3 and the "
+                   "best-angle table off for quick results.")
+
+        submitted = st.form_submit_button("Run simulation", type="primary")
+
+# Run once on first load, then only when the button is pressed
+if submitted or "ran_once" not in st.session_state:
+    st.session_state["ran_once"] = True
+    st.session_state["params"] = dict(
+        v0=v0, angle=angle, g_mult=g_mult, e=e, k=k, c_q=c_q, w=w,
+        show_traj_w=show_traj_w, show_traj_nw=show_traj_nw,
+        show_table=show_table, show_scan=show_scan, show_opt=show_opt,
+        step=1.0 if scan_choice.startswith("1") else 0.5,
+    )
+
+if "params" not in st.session_state:
+    st.info("Set the inputs in the sidebar, then press Run simulation.")
+    st.stop()
+
+p = st.session_state["params"]
+g = p['g_mult'] * G_EARTH
+quad_on = p['c_q'] >= EPS
+need_scan = p['show_scan'] or p['show_opt']
+
+# Trajectories are cheap, so compute them only if a plot needs them
+need_traj = p['show_traj_w'] or p['show_traj_nw'] or p['show_table']
+if need_traj:
+    res_wind = cached_run(p['v0'], p['angle'], p['g_mult'], p['e'],
+                          p['k'], p['c_q'], p['w'])
 
 # ------------------------------------------------------------------
-# Figure 1 and 2: trajectories with and without wind
+# Figure 1 and 2
 # ------------------------------------------------------------------
-res_wind = cached_run(v0, angle, g_mult, e, k, c_q, w)
-res_nowind = cached_run(v0, angle, g_mult, e, k, c_q, 0.0)
+if p['show_traj_w']:
+    st.subheader("Trajectories with wind")
+    show(plot_trajectories(res_wind, f"FIGURE 1: WITH WIND (w = {p['w']:g} m/s)",
+                           p['v0'], p['angle'], g, p['g_mult'], p['e'],
+                           p['k'], p['c_q'], p['w']))
 
-st.subheader("Trajectories with wind")
-st.pyplot(plot_trajectories(res_wind, f'FIGURE 1: WITH WIND (w = {w:g} m/s)',
-                            v0, angle, g, g_mult, e, k, c_q, w))
-
-st.subheader("Trajectories without wind")
-st.pyplot(plot_trajectories(res_nowind, 'FIGURE 2: WITHOUT WIND (w = 0 m/s)',
-                            v0, angle, g, g_mult, e, k, c_q, 0.0))
-
-# ------------------------------------------------------------------
-# Results table for the chosen launch
-# ------------------------------------------------------------------
-st.subheader("Results for this launch (with wind)")
-rows = [
-    {"Model": "No drag", "Bounces": res_wind['n_bounces_nd'],
-     "Total range (m)": round(res_wind['total_range_nd'], 2)},
-    {"Model": f"Linear drag (k = {k:g})", "Bounces": res_wind['n_bounces_drag'],
-     "Total range (m)": round(res_wind['total_range_drag'], 2)},
-]
-if quad_on:
-    rows.append({"Model": f"Quadratic drag (c = {c_q:g})",
-                 "Bounces": res_wind['n_bounces_quad'],
-                 "Total range (m)": round(res_wind['total_range_quad'], 2)})
-st.table(rows)
-
-if k < EPS:
-    st.caption("Linear drag is off (k = 0), so it matches the no-drag run.")
-if not quad_on:
-    st.caption("Quadratic drag is off (c = 0).")
+if p['show_traj_nw']:
+    res_nowind = cached_run(p['v0'], p['angle'], p['g_mult'], p['e'],
+                            p['k'], p['c_q'], 0.0)
+    st.subheader("Trajectories without wind")
+    show(plot_trajectories(res_nowind, "FIGURE 2: WITHOUT WIND (w = 0 m/s)",
+                           p['v0'], p['angle'], g, p['g_mult'], p['e'],
+                           p['k'], p['c_q'], 0.0))
 
 # ------------------------------------------------------------------
-# Figure 3: optimum-angle scan
+# Results table
 # ------------------------------------------------------------------
-st.subheader("Figure 3: critical values (best angles)")
-st.caption("The scan runs every angle from 0 to 90 degrees. The first load for "
-           "new slider values can take a minute, especially with quadratic drag on.")
+if p['show_table']:
+    st.subheader("Results for this launch (with wind)")
+    rows = [
+        {"Model": "No drag", "Bounces": res_wind['n_bounces_nd'],
+         "Total range (m)": round(res_wind['total_range_nd'], 2)},
+        {"Model": f"Linear drag (k = {p['k']:g})", "Bounces": res_wind['n_bounces_drag'],
+         "Total range (m)": round(res_wind['total_range_drag'], 2)},
+    ]
+    if quad_on:
+        rows.append({"Model": f"Quadratic drag (c = {p['c_q']:g})",
+                     "Bounces": res_wind['n_bounces_quad'],
+                     "Total range (m)": round(res_wind['total_range_quad'], 2)})
+    st.table(rows)
 
-scan = cached_scan(v0, g_mult, e, k, c_q, w)
-st.pyplot(plot_critical(scan, v0, w, k, c_q))
+# ------------------------------------------------------------------
+# Angle scan: Figure 3 and the best-angle table
+# ------------------------------------------------------------------
+if need_scan:
+    basic = cached_scan_basic(p['v0'], p['g_mult'], p['e'], p['k'], p['w'], p['step'])
+    quad = (cached_scan_quad(p['v0'], p['g_mult'], p['e'], p['c_q'], p['w'], p['step'])
+            if quad_on else None)
 
-opt_rows = [
-    {"Goal": "Max range, no drag", "Best angle (deg)": round(scan['ang_r_nd'], 2),
-     "Max range (m)": round(scan['val_r_nd'], 2)},
-    {"Goal": "Max height, no drag", "Best angle (deg)": round(scan['ang_h_nd'], 2),
-     "Max range (m)": round(scan['val_h_nd'], 2)},
-    {"Goal": "Max range, linear drag", "Best angle (deg)": round(scan['ang_r_d'], 2),
-     "Max range (m)": round(scan['val_r_d'], 2)},
-    {"Goal": "Max height, linear drag", "Best angle (deg)": round(scan['ang_h_d'], 2),
-     "Max range (m)": round(scan['val_h_d'], 2)},
-]
-if quad_on:
-    opt_rows.append({"Goal": "Max range, quadratic drag",
-                     "Best angle (deg)": round(scan['ang_r_q'], 2),
-                     "Max range (m)": round(scan['val_r_q'], 2)})
-    opt_rows.append({"Goal": "Max height, quadratic drag",
-                     "Best angle (deg)": round(scan['ang_h_q'], 2),
-                     "Max range (m)": round(scan['val_h_q'], 2)})
-st.table(opt_rows)
-st.caption("For 'Max height' rows, the value column is the height in metres, "
-           "not the range.")
+    if p['show_scan']:
+        st.subheader("Figure 3: critical values (best angles)")
+        show(plot_critical(basic, quad, p['v0'], p['w'], p['k'], p['c_q']))
+
+    if p['show_opt']:
+        st.subheader("Best angles")
+        opt_rows = [
+            {"Goal": "Max range, no drag", "Best angle (deg)": round(basic['ang_r_nd'], 2),
+             "Value (m)": round(basic['val_r_nd'], 2)},
+            {"Goal": "Max height, no drag", "Best angle (deg)": round(basic['ang_h_nd'], 2),
+             "Value (m)": round(basic['val_h_nd'], 2)},
+            {"Goal": "Max range, linear drag", "Best angle (deg)": round(basic['ang_r_d'], 2),
+             "Value (m)": round(basic['val_r_d'], 2)},
+            {"Goal": "Max height, linear drag", "Best angle (deg)": round(basic['ang_h_d'], 2),
+             "Value (m)": round(basic['val_h_d'], 2)},
+        ]
+        if quad is not None:
+            opt_rows.append({"Goal": "Max range, quadratic drag",
+                             "Best angle (deg)": round(quad['ang_r_q'], 2),
+                             "Value (m)": round(quad['val_r_q'], 2)})
+            opt_rows.append({"Goal": "Max height, quadratic drag",
+                             "Best angle (deg)": round(quad['ang_h_q'], 2),
+                             "Value (m)": round(quad['val_h_q'], 2)})
+        st.table(opt_rows)
+        st.caption("For 'Max height' rows, the value column is the height in metres.")
+
+if not any([p['show_traj_w'], p['show_traj_nw'], p['show_table'], need_scan]):
+    st.info("Nothing is selected. Tick at least one output in the sidebar and "
+            "press Run simulation.")
