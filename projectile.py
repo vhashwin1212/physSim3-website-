@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import streamlit as st
 
 # ------------------------------------------------------------------
-# Constants
+# Constants, consistent colours and plot fonts
 # ------------------------------------------------------------------
 G_EARTH = 9.81
 MIN_BOUNCE_H = 0.01    # stop when a bounce would climb less than this (m)
@@ -13,7 +13,22 @@ EPS = 1e-12            # below this, a drag coefficient counts as "off"
 QUAD_DT = 0.001        # RK4 step for the single trajectory (s)
 SCAN_ARCS = 2000       # arc cap during the angle scan
 
-st.set_page_config(page_title="Projectile simulator", layout="wide")
+C_NONE = "#2E7D32"     # green: no drag
+C_LIN = "#C62828"      # red: linear drag
+C_QUAD = "#1565C0"     # blue: quadratic drag
+C_TEXT = "#263238"
+
+plt.rcParams.update({
+    "font.size": 11,
+    "axes.titlesize": 12.5,
+    "axes.titleweight": "bold",
+    "axes.labelsize": 12,
+    "legend.fontsize": 10,
+    "xtick.labelsize": 10,
+    "ytick.labelsize": 10,
+})
+
+st.set_page_config(page_title="Projectile Lab", page_icon="🚀", layout="wide")
 
 
 # ------------------------------------------------------------------
@@ -38,6 +53,7 @@ def drag_arc(x_start, vx_s, u, g, k, e, w=0.0, n_points=120):
         y = u * t - 0.5 * g * t**2
         u_next = e * u
         vx_next = vx_s
+        vy_land = -u
     else:
         A = 1.0 + k * u / g
         lo, hi = 0.0, A
@@ -57,7 +73,8 @@ def drag_arc(x_start, vx_s, u, g, k, e, w=0.0, n_points=120):
         u_next = -e * vy_land
         vx_next = w + (vx_s - w) * np.exp(-k * t_land)
 
-    end = dict(x_end=x[-1], apex=apex, u_next=u_next, vx_next=vx_next)
+    end = dict(x_end=x[-1], apex=apex, u_next=u_next, vx_next=vx_next,
+               t_land=t_land, vy_land=vy_land)
     return t, x, y, end
 
 
@@ -68,7 +85,8 @@ def quad_arc(x_start, vx_s, u, g, c, e, w=0.0, dt=QUAD_DT):
         tt = np.linspace(0.0, t_land, 120)
         return (x_start + vx_s * tt, u * tt - 0.5 * g * tt**2,
                 dict(x_end=x_start + vx_s * t_land, apex=u * u / (2 * g),
-                     u_next=e * u, vx_next=vx_s))
+                     u_next=e * u, vx_next=vx_s,
+                     t_land=t_land, vy_land=-u))
 
     def acc(vx_, vy_):
         vx_rel = vx_ - w
@@ -78,7 +96,7 @@ def quad_arc(x_start, vx_s, u, g, c, e, w=0.0, dt=QUAD_DT):
     x_c, y_c, vx_c, vy_c = float(x_start), 0.0, float(vx_s), float(u)
     xs, ys = [x_c], [0.0]
     apex = 0.0
-    for _ in range(int(400 / dt)):
+    for i in range(int(400 / dt)):
         a1x, a1y = acc(vx_c, vy_c)
         vx2, vy2 = vx_c + 0.5 * dt * a1x, vy_c + 0.5 * dt * a1y
         a2x, a2y = acc(vx2, vy2)
@@ -97,15 +115,18 @@ def quad_arc(x_start, vx_s, u, g, c, e, w=0.0, dt=QUAD_DT):
             ys.append(0.0)
             vy_land = vy_c + frac * (vy_n - vy_c)
             vx_land = vx_c + frac * (vx_n - vx_c)
+            t_land = (i + frac) * dt
             return (np.array(xs), np.array(ys),
                     dict(x_end=x_land, apex=apex,
-                         u_next=-e * vy_land, vx_next=vx_land))
+                         u_next=-e * vy_land, vx_next=vx_land,
+                         t_land=t_land, vy_land=vy_land))
         apex = max(apex, y_n)
         x_c, y_c, vx_c, vy_c = x_n, y_n, vx_n, vy_n
         xs.append(x_c)
         ys.append(y_c)
     return (np.array(xs), np.array(ys),
-            dict(x_end=x_c, apex=apex, u_next=0.0, vx_next=vx_c))
+            dict(x_end=x_c, apex=apex, u_next=0.0, vx_next=vx_c,
+                 t_land=float("nan"), vy_land=float("nan")))
 
 
 def simulate_metrics(ang_deg, speed, g, e, k, w):
@@ -201,6 +222,12 @@ def scan_quadratic(angles_deg, speed, g, c, e, w, dt=0.002):
     return apexes, ranges
 
 
+def first_stats(end):
+    """Flight time, apex and impact speed of the first flight."""
+    return dict(t=end['t_land'], apex=end['apex'],
+                v=math.hypot(end['vx_next'], end['vy_land']))
+
+
 def run_simulation(v0, angle, g, e, k, c_q, w):
     """Full trajectories for all three models with wind w."""
     theta = np.radians(angle)
@@ -219,12 +246,16 @@ def run_simulation(v0, angle, g, e, k, c_q, w):
         u *= e
     n_bounces_nd = len(arcs_nd) - 1
     total_range_nd = x_pos
+    first_nd = dict(t=t0, apex=vy0**2 / (2 * g), v=v0)
 
     # 2. Linear drag
     arcs_drag, info_drag = [], []
+    first_lin = None
     u, vx_s, x_pos = vy0, vx0, 0.0
     while arc_apex(u, g, k) >= MIN_BOUNCE_H and len(arcs_drag) < MAX_ARCS:
         _, xd, yd, end = drag_arc(x_pos, vx_s, u, g, k, e, w=w)
+        if first_lin is None:
+            first_lin = first_stats(end)
         arcs_drag.append((xd, yd))
         info_drag.append((end['apex'], end['x_end'] - x_pos))
         x_pos = end['x_end']
@@ -235,10 +266,13 @@ def run_simulation(v0, angle, g, e, k, c_q, w):
 
     # 3. Quadratic drag
     arcs_quad, info_quad = [], []
+    first_quad = None
     if quad_on:
         u, vx_s, x_pos = vy0, vx0, 0.0
         while True:
             xq, yq, end = quad_arc(x_pos, vx_s, u, g, c_q, e, w=w)
+            if first_quad is None:
+                first_quad = first_stats(end)
             arcs_quad.append((xq, yq))
             info_quad.append((end['apex'], end['x_end'] - x_pos))
             x_pos, vx_s = end['x_end'], end['vx_next']
@@ -254,10 +288,13 @@ def run_simulation(v0, angle, g, e, k, c_q, w):
     return dict(
         vx0=vx0, vy0=vy0,
         arcs_nd=arcs_nd, n_bounces_nd=n_bounces_nd, total_range_nd=total_range_nd,
+        first_nd=first_nd,
         arcs_drag=arcs_drag, info_drag=info_drag,
         n_bounces_drag=n_bounces_drag, total_range_drag=total_range_drag,
+        first_lin=first_lin,
         arcs_quad=arcs_quad, info_quad=info_quad,
         n_bounces_quad=n_bounces_quad, total_range_quad=total_range_quad,
+        first_quad=first_quad,
     )
 
 
@@ -267,15 +304,14 @@ def best_from(vals, grid, col):
 
 
 # ------------------------------------------------------------------
-# Cached computations. Each one runs only when its inputs change,
-# so reruns after a checkbox change are instant.
+# Cached computations. Each runs only when its inputs change.
 # ------------------------------------------------------------------
 @st.cache_data(show_spinner="Running trajectories...")
 def cached_run(v0, angle, g_mult, e, k, c_q, w):
     return run_simulation(v0, angle, g_mult * G_EARTH, e, k, c_q, w)
 
 
-@st.cache_data(show_spinner="Scanning angles for the linear and no-drag models...")
+@st.cache_data(show_spinner="Scanning angles for the no-drag and linear-drag models...")
 def cached_scan_basic(v0, g_mult, e, k, w, step):
     g = g_mult * G_EARTH
     grid = np.arange(step, 90.0 + 1e-9, step)
@@ -323,105 +359,159 @@ def cached_scan_quad(v0, g_mult, e, c_q, w, step):
 
 
 # ------------------------------------------------------------------
-# Plotting
+# Display helpers
 # ------------------------------------------------------------------
-def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
-    fig, ax = plt.subplots(figsize=(10, 5.5))
-    quad_on = c_q >= EPS
-    vx0 = res['vx0']
+def fmt(x, unit, nd=2):
+    if x is None or not math.isfinite(x):
+        return "—"
+    return f"{x:.{nd}f} {unit}"
 
-    colors_nd = plt.cm.viridis(np.linspace(0.0, 0.85, len(res['arcs_nd'])))
+
+def big_card(col, title, color, total_range, first, n_bounces):
+    """Summary card for one model with large key numbers."""
+    tf = fmt(first['t'], "s") if first else "—"
+    ap = fmt(first['apex'], "m") if first else "—"
+    vi = fmt(first['v'], "m/s") if first else "—"
+    col.markdown(f"""
+<div style="border-left:6px solid {color}; background:#F7F9FB; border-radius:10px;
+            padding:12px 16px; margin-bottom:8px;">
+  <div style="color:{color}; font-weight:700; font-size:1.15rem;">{title}</div>
+  <div style="font-size:2.2rem; font-weight:800; color:{C_TEXT};">{total_range:.2f} m</div>
+  <div style="color:#607D8B; font-size:0.95rem;">total range, {n_bounces} bounce(s)</div>
+  <div style="margin-top:10px; font-size:1.1rem; line-height:1.8; color:{C_TEXT};">
+    Flight time: <b>{tf}</b><br>
+    Apex height: <b>{ap}</b><br>
+    Impact speed: <b>{vi}</b>
+  </div>
+</div>""", unsafe_allow_html=True)
+
+
+def plot_trajectories(res, title, v0, angle, g, g_mult, e, k, c_q, w):
+    fig, ax = plt.subplots(figsize=(10.5, 5.8))
+    quad_on = c_q >= EPS
+    vx0, vy0 = res['vx0'], res['vy0']
+
+    def alphas(n):
+        return np.linspace(0.35, 1.0, max(n, 1))
+
+    # No drag (green)
+    a_nd = alphas(len(res['arcs_nd']))
     for i, (x_start, t_arc, u_i, h_i) in enumerate(res['arcs_nd']):
         t = np.linspace(0.0, t_arc, 100)
         ax.plot(x_start + vx0 * t, u_i * t - 0.5 * g * t**2,
-                color=colors_nd[i], lw=1.8, alpha=0.55,
-                label='without drag' if i == 0 else None)
+                color=C_NONE, lw=1.8, alpha=a_nd[i],
+                label="No drag" if i == 0 else None)
+    if res['first_nd']:
+        ax.plot(vx0 * vy0 / g, res['first_nd']['apex'], marker="^",
+                color=C_NONE, ms=8, ls="none", zorder=6)
 
-    colors_d = plt.cm.Reds(np.linspace(0.45, 0.9, max(len(res['arcs_drag']), 1)))
+    # Linear drag (red)
+    a_d = alphas(len(res['arcs_drag']))
     for i, (xd, yd) in enumerate(res['arcs_drag']):
-        ax.plot(xd, yd, color=colors_d[i], lw=2.4,
-                label=f'linear drag (k = {k:g} 1/s)' if i == 0 else None)
+        ax.plot(xd, yd, color=C_LIN, lw=2.4, alpha=a_d[i],
+                label=f"Linear drag (k = {k:g} 1/s)" if i == 0 else None)
+    if res['arcs_drag']:
+        xd, yd = res['arcs_drag'][0]
+        j = int(np.argmax(yd))
+        ax.plot(xd[j], yd[j], marker="^", color=C_LIN, ms=8, ls="none", zorder=6)
 
+    # Quadratic drag (blue)
     if quad_on:
-        colors_q = plt.cm.Blues(np.linspace(0.45, 0.9, len(res['arcs_quad'])))
+        a_q = alphas(len(res['arcs_quad']))
         for i, (xq, yq) in enumerate(res['arcs_quad']):
-            ax.plot(xq, yq, color=colors_q[i], lw=2.0,
-                    label=f'quadratic drag (c = {c_q:g} 1/m)' if i == 0 else None)
+            ax.plot(xq, yq, color=C_QUAD, lw=2.0, alpha=a_q[i],
+                    label=f"Quadratic drag (c = {c_q:g} 1/m)" if i == 0 else None)
+        if res['arcs_quad']:
+            xq, yq = res['arcs_quad'][0]
+            j = int(np.argmax(yq))
+            ax.plot(xq[j], yq[j], marker="^", color=C_QUAD, ms=8, ls="none", zorder=6)
 
-    ax.plot(res['total_range_nd'], 0, 's', color=colors_nd[-1], ms=9, zorder=5)
-    ax.annotate(f"no drag: {res['n_bounces_nd']} bounces, "
-                f"range {res['total_range_nd']:.1f} m",
-                (res['total_range_nd'], 0), textcoords='offset points',
-                xytext=(-10, 22), ha='right', fontsize=9, color=colors_nd[-1])
+    # Final resting points with labels
+    ax.plot(res['total_range_nd'], 0, "s", color=C_NONE, ms=9, zorder=5)
+    ax.annotate(f"No drag: {res['n_bounces_nd']} bounces, "
+                f"R = {res['total_range_nd']:.1f} m",
+                (res['total_range_nd'], 0), textcoords="offset points",
+                xytext=(-10, 22), ha="right", fontsize=10,
+                color=C_NONE, fontweight="bold")
 
-    ax.plot(res['total_range_drag'], 0, 's', color=colors_d[-1], ms=9, zorder=6)
-    ax.annotate(f"linear drag: {res['n_bounces_drag']} bounces, "
-                f"range {res['total_range_drag']:.1f} m",
-                (res['total_range_drag'], 0), textcoords='offset points',
-                xytext=(-10, 48), ha='right', fontsize=9, color=colors_d[-1])
+    ax.plot(res['total_range_drag'], 0, "s", color=C_LIN, ms=9, zorder=6)
+    ax.annotate(f"Linear drag: {res['n_bounces_drag']} bounces, "
+                f"R = {res['total_range_drag']:.1f} m",
+                (res['total_range_drag'], 0), textcoords="offset points",
+                xytext=(-10, 48), ha="right", fontsize=10,
+                color=C_LIN, fontweight="bold")
 
     if quad_on:
-        ax.plot(res['total_range_quad'], 0, 's', color=colors_q[-1], ms=9, zorder=7)
-        ax.annotate(f"quadratic drag: {res['n_bounces_quad']} bounces, "
-                    f"range {res['total_range_quad']:.1f} m",
-                    (res['total_range_quad'], 0), textcoords='offset points',
-                    xytext=(-10, 74), ha='right', fontsize=9, color=colors_q[-1])
+        ax.plot(res['total_range_quad'], 0, "s", color=C_QUAD, ms=9, zorder=7)
+        ax.annotate(f"Quadratic drag: {res['n_bounces_quad']} bounces, "
+                    f"R = {res['total_range_quad']:.1f} m",
+                    (res['total_range_quad'], 0), textcoords="offset points",
+                    xytext=(-10, 74), ha="right", fontsize=10,
+                    color=C_QUAD, fontweight="bold")
+
+    # Legend entries for the markers
+    ax.plot([], [], "^", color="gray", label="Apex of first flight")
+    ax.plot([], [], "s", color="gray", label="Final resting point")
 
     all_x = [0.0, res['total_range_nd'], res['total_range_drag'],
-             res['total_range_quad']]
+             res['total_range_quad'] if quad_on else 0.0]
     x_min, x_max = min(all_x), max(all_x)
     x_span = max(x_max - x_min, 1.0)
-
-    ax.set_title(f'{title}\n'
-                 f'Launched at {angle:g} degrees, speed {v0:g} m/s, '
-                 f'wind w = {w:g} m/s\n'
-                 f'e = {e:g} per bounce, gravity = {g_mult:g} x Earth g '
-                 f'= {g:.2f} m/s$^2$')
-    ax.set_xlabel('Horizontal distance x (m)')
-    ax.set_ylabel('Height y (m)')
-    ax.axhline(0, color='gray', lw=1)
     ax.set_xlim(x_min - 0.05 * x_span, x_max + 0.05 * x_span)
-    ax.set_ylim(0, res['arcs_nd'][0][3] * 1.2)
+    ax.set_ylim(0, res['first_nd']['apex'] * 1.25)
+
+    ax.set_title(f"{title}\n"
+                 f"v0 = {v0:g} m/s at {angle:g}°,  g = {g:.2f} m/s²,  "
+                 f"e = {e:g},  k = {k:g} 1/s,  c = {c_q:g} 1/m,  w = {w:g} m/s")
+    ax.set_xlabel("Horizontal distance x (m)")
+    ax.set_ylabel("Height y (m)")
+    ax.axhline(0, color="gray", lw=1)
     ax.grid(alpha=0.3)
-    ax.legend(loc='upper right', fontsize=9)
+    ax.legend(loc="upper right", frameon=True)
     fig.tight_layout()
     return fig
 
 
 def plot_critical(basic, quad, v0, w, k, c_q):
-    fig, ax = plt.subplots(figsize=(9, 5.5))
+    fig, ax = plt.subplots(figsize=(9.5, 5.8))
     grid, vals = basic['grid'], basic['vals']
-    ax.plot(grid, vals[:, 1], color='tab:green', label='total range, no drag')
-    ax.plot(grid, vals[:, 3], color='tab:red', label=f'total range, drag k = {k:g}')
-    ax.plot(grid, vals[:, 0], '--', color='tab:blue', label='max height, no drag')
-    ax.plot(grid, vals[:, 2], '--', color='tab:orange', label='max height, linear drag')
-    opt_points = [(basic['ang_r_nd'], basic['val_r_nd'], 'tab:green'),
-                  (basic['ang_r_d'], basic['val_r_d'], 'tab:red'),
-                  (basic['ang_h_nd'], basic['val_h_nd'], 'tab:blue'),
-                  (basic['ang_h_d'], basic['val_h_d'], 'tab:orange')]
+
+    ax.plot(grid, vals[:, 1], color=C_NONE, lw=2.2,
+            label="Range R, no drag")
+    ax.plot(grid, vals[:, 3], color=C_LIN, lw=2.2,
+            label=f"Range R, linear drag (k = {k:g})")
+    ax.plot(grid, vals[:, 0], "--", color=C_NONE, lw=1.8,
+            label="Max height H, no drag")
+    ax.plot(grid, vals[:, 2], "--", color=C_LIN, lw=1.8,
+            label="Max height H, linear drag")
+
+    opt_points = [(basic['ang_r_nd'], basic['val_r_nd'], C_NONE),
+                  (basic['ang_r_d'], basic['val_r_d'], C_LIN),
+                  (basic['ang_h_nd'], basic['val_h_nd'], C_NONE),
+                  (basic['ang_h_d'], basic['val_h_d'], C_LIN)]
     y_max = max(basic['val_r_nd'], basic['val_h_nd'], basic['val_r_d'])
 
     if quad is not None:
-        ax.plot(quad['grid'], quad['q_range'], color='tab:purple',
-                label=f'total range, quadratic drag c = {c_q:g}')
-        ax.plot(quad['grid'], quad['q_apex'], '-.', color='slategray',
-                label='max height, quadratic drag')
-        opt_points += [(quad['ang_r_q'], quad['val_r_q'], 'tab:purple'),
-                       (quad['ang_h_q'], quad['val_h_q'], 'slategray')]
+        ax.plot(quad['grid'], quad['q_range'], color=C_QUAD, lw=2.2,
+                label=f"Range R, quadratic drag (c = {c_q:g})")
+        ax.plot(quad['grid'], quad['q_apex'], "--", color=C_QUAD, lw=1.8,
+                label="Max height H, quadratic drag")
+        opt_points += [(quad['ang_r_q'], quad['val_r_q'], C_QUAD),
+                       (quad['ang_h_q'], quad['val_h_q'], C_QUAD)]
         y_max = max(y_max, quad['val_r_q'])
 
     for ang_b, val_b, c in opt_points:
-        ax.plot(ang_b, val_b, 'o', color=c, ms=7, zorder=5)
-        ax.axvline(ang_b, color=c, lw=0.8, alpha=0.4)
+        ax.plot(ang_b, val_b, "o", color=c, ms=8, zorder=5)
+        ax.axvline(ang_b, color=c, lw=0.8, alpha=0.35)
 
-    ax.set_title(f'Range and height vs launch angle (v0 = {v0:g} m/s, w = {w:g} m/s)\n'
-                 '(circles = optima)')
-    ax.set_xlabel('Launch angle (degrees)')
-    ax.set_ylabel('Distance or height (m)')
+    ax.set_title(f"Range and max height vs launch angle\n"
+                 f"v0 = {v0:g} m/s,  w = {w:g} m/s  (circles mark the optima)")
+    ax.set_xlabel("Launch angle θ (degrees)")
+    ax.set_ylabel("Range R or max height H (m)")
     ax.set_xlim(0, 92)
     ax.set_ylim(0, max(y_max, 1.0) * 1.15)
     ax.grid(alpha=0.3)
-    ax.legend(loc='upper left', fontsize=8)
+    ax.legend(loc="upper left", frameon=True)
     fig.tight_layout()
     return fig
 
@@ -433,36 +523,48 @@ def show(fig):
 
 
 # ------------------------------------------------------------------
-# Sidebar: inputs and output choices, inside a form so that nothing
-# is recomputed until the user presses the Run button.
+# Header
 # ------------------------------------------------------------------
-st.title("Projectile with bounces, drag and wind")
+st.markdown("""
+<div style="background: linear-gradient(90deg, #1565C0, #2E7D32);
+            padding: 20px 26px; border-radius: 14px; margin-bottom: 14px;">
+  <div style="color: white; font-size: 2.3rem; font-weight: 800; line-height: 1.2;">
+    🚀 Projectile Lab</div>
+  <div style="color: #E3F2FD; font-size: 1.1rem; margin-top: 4px;">
+    Bouncing projectiles with no drag, linear drag, quadratic drag and wind</div>
+</div>
+""", unsafe_allow_html=True)
 
+# ------------------------------------------------------------------
+# Sidebar: inputs and output choices, inside a form so nothing is
+# recomputed until the user presses Run simulation.
+# ------------------------------------------------------------------
 with st.sidebar:
     with st.form("inputs"):
-        st.header("Inputs")
+        st.header("Launch inputs")
         v0 = st.slider("Launch speed v0 (m/s)", 1.0, 50.0, 20.0, 0.5)
-        angle = st.slider("Launch angle (degrees)", 1.0, 89.0, 45.0, 1.0)
+        angle = st.slider("Launch angle θ (degrees)", 1.0, 89.0, 45.0, 1.0)
         g_mult = st.slider("Gravity (multiple of Earth g)", 0.1, 3.0, 1.0, 0.01)
-        e = st.slider("Vertical speed kept per bounce (e)", 0.0, 0.95, 0.6, 0.05)
+        e = st.slider("Restitution e (vertical speed kept per bounce)",
+                      0.0, 0.95, 0.6, 0.05)
         k = st.slider("Linear drag k (1/s)", 0.0, 1.0, 0.2, 0.01)
         c_q = st.slider("Quadratic drag c (1/m)", 0.0, 0.05, 0.005, 0.0005)
         w = st.slider("Wind w (m/s, + = tailwind)", -10.0, 10.0, 0.0, 0.5)
 
         st.header("What to show")
-        show_traj_w = st.checkbox("Trajectories with wind (Figure 1)", value=True)
-        show_traj_nw = st.checkbox("Trajectories without wind (Figure 2)", value=True)
-        show_table = st.checkbox("Results table for this launch", value=True)
-        show_scan = st.checkbox("Range and height vs angle (Figure 3)", value=False)
+        show_traj_w = st.checkbox("Figure 1: trajectories with wind", value=True)
+        show_traj_nw = st.checkbox("Figure 2: trajectories without wind", value=True)
+        show_table = st.checkbox("Summary cards and results table", value=True)
+        show_scan = st.checkbox("Figure 3: range and height vs angle", value=False)
         show_opt = st.checkbox("Best-angle table", value=False)
 
-        st.header("Speed settings")
+        st.header("Angle scan")
         scan_choice = st.selectbox(
-            "Angle scan step (used by Figure 3 and the best-angle table)",
+            "Angle step (used by Figure 3 and the best-angle table)",
             ["1 degree (fast)", "0.5 degree (slower, finer)"],
         )
-        st.caption("The angle scan is the slow part. Leave Figure 3 and the "
-                   "best-angle table off for quick results.")
+        st.caption("The scan runs only when Figure 3 or the best-angle table "
+                   "is ticked, and only after you press the button.")
 
         submitted = st.form_submit_button("Run simulation", type="primary")
 
@@ -484,46 +586,77 @@ p = st.session_state["params"]
 g = p['g_mult'] * G_EARTH
 quad_on = p['c_q'] >= EPS
 need_scan = p['show_scan'] or p['show_opt']
-
-# Trajectories are cheap, so compute them only if a plot needs them
 need_traj = p['show_traj_w'] or p['show_traj_nw'] or p['show_table']
+
 if need_traj:
     res_wind = cached_run(p['v0'], p['angle'], p['g_mult'], p['e'],
                           p['k'], p['c_q'], p['w'])
 
 # ------------------------------------------------------------------
+# Summary for the chosen launch
+# ------------------------------------------------------------------
+if p['show_table']:
+    st.subheader("Summary for this launch (with wind)")
+    cols = st.columns(3 if quad_on else 2)
+    big_card(cols[0], "No drag", C_NONE, res_wind['total_range_nd'],
+             res_wind['first_nd'], res_wind['n_bounces_nd'])
+    big_card(cols[1], "Linear drag", C_LIN, res_wind['total_range_drag'],
+             res_wind['first_lin'], res_wind['n_bounces_drag'])
+    if quad_on:
+        big_card(cols[2], "Quadratic drag", C_QUAD, res_wind['total_range_quad'],
+                 res_wind['first_quad'], res_wind['n_bounces_quad'])
+    st.caption("Total range is the distance until the ball stops. Flight time, "
+               "apex height and impact speed refer to the first flight, from "
+               "launch to first landing. Impact speed is the speed at first contact.")
+
+    st.table([
+        {"Model": "No drag", "Bounces": res_wind['n_bounces_nd'],
+         "Total range (m)": round(res_wind['total_range_nd'], 2)},
+        {"Model": f"Linear drag (k = {p['k']:g} 1/s)",
+         "Bounces": res_wind['n_bounces_drag'],
+         "Total range (m)": round(res_wind['total_range_drag'], 2)},
+    ] + ([{"Model": f"Quadratic drag (c = {p['c_q']:g} 1/m)",
+           "Bounces": res_wind['n_bounces_quad'],
+           "Total range (m)": round(res_wind['total_range_quad'], 2)}]
+         if quad_on else []))
+
+# ------------------------------------------------------------------
+# Assumptions
+# ------------------------------------------------------------------
+with st.expander("Model assumptions and integration method"):
+    st.markdown(
+        "- **Drag models:** no drag; linear drag, acceleration = -k(v - w); "
+        "quadratic drag, acceleration = -c|v - w|(v - w), per unit mass.\n"
+        "- **Wind:** a constant horizontal air velocity w (positive = tailwind). "
+        "It acts only through drag, so the no-drag ball is unaffected by wind.\n"
+        "- **Ground and bounces:** the ground is flat and rigid. At each impact the "
+        "vertical velocity is reversed and multiplied by e. The horizontal velocity "
+        "is unchanged, since there is no friction. Bouncing stops when the next "
+        "bounce would rise less than 1 cm.\n"
+        "- **Integration:** no drag and linear drag use exact arc solutions "
+        "(linear drag finds the landing time by bisection). Quadratic drag uses "
+        "4th-order Runge-Kutta with a 1 ms step in the trajectory and 2 ms in the "
+        "angle scan, with the landing point interpolated inside the final step.\n"
+        "- **Angle scan:** a grid of 1° or 0.5° steps, refined near the best angle "
+        "to 0.02°."
+    )
+
+# ------------------------------------------------------------------
 # Figure 1 and 2
 # ------------------------------------------------------------------
 if p['show_traj_w']:
-    st.subheader("Trajectories with wind")
-    show(plot_trajectories(res_wind, f"FIGURE 1: WITH WIND (w = {p['w']:g} m/s)",
+    st.subheader("Figure 1: trajectories with wind")
+    show(plot_trajectories(res_wind, "Figure 1: With wind",
                            p['v0'], p['angle'], g, p['g_mult'], p['e'],
                            p['k'], p['c_q'], p['w']))
 
 if p['show_traj_nw']:
     res_nowind = cached_run(p['v0'], p['angle'], p['g_mult'], p['e'],
                             p['k'], p['c_q'], 0.0)
-    st.subheader("Trajectories without wind")
-    show(plot_trajectories(res_nowind, "FIGURE 2: WITHOUT WIND (w = 0 m/s)",
+    st.subheader("Figure 2: trajectories without wind")
+    show(plot_trajectories(res_nowind, "Figure 2: Without wind",
                            p['v0'], p['angle'], g, p['g_mult'], p['e'],
                            p['k'], p['c_q'], 0.0))
-
-# ------------------------------------------------------------------
-# Results table
-# ------------------------------------------------------------------
-if p['show_table']:
-    st.subheader("Results for this launch (with wind)")
-    rows = [
-        {"Model": "No drag", "Bounces": res_wind['n_bounces_nd'],
-         "Total range (m)": round(res_wind['total_range_nd'], 2)},
-        {"Model": f"Linear drag (k = {p['k']:g})", "Bounces": res_wind['n_bounces_drag'],
-         "Total range (m)": round(res_wind['total_range_drag'], 2)},
-    ]
-    if quad_on:
-        rows.append({"Model": f"Quadratic drag (c = {p['c_q']:g})",
-                     "Bounces": res_wind['n_bounces_quad'],
-                     "Total range (m)": round(res_wind['total_range_quad'], 2)})
-    st.table(rows)
 
 # ------------------------------------------------------------------
 # Angle scan: Figure 3 and the best-angle table
@@ -534,30 +667,34 @@ if need_scan:
             if quad_on else None)
 
     if p['show_scan']:
-        st.subheader("Figure 3: critical values (best angles)")
+        st.subheader("Figure 3: range and max height vs launch angle")
         show(plot_critical(basic, quad, p['v0'], p['w'], p['k'], p['c_q']))
 
     if p['show_opt']:
         st.subheader("Best angles")
         opt_rows = [
-            {"Goal": "Max range, no drag", "Best angle (deg)": round(basic['ang_r_nd'], 2),
-             "Value (m)": round(basic['val_r_nd'], 2)},
-            {"Goal": "Max height, no drag", "Best angle (deg)": round(basic['ang_h_nd'], 2),
-             "Value (m)": round(basic['val_h_nd'], 2)},
-            {"Goal": "Max range, linear drag", "Best angle (deg)": round(basic['ang_r_d'], 2),
-             "Value (m)": round(basic['val_r_d'], 2)},
-            {"Goal": "Max height, linear drag", "Best angle (deg)": round(basic['ang_h_d'], 2),
-             "Value (m)": round(basic['val_h_d'], 2)},
+            {"Goal": "Max range, no drag",
+             "Best angle θ (deg)": round(basic['ang_r_nd'], 2),
+             "Maximum value (m)": round(basic['val_r_nd'], 2)},
+            {"Goal": "Max height, no drag",
+             "Best angle θ (deg)": round(basic['ang_h_nd'], 2),
+             "Maximum value (m)": round(basic['val_h_nd'], 2)},
+            {"Goal": "Max range, linear drag",
+             "Best angle θ (deg)": round(basic['ang_r_d'], 2),
+             "Maximum value (m)": round(basic['val_r_d'], 2)},
+            {"Goal": "Max height, linear drag",
+             "Best angle θ (deg)": round(basic['ang_h_d'], 2),
+             "Maximum value (m)": round(basic['val_h_d'], 2)},
         ]
         if quad is not None:
             opt_rows.append({"Goal": "Max range, quadratic drag",
-                             "Best angle (deg)": round(quad['ang_r_q'], 2),
-                             "Value (m)": round(quad['val_r_q'], 2)})
+                             "Best angle θ (deg)": round(quad['ang_r_q'], 2),
+                             "Maximum value (m)": round(quad['val_r_q'], 2)})
             opt_rows.append({"Goal": "Max height, quadratic drag",
-                             "Best angle (deg)": round(quad['ang_h_q'], 2),
-                             "Value (m)": round(quad['val_h_q'], 2)})
+                             "Best angle θ (deg)": round(quad['ang_h_q'], 2),
+                             "Maximum value (m)": round(quad['val_h_q'], 2)})
         st.table(opt_rows)
-        st.caption("For 'Max height' rows, the value column is the height in metres.")
+        st.caption("For 'Max height' rows, the maximum value is the height in metres.")
 
 if not any([p['show_traj_w'], p['show_traj_nw'], p['show_table'], need_scan]):
     st.info("Nothing is selected. Tick at least one output in the sidebar and "
