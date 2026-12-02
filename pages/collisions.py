@@ -1,16 +1,15 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import matplotlib.colors as mcolors
-import matplotlib.patheffects as pe
 import streamlit as st
-from matplotlib.patches import Circle, Ellipse, Rectangle
+from matplotlib.patches import Circle, Rectangle
 
 st.set_page_config(page_title="Collisions: 1D & 2D Simulator", layout="wide")
 
 BALL_COLORS = ["#2563EB", "#EA580C", "#16A34A", "#9333EA", "#0891B2", "#DB2777"]
 C_IMPACT = "#DC2626"
 C_HEAD = "#1E293B"
+C_PANEL = "#F8FAFC"
 MAX_BALLS = 6
 MAX_EVENTS = 5000          # safety cap on the number of collisions
 
@@ -320,7 +319,8 @@ f2 = lambda v: f"{v:.2f}"
 
 
 # ------------------------------------------------------------------
-# Diagram geometry and drawing (flat circles with labelled arrows)
+# Diagram geometry and drawing: simple coloured circles with numbers,
+# thin outlines, arrows for direction, separate m/s speed labels.
 # ------------------------------------------------------------------
 def make_geometry(P_list, V_list, m, r, is2d, walls=None):
     """Shared plot limits, arrow scale and ball radii for all panels."""
@@ -362,16 +362,17 @@ def make_geometry(P_list, V_list, m, r, is2d, walls=None):
 
 def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
                trajectories=None, events=None, walls=None):
-    """One panel: flat coloured circles, each with a labelled velocity arrow.
-    Arrow length shows speed; the label gives speed and direction."""
-    ax.set_facecolor("#F8FAFC")
+    """One panel. Balls are flat coloured circles with a number inside and a thin
+    outline. Arrows show direction and length shows speed; the speed is written
+    as a separate label in m/s. Trajectories and impact markers are kept faint."""
+    ax.set_facecolor(C_PANEL)
     ax.set_title(title, fontsize=11.5, fontweight="bold", color=C_HEAD, pad=11)
     ax.set_xlim(lim[0], lim[1])
     ax.set_ylim(lim[2], lim[3])
+    rmax = float(np.max(rd))
 
     if not is2d:
-        ax.axhspan(lim[2], 0.0, color="#E2E8F0", alpha=0.55, zorder=0)
-        ax.axhline(0, color="#475569", lw=2.0, zorder=1)
+        ax.axhline(0, color="#64748B", lw=1.4, zorder=1)   # the track
         ax.set_yticks([])
         ax.set_xlabel("Position x (m)", fontsize=9.5, color="#334155")
         for side in ("top", "right", "left"):
@@ -382,24 +383,24 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
         ax.set_aspect("equal", adjustable="box")
         ax.set_xlabel("x (m)", fontsize=9.5, color="#334155")
         ax.set_ylabel("y (m)", fontsize=9.5, color="#334155")
-        ax.grid(True, linestyle="--", linewidth=0.6, color="#CBD5E1", alpha=0.7)
+        ax.grid(True, linestyle="--", linewidth=0.5, color="#E2E8F0", alpha=0.9)
         for spine in ax.spines.values():
             spine.set_color("#CBD5E1")
         if walls is not None:
             ax.add_patch(Rectangle((-walls, -walls), 2 * walls, 2 * walls,
-                                   fill=False, edgecolor="#334155", lw=2.2, zorder=2))
+                                   fill=False, edgecolor="#475569", lw=1.5, zorder=2))
 
-    # Optional dotted paths (2D) and impact markers
+    # Faint paths (2D only) and small impact markers, drawn behind the balls
     if trajectories is not None and is2d:
         for i in range(len(m)):
             ax.plot(trajectories[:, i, 0], trajectories[:, i, 1],
-                    color=BALL_COLORS[i], ls=":", lw=1.5, alpha=0.6, zorder=1)
+                    color=BALL_COLORS[i], ls=":", lw=1.0, alpha=0.35, zorder=1)
     if events:
         for ev in events:
             pt = ev["point"]
             ex, ey = (pt[0], pt[1]) if is2d else (pt[0], 0.0)
-            ax.scatter([ex], [ey], marker="x", s=55, linewidths=2.0,
-                       color=C_IMPACT, zorder=7)
+            ax.scatter([ex], [ey], marker="x", s=30, linewidths=1.2,
+                       color=C_IMPACT, alpha=0.7, zorder=2)
 
     for i in range(len(m)):
         col = BALL_COLORS[i]
@@ -407,58 +408,51 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
         c = np.array(P[i], dtype=float) if is2d else np.array([P[i, 0], R])
         v = np.array(V[i], dtype=float)
         speed = float(np.linalg.norm(v))
-        badge = dict(boxstyle="round,pad=0.25", facecolor="white",
-                     edgecolor=col, lw=1.6)
 
-        # Flat circle with a thin dark outline and the ball number in the middle
-        ax.add_patch(Circle(c, R, facecolor=col, edgecolor=C_HEAD, lw=1.3, zorder=3))
+        # Simple filled circle with a thin outline and the ball number inside
+        ax.add_patch(Circle(c, R, facecolor=col, edgecolor=C_HEAD, lw=1.0, zorder=3))
         ax.text(c[0], c[1], f"{i + 1}", ha="center", va="center",
                 color="white", fontsize=12, fontweight="bold", zorder=4)
 
+        arrow_style = dict(arrowstyle="-|>,head_length=0.6,head_width=0.35",
+                           color=col, lw=2.2, shrinkA=0, shrinkB=0)
+
         if is2d:
             ax.text(c[0], c[1] - R - 0.08 * rmax, f"m{i + 1} = {m[i]:.2f} kg",
-                    ha="center", va="top", fontsize=8.5, color="#334155")
+                    ha="center", va="top", fontsize=8, color="#334155")
             if speed > 1e-9:
                 unit = v / speed
                 start = c + unit * R
                 tip = start + unit * (s * speed)
-                ax.annotate("", xy=tip, xytext=start,
-                            arrowprops=dict(arrowstyle="-|>,head_length=0.6,head_width=0.35",
-                                            color=col, lw=2.6, shrinkA=0, shrinkB=0),
-                            zorder=6)
-                angle = np.degrees(np.arctan2(v[1], v[0]))
-                txt = f"v{i + 1} = {speed:.2f} m/s, {angle:.0f}°"
-                ha = "left" if v[0] >= 0 else "right"
-                va = "bottom" if v[1] >= 0 else "top"
-                ax.annotate(txt, xy=tip,
-                            xytext=(8 if v[0] >= 0 else -8, 8 if v[1] >= 0 else -8),
-                            textcoords="offset points", ha=ha, va=va,
-                            fontsize=8, color=C_HEAD, fontweight="bold",
-                            bbox=badge, zorder=7)
+                ax.annotate("", xy=tip, xytext=start, arrowprops=arrow_style, zorder=5)
+                # Separate speed label, offset away from the arrow tip
+                ax.annotate(f"{speed:.2f} m/s", xy=tip,
+                            xytext=(8 * np.sign(unit[0]) if unit[0] != 0 else 0,
+                                    8 * np.sign(unit[1]) if unit[1] != 0 else 8),
+                            textcoords="offset points",
+                            ha="left" if unit[0] >= 0 else "right",
+                            va="bottom" if unit[1] >= 0 else "top",
+                            fontsize=9, color=col, fontweight="bold", zorder=6)
             else:
-                ax.annotate(f"v{i + 1} = 0 (at rest)", xy=c, xytext=(0, 14),
-                            textcoords="offset points", ha="center", va="bottom",
-                            fontsize=8, color=C_HEAD, fontweight="bold",
-                            bbox=badge, zorder=7)
+                ax.text(c[0], c[1] + R + 0.12 * rmax, "0.00 m/s",
+                        ha="center", va="bottom", fontsize=9,
+                        color=col, fontweight="bold", zorder=6)
         else:
-            # Arrows sit in lanes above the track so labels do not overlap
+            # Arrows sit in lanes above the track so they never overlap
             lane_y = 2 * R + 0.25 + (i % 3) * 0.42
             dx = 0.0
             if abs(v[0]) > 1e-9:
                 dx = v[0] * s
                 ax.annotate("", xy=(c[0] + dx, lane_y), xytext=(c[0], lane_y),
-                            arrowprops=dict(arrowstyle="-|>,head_length=0.6,head_width=0.35",
-                                            color=col, lw=2.6, shrinkA=0, shrinkB=0),
-                            zorder=6)
-                arrow_dir = "→" if v[0] > 0 else "←"
-                txt = f"v{i + 1} = {abs(v[0]):.2f} m/s {arrow_dir}"
+                            arrowprops=arrow_style, zorder=5)
+                label_x = c[0] + dx / 2
             else:
-                txt = f"v{i + 1} = 0 (at rest)"
-            ax.text(c[0] + dx / 2, lane_y + 0.12, txt,
-                    ha="center", va="bottom", fontsize=8, color=C_HEAD,
-                    fontweight="bold", bbox=badge, zorder=7)
+                label_x = c[0]
+            ax.text(label_x, lane_y + 0.10, f"{abs(v[0]):.2f} m/s",
+                    ha="center", va="bottom", fontsize=9,
+                    color=col, fontweight="bold", zorder=6)
             ax.text(c[0], -0.08 * rmax, f"m{i + 1} = {m[i]:.2f} kg",
-                    ha="center", va="top", fontsize=8.5, color="#334155")
+                    ha="center", va="top", fontsize=8, color="#334155")
 
 
 # ------------------------------------------------------------------
@@ -599,7 +593,7 @@ elif sim is not None and sim["capped"]:
     st.warning(f"More than {MAX_EVENTS} collisions occurred. The results stop there.")
 
 # ------------------------------------------------------------------
-# 1. Diagrams: start, time scrubber, and end (side by side, as before)
+# 1. Diagrams: start, time scrubber, and end (side by side)
 # ------------------------------------------------------------------
 st.subheader("Diagrams")
 
@@ -642,7 +636,8 @@ if sim is not None:
     Vs = [V_start, V_mid, V_end]
     lim, s, rd = make_geometry(Ps, Vs, m, r, is2d, walls=walls)
 
-    fig_d, (ax_a, ax_m, ax_b) = plt.subplots(1, 3, figsize=(16, 4.8 if not is2d else 5.4), dpi=160)
+    fig_d, (ax_a, ax_m, ax_b) = plt.subplots(
+        1, 3, figsize=(16, 4.8 if not is2d else 5.4), dpi=160)
     frame_tag = " [COM frame]" if com_frame else ""
     draw_scene(ax_a, P_start, V_start, m, r, is2d,
                f"Start (t = 0.00 s){frame_tag}", lim, s, rd, walls=walls)
@@ -654,15 +649,16 @@ if sim is not None:
     draw_scene(ax_b, P_end, V_end, m, r, is2d,
                f"End (t = {t_end:.2f} s){frame_tag}", lim, s, rd,
                trajectories=trajs_com, events=evs_com, walls=walls)
-    fig_d.suptitle("Arrow length = speed  •  Label = speed and direction  •  "
-                   "Dotted lines = paths  •  Red × = impact points",
-                   fontsize=9.5, color="#475569", y=0.01)
+    fig_d.suptitle("Arrow = direction and length (longer = faster)  •  "
+                   "Label = speed in m/s  •  Dotted = paths  •  × = impacts",
+                   fontsize=9, color="#475569", y=0.01)
     fig_d.tight_layout()
     st.pyplot(fig_d)
     plt.close(fig_d)
 else:
     lim, s, rd = make_geometry([P0, P0], [V0, V0], m, r, is2d, walls=walls)
-    fig_d, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(13, 4.8 if not is2d else 5.5), dpi=160)
+    fig_d, (ax_a, ax_b) = plt.subplots(
+        1, 2, figsize=(13, 4.8 if not is2d else 5.5), dpi=160)
     draw_scene(ax_a, P0, V0, m, r, is2d, "At t = 0 (start)", lim, s, rd, walls=walls)
     draw_scene(ax_b, P0, V0, m, r, is2d, "No simulation (see message above)",
                lim, s, rd, walls=walls)
@@ -789,29 +785,31 @@ if sim is not None:
     if not is2d:
         fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 6.8), sharex=True, dpi=160)
         for ax in (ax1, ax2):
-            ax.set_facecolor("#F8FAFC")
-            ax.grid(True, linestyle="--", linewidth=0.6, color="#CBD5E1", alpha=0.7)
+            ax.set_facecolor(C_PANEL)
+            ax.grid(True, linestyle="--", linewidth=0.5, color="#E2E8F0", alpha=0.9)
             for spine in ("top", "right"):
                 ax.spines[spine].set_visible(False)
 
         for i in range(n):
-            ax1.plot(T, Pa[:, i, 0], color=BALL_COLORS[i], lw=2.2,
-                     label=f"Ball {i + 1} (m={m[i]:.1f} kg)")
+            ax1.plot(T, Pa[:, i, 0], color=BALL_COLORS[i], lw=2.0,
+                     label=f"Ball {i + 1} (m = {m[i]:.1f} kg)")
         for ev in sim["events"]:
-            ax1.scatter([ev["t"]], [ev["point"][0]], color=C_IMPACT, s=45, zorder=5)
-        ax1.axvline(t_inspect, color="#6366F1", ls="--", lw=1.2, alpha=0.8, label="Inspect t")
+            ax1.scatter([ev["t"]], [ev["point"][0]], color=C_IMPACT, s=25,
+                        alpha=0.7, zorder=5)
+        ax1.axvline(t_inspect, color="#6366F1", ls="--", lw=1.0, alpha=0.7,
+                    label="Inspect t")
         ax1.set_title("Position against time (red dots = collisions)",
                       fontsize=11, fontweight="bold", color=C_HEAD)
         ax1.set_ylabel("Position x (m)", color="#334155")
         ax1.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
         kt, kk = ke_series(T, sim["ke_int"])
-        ax2.plot(kt, kk, color="#0F172A", lw=2.2, label="Total kinetic energy")
+        ax2.plot(kt, kk, color="#0F172A", lw=2.0, label="Total kinetic energy")
         ax2.fill_between(kt, kk, sim["KE0"], color="#FCA5A5", alpha=0.22,
                          label="Energy dissipated")
         for ev in sim["events"]:
-            ax2.axvline(ev["t"], color="#94A3B8", ls=":", lw=1.0)
-        ax2.axvline(t_inspect, color="#6366F1", ls="--", lw=1.2, alpha=0.8)
+            ax2.axvline(ev["t"], color="#94A3B8", ls=":", lw=0.9)
+        ax2.axvline(t_inspect, color="#6366F1", ls="--", lw=1.0, alpha=0.7)
         ax2.set_ylim(0, max(sim["KE0"] * 1.15, 1.0))
         ax2.set_xlabel("Time t (s)", color="#334155")
         ax2.set_ylabel("Kinetic energy (J)", color="#334155")
@@ -822,43 +820,44 @@ if sim is not None:
     else:
         fig, (ax_xy, ax_ke) = plt.subplots(1, 2, figsize=(13.5, 5.5), dpi=160)
         for ax in (ax_xy, ax_ke):
-            ax.set_facecolor("#F8FAFC")
-            ax.grid(True, linestyle="--", linewidth=0.6, color="#CBD5E1", alpha=0.7)
+            ax.set_facecolor(C_PANEL)
+            ax.grid(True, linestyle="--", linewidth=0.5, color="#E2E8F0", alpha=0.9)
             for spine in ("top", "right"):
                 ax.spines[spine].set_visible(False)
 
         if walls is not None:
             ax_xy.add_patch(Rectangle((-walls, -walls), 2 * walls, 2 * walls,
-                                      fill=False, edgecolor="#334155", lw=2.0))
+                                      fill=False, edgecolor="#475569", lw=1.5))
         for i in range(n):
             col = BALL_COLORS[i]
-            ax_xy.plot(Pa[:, i, 0], Pa[:, i, 1], color=col, lw=2.2,
-                       label=f"Ball {i + 1} path")
-            # Faded circle at the start, solid circle with its number at the end
-            ax_xy.add_patch(Circle(Pa[0, i], r[i], facecolor=col, edgecolor=col,
-                                   alpha=0.25, lw=1.0, zorder=3))
+            ax_xy.plot(Pa[:, i, 0], Pa[:, i, 1], color=col, lw=1.2, ls=":",
+                       alpha=0.5, label=f"Ball {i + 1} path")
+            # Start position: light outline only. End position: solid circle.
+            ax_xy.add_patch(Circle(Pa[0, i], r[i], facecolor="none",
+                                   edgecolor=col, lw=1.0, ls="--", alpha=0.6, zorder=3))
             ax_xy.add_patch(Circle(Pa[-1, i], r[i], facecolor=col, edgecolor=C_HEAD,
-                                   alpha=0.95, lw=1.3, zorder=4))
+                                   lw=1.0, zorder=4))
             ax_xy.text(Pa[-1, i, 0], Pa[-1, i, 1], f"{i + 1}", ha="center",
                        va="center", color="white", fontsize=11,
                        fontweight="bold", zorder=5)
         for ev in sim["events"]:
             ax_xy.scatter([ev["point"][0]], [ev["point"][1]], marker="x",
-                          color=C_IMPACT, s=55, linewidths=2.0, zorder=6)
+                          color=C_IMPACT, s=30, linewidths=1.2, alpha=0.7, zorder=6)
         ax_xy.set_aspect("equal")
         ax_xy.set_xlabel("x (m)", color="#334155")
         ax_xy.set_ylabel("y (m)", color="#334155")
-        ax_xy.set_title("Ball trajectories (faded = start, solid = end, × = impact)",
+        ax_xy.set_title("Ball paths (dashed ring = start, solid = end, × = impact)",
                         fontsize=10.5, fontweight="bold", color=C_HEAD)
         ax_xy.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
         kt, kk = ke_series(T, sim["ke_int"])
-        ax_ke.plot(kt, kk, color="#0F172A", lw=2.2, label="Total kinetic energy")
+        ax_ke.plot(kt, kk, color="#0F172A", lw=2.0, label="Total kinetic energy")
         ax_ke.fill_between(kt, kk, sim["KE0"], color="#FCA5A5", alpha=0.22,
                            label="Energy dissipated")
         for ev in sim["events"]:
-            ax_ke.axvline(ev["t"], color="#94A3B8", ls=":", lw=1.0)
-        ax_ke.axvline(t_inspect, color="#6366F1", ls="--", lw=1.2, alpha=0.8, label="Inspect t")
+            ax_ke.axvline(ev["t"], color="#94A3B8", ls=":", lw=0.9)
+        ax_ke.axvline(t_inspect, color="#6366F1", ls="--", lw=1.0, alpha=0.7,
+                      label="Inspect t")
         ax_ke.set_ylim(0, max(sim["KE0"] * 1.15, 1.0))
         ax_ke.set_xlabel("Time t (s)", color="#334155")
         ax_ke.set_ylabel("Kinetic energy (J)", color="#334155")
