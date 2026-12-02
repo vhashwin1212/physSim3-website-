@@ -73,7 +73,7 @@ def solve_1d(m1, m2, x1_0, x2_0, u1, u2, e, t_end):
     tc = d0 / rel
     if tc > t_end:
         return None, (f"The impact happens at t = {tc:.2f} s, after the simulated "
-                      f"time of {t_end:.1f} s. Increase the time to simulate.")
+                      f"time of {t_end:.2f} s. Increase the time to simulate.")
 
     xc = x1_0 + u1 * tc
     P0 = m1 * u1 + m2 * u2
@@ -125,7 +125,7 @@ def solve_2d(m1, m2, r1, r2, p1, p2, u1, u2, e, t_end):
         return None, "The balls are moving apart, so they never collide."
     if t_hit > t_end:
         return None, (f"The impact happens at t = {t_hit:.2f} s, after the simulated "
-                      f"time of {t_end:.1f} s. Increase the time to simulate.")
+                      f"time of {t_end:.2f} s. Increase the time to simulate.")
 
     p1c = p1 + u1 * t_hit
     p2c = p2 + u2 * t_hit
@@ -261,51 +261,51 @@ with st.sidebar:
                      key="preset", on_change=apply_preset)
 
     with st.expander("Ball masses", expanded=True):
-        m1 = st.number_input("Mass of ball 1, m₁ (kg)", 0.1, 10.0,
-                             step=0.1, key="m1")
-        m2 = st.number_input("Mass of ball 2, m₂ (kg)", 0.1, 10.0,
-                             step=0.1, key="m2")
+        m1 = st.number_input("Mass of ball 1, m₁ (kg)", 0.01, 10.0,
+                             step=0.01, key="m1")
+        m2 = st.number_input("Mass of ball 2, m₂ (kg)", 0.01, 10.0,
+                             step=0.01, key="m2")
 
     if not is2d:
         with st.expander("Starting positions and velocities", expanded=True):
             x1_0 = st.number_input("Start position of ball 1, x₁ (m)",
-                                   -10.0, 10.0, step=0.5, key="x1")
+                                   -10.0, 10.0, step=0.01, key="x1")
             x2_0 = st.number_input("Start position of ball 2, x₂ (m)",
-                                   -10.0, 10.0, step=0.5, key="x2")
+                                   -10.0, 10.0, step=0.01, key="x2")
             u1 = st.number_input("Velocity of ball 1, u₁ (m/s)",
-                                 -10.0, 10.0, step=0.5, key="u1")
+                                 -10.0, 10.0, step=0.01, key="u1")
             u2 = st.number_input("Velocity of ball 2, u₂ (m/s)",
-                                 -10.0, 10.0, step=0.5, key="u2")
+                                 -10.0, 10.0, step=0.01, key="u2")
     else:
         with st.expander("Ball radii", expanded=True):
-            r1 = st.number_input("Radius of ball 1, r₁ (m)", 0.1, 3.0,
-                                 step=0.1, key="r1")
-            r2 = st.number_input("Radius of ball 2, r₂ (m)", 0.1, 3.0,
-                                 step=0.1, key="r2")
+            r1 = st.number_input("Radius of ball 1, r₁ (m)", 0.01, 3.0,
+                                 step=0.01, key="r1")
+            r2 = st.number_input("Radius of ball 2, r₂ (m)", 0.01, 3.0,
+                                 step=0.01, key="r2")
         with st.expander("Positions (x, y)", expanded=True):
             px1 = st.number_input("Ball 1, x (m)", -10.0, 10.0,
-                                  step=0.5, key="px1")
+                                  step=0.01, key="px1")
             py1 = st.number_input("Ball 1, y (m)", -10.0, 10.0,
-                                  step=0.5, key="py1")
+                                  step=0.01, key="py1")
             px2 = st.number_input("Ball 2, x (m)", -10.0, 10.0,
-                                  step=0.5, key="px2")
+                                  step=0.01, key="px2")
             py2 = st.number_input("Ball 2, y (m)", -10.0, 10.0,
-                                  step=0.5, key="py2")
+                                  step=0.01, key="py2")
         with st.expander("Velocities (x, y)", expanded=True):
             vx1 = st.number_input("Ball 1, x-velocity (m/s)", -10.0, 10.0,
-                                  step=0.5, key="vx1")
+                                  step=0.01, key="vx1")
             vy1 = st.number_input("Ball 1, y-velocity (m/s)", -10.0, 10.0,
-                                  step=0.5, key="vy1")
+                                  step=0.01, key="vy1")
             vx2 = st.number_input("Ball 2, x-velocity (m/s)", -10.0, 10.0,
-                                  step=0.5, key="vx2")
+                                  step=0.01, key="vx2")
             vy2 = st.number_input("Ball 2, y-velocity (m/s)", -10.0, 10.0,
-                                  step=0.5, key="vy2")
+                                  step=0.01, key="vy2")
 
     with st.expander("Collision and time", expanded=True):
         e = st.number_input("Restitution e (0 = sticks, 1 = elastic)",
-                            0.0, 1.0, step=0.05, key="e")
+                            0.0, 1.0, step=0.01, key="e")
         t_end = st.number_input("Time to simulate (s)", 1.0, 30.0,
-                                step=0.5, key="t_end")
+                                step=0.01, key="t_end")
 
 
 # ------------------------------------------------------------------
