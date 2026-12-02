@@ -1,0 +1,83 @@
+import numpy as np
+import matplotlib.pyplot as plt
+import streamlit as st
+
+st.set_page_config(page_title="Fourier series", layout="wide")
+st.title("Fourier series and harmonic amplitudes")
+
+with st.sidebar:
+    st.header("Inputs")
+    shape = st.selectbox("Periodic function",
+                         ["Square wave", "Sawtooth", "Triangle wave"])
+    N = st.slider("Number of harmonics N", 1, 50, 5, 1)
+    period = st.slider("Period T (s)", 0.5, 5.0, 2.0, 0.1)
+    amp = st.slider("Peak amplitude A", 0.1, 5.0, 1.0, 0.1)
+
+# One full period sampled finely
+T = period
+w0 = 2 * np.pi / T
+t = np.linspace(0, 2 * T, 2000)          # show two periods
+t_one = t % T                             # position within one period
+
+
+def target(tt):
+    """The exact periodic function, evaluated at times tt in [0, T)."""
+    x = tt / T                            # fraction of the period, 0..1
+    if shape == "Square wave":
+        return amp * np.where(x < 0.5, 1.0, -1.0)
+    if shape == "Sawtooth":
+        return amp * (2 * x - 1)
+    return amp * (1 - 4 * np.abs(x - 0.5))  # triangle
+
+
+# Fourier coefficients a_n and b_n from numerical integration
+# f(t) = a0/2 + sum_n [a_n cos(n w0 t) + b_n sin(n w0 t)]
+M = 4000                                  # samples for the integrals
+ts = np.linspace(0, T, M, endpoint=False)
+fs = target(ts)
+a0 = 2 / T * np.trapz(fs, ts)
+a_n = np.zeros(N + 1)
+b_n = np.zeros(N + 1)
+for n in range(1, N + 1):
+    a_n[n] = 2 / T * np.trapz(fs * np.cos(n * w0 * ts), ts)
+    b_n[n] = 2 / T * np.trapz(fs * np.sin(n * w0 * ts), ts)
+
+# Partial sum using the first N harmonics
+partial = np.full_like(t, a0 / 2)
+for n in range(1, N + 1):
+    partial += a_n[n] * np.cos(n * w0 * t) + b_n[n] * np.sin(n * w0 * t)
+
+# Harmonic amplitudes C_n = sqrt(a_n^2 + b_n^2)
+C = np.sqrt(a_n[1:]**2 + b_n[1:]**2)
+n_axis = np.arange(1, N + 1)
+
+# ---- Plot 1: waveform vs partial sum ----
+st.subheader("Waveform and partial Fourier sum")
+fig1, ax1 = plt.subplots(figsize=(9, 4.5))
+ax1.plot(t, target(t_one), color="black", lw=1.5, label="exact function")
+ax1.plot(t, partial, color="tab:red", lw=1.8, label=f"sum of first {N} harmonics")
+ax1.axhline(0, color="gray", lw=0.8)
+ax1.set_xlabel("Time (s)")
+ax1.set_ylabel("f(t)")
+ax1.grid(alpha=0.3)
+ax1.legend(fontsize=9)
+fig1.tight_layout()
+st.pyplot(fig1)
+
+# ---- Plot 2: harmonic amplitude spectrum ----
+st.subheader("Harmonic amplitudes C_n")
+fig2, ax2 = plt.subplots(figsize=(9, 4))
+ax2.bar(n_axis, C, color="tab:blue")
+ax2.set_xlabel("Harmonic number n (frequency = n / T)")
+ax2.set_ylabel("Amplitude C_n")
+ax2.set_xticks(n_axis if N <= 20 else n_axis[::5])
+ax2.grid(alpha=0.3, axis="y")
+fig2.tight_layout()
+st.pyplot(fig2)
+
+c1, c2 = st.columns(2)
+c1.metric("Mean value a0/2", f"{a0 / 2:.3f}")
+c2.metric("Largest harmonic", f"n = {int(n_axis[np.argmax(C)])}")
+
+st.caption("Square and triangle waves contain only odd harmonics. Their "
+           "amplitudes fall off quickly, so a few terms already look close.")
