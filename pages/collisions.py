@@ -319,21 +319,22 @@ f2 = lambda v: f"{v:.2f}"
 
 
 # ------------------------------------------------------------------
-# Diagram geometry and drawing: large coloured circles with numbers,
-# thin outlines, arrows for direction, separate m/s speed labels.
+# Diagram geometry and drawing.
+# 1D: the balls, arrows and labels are sized from the length of the track,
+#     so they stay large whatever the distance the balls travel.
+# 2D: the balls are drawn at their true radii inside a square view.
 # ------------------------------------------------------------------
 def make_geometry(P_list, V_list, m, r, is2d, walls=None):
     """Shared plot limits, arrow scale and ball radii for all panels."""
     m = np.asarray(m, dtype=float)
-    rd = np.asarray(r, dtype=float) if is2d else 0.45 + 0.12 * np.sqrt(m)
-    rmax = float(np.max(rd))
     vmax = max(max(float(np.max(np.linalg.norm(V, axis=1))) for V in V_list), 1e-9)
-    arrow = 2.1 * rmax if is2d else 2.0
-    s = arrow / vmax
-
     allP = np.vstack(P_list)
 
     if is2d:
+        rd = np.asarray(r, dtype=float)
+        rmax = float(np.max(rd))
+        arrow = 2.1 * rmax
+        s = arrow / vmax
         xs, ys = allP[:, 0], allP[:, 1]
         label_margin = max(1.4, 1.8 * rmax)
         margin = rmax + arrow + label_margin
@@ -350,12 +351,19 @@ def make_geometry(P_list, V_list, m, r, is2d, walls=None):
             lim = (cx - half, cx + half, cy - half, cy + half)
     else:
         xs = allP[:, 0]
-        margin = rmax + arrow + 1.3
-        xlo, xhi = xs.min() - margin, xs.max() + margin
-        if xhi - xlo < 6.0:
-            mid = (xlo + xhi) / 2
-            xlo, xhi = mid - 3.0, mid + 3.0
-        lim = (xlo, xhi, -0.5, 2 * rmax + 2.4)
+        span = max(float(xs.max() - xs.min()), 4.0)   # length of the track
+        base = 0.07 * span                            # ball size from track length
+        rd = base * (0.8 + 0.2 * np.sqrt(m / m.max()))
+        rmax = float(np.max(rd))
+        arrow = 0.22 * span                           # longest arrow
+        s = arrow / vmax
+        xlo = float(xs.min()) - 0.08 * span - rmax
+        xhi = float(xs.max()) + 0.08 * span + rmax + arrow * 0.5
+        W = xhi - xlo
+        H = max(0.45 * W, 7.0 * rmax)                 # keeps the panel proportional
+        ylo = -0.2 * H
+        yhi = ylo + H
+        lim = (xlo, xhi, ylo, yhi)
 
     return lim, s, rd
 
@@ -372,13 +380,13 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
     rmax = float(np.max(rd))
 
     if not is2d:
-        ax.axhline(0, color="#64748B", lw=1.6, zorder=1)   # the track
+        ax.axhline(0, color="#64748B", lw=2.0, zorder=1)   # the track
         ax.set_yticks([])
         ax.set_xlabel("Position x (m)", fontsize=11, color="#334155")
         for side in ("top", "right", "left"):
             ax.spines[side].set_visible(False)
         ax.spines["bottom"].set_color("#94A3B8")
-        ax.set_aspect("equal", adjustable="datalim")
+        ax.set_aspect("equal", adjustable="box")          # keeps balls round
     else:
         ax.set_aspect("equal", adjustable="box")
         ax.set_xlabel("x (m)", fontsize=11, color="#334155")
@@ -412,7 +420,8 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
         # Simple filled circle with a thin outline and the ball number inside
         ax.add_patch(Circle(c, R, facecolor=col, edgecolor=C_HEAD, lw=1.2, zorder=3))
         ax.text(c[0], c[1], f"{i + 1}", ha="center", va="center",
-                color="white", fontsize=15, fontweight="bold", zorder=4)
+                color="white", fontsize=15 if is2d else 18,
+                fontweight="bold", zorder=4)
 
         arrow_style = dict(arrowstyle="-|>,head_length=0.7,head_width=0.4",
                            color=col, lw=3.0, shrinkA=0, shrinkB=0)
@@ -425,7 +434,6 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
                 start = c + unit * R
                 tip = start + unit * (s * speed)
                 ax.annotate("", xy=tip, xytext=start, arrowprops=arrow_style, zorder=5)
-                # Separate speed label, offset away from the arrow tip
                 ax.annotate(f"{speed:.2f} m/s", xy=tip,
                             xytext=(10 * np.sign(unit[0]) if unit[0] != 0 else 0,
                                     10 * np.sign(unit[1]) if unit[1] != 0 else 10),
@@ -438,9 +446,8 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
                         ha="center", va="bottom", fontsize=11,
                         color=col, fontweight="bold", zorder=6)
         else:
-            # Arrows sit in lanes above the track so they never overlap
-            lane_y = 2 * R + 0.3 + (i % 3) * 0.5
-            dx = 0.0
+            # Arrows sit in lanes above the ball so they never overlap
+            lane_y = 2 * R + 0.4 * R + (i % 3) * 0.9 * R
             if abs(v[0]) > 1e-9:
                 dx = v[0] * s
                 ax.annotate("", xy=(c[0] + dx, lane_y), xytext=(c[0], lane_y),
@@ -448,11 +455,11 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
                 label_x = c[0] + dx / 2
             else:
                 label_x = c[0]
-            ax.text(label_x, lane_y + 0.12, f"{abs(v[0]):.2f} m/s",
-                    ha="center", va="bottom", fontsize=11,
+            ax.text(label_x, lane_y + 0.2 * R, f"{abs(v[0]):.2f} m/s",
+                    ha="center", va="bottom", fontsize=13,
                     color=col, fontweight="bold", zorder=6)
             ax.text(c[0], -0.1 * rmax, f"m{i + 1} = {m[i]:.2f} kg",
-                    ha="center", va="top", fontsize=10, color="#334155")
+                    ha="center", va="top", fontsize=11, color="#334155")
 
 
 # ------------------------------------------------------------------
@@ -599,6 +606,9 @@ st.subheader("Diagrams")
 st.caption("Arrow = direction and length (longer = faster)  •  Label = speed in m/s  "
            "•  Dotted lines = paths  •  × = impacts")
 
+FIG_1D = (12, 4.6)
+FIG_2D = (9, 9)
+
 if sim is not None:
     ctrl_col1, ctrl_col2 = st.columns([3, 1])
     with ctrl_col1:
@@ -638,13 +648,10 @@ if sim is not None:
     Vs = [V_start, V_mid, V_end]
     lim, s, rd = make_geometry(Ps, Vs, m, r, is2d, walls=walls)
 
-    # Large, square-ish panels for 2D; wide panels for 1D. Each is shown on
-    # its own, one below another, so the balls and labels are easy to read.
-    figsize = (12, 5.0) if not is2d else (9, 9)
+    figsize = FIG_2D if is2d else FIG_1D
     frame_tag = " [COM frame]" if com_frame else ""
     panels = [
-        (P_start, V_start, f"Start (t = 0.00 s){frame_tag}", None,
-         None),
+        (P_start, V_start, f"Start (t = 0.00 s){frame_tag}", None, None),
         (P_mid, V_mid, f"Inspect (t = {t_inspect:.2f} s){frame_tag}", trajs_com,
          [ev for ev in evs_com if ev["t"] <= t_inspect]),
         (P_end, V_end, f"End (t = {t_end:.2f} s){frame_tag}", trajs_com, evs_com),
@@ -658,7 +665,7 @@ if sim is not None:
         plt.close(fig)
 else:
     lim, s, rd = make_geometry([P0, P0], [V0, V0], m, r, is2d, walls=walls)
-    figsize = (12, 5.0) if not is2d else (9, 9)
+    figsize = FIG_2D if is2d else FIG_1D
     for title_pan in ("At t = 0 (start)", "No simulation (see message above)"):
         fig, ax = plt.subplots(figsize=figsize, dpi=150)
         draw_scene(ax, P0, V0, m, r, is2d, title_pan, lim, s, rd, walls=walls)
@@ -832,7 +839,6 @@ if sim is not None:
             col = BALL_COLORS[i]
             ax_xy.plot(Pa[:, i, 0], Pa[:, i, 1], color=col, lw=1.2, ls=":",
                        alpha=0.5, label=f"Ball {i + 1} path")
-            # Start position: dashed ring only. End position: solid circle.
             ax_xy.add_patch(Circle(Pa[0, i], r[i], facecolor="none",
                                    edgecolor=col, lw=1.0, ls="--", alpha=0.6, zorder=3))
             ax_xy.add_patch(Circle(Pa[-1, i], r[i], facecolor=col, edgecolor=C_HEAD,
