@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import matplotlib.pyplot as plt
 import streamlit as st
 from matplotlib.patches import Circle
@@ -23,11 +24,28 @@ TABLE_CSS = """
 </style>
 """.replace("HEAD", C_HEAD)
 
+# Column names of the input table (one row per ball)
+COL_M, COL_R = "Mass (kg)", "Radius (m)"
+COL_X, COL_Y = "Position x (m)", "Position y (m)"
+COL_VX, COL_VY = "Velocity x (m/s)", "Velocity y (m/s)"
+COLS_1D = [COL_M, COL_X, COL_VX]
+COLS_2D = [COL_M, COL_R, COL_X, COL_Y, COL_VX, COL_VY]
+
+# Default values for ball 1 to 6
+DEF = {
+    COL_M: [2.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+    COL_R: [0.5] * 6,
+    COL_X: [-5.0, 5.0, -5.0, 5.0, 0.0, 0.0],
+    COL_Y: [0.0, 0.0, 4.0, 4.0, -6.0, 6.0],
+    COL_VX: [4.0, -2.0, 0.0, 0.0, 0.0, 0.0],
+    COL_VY: [0.5, 0.0, 0.0, 0.0, 2.0, -2.0],
+}
+
 # ------------------------------------------------------------------
-# Presets (each one fills the input boxes)
+# Presets
 # ------------------------------------------------------------------
 PRESETS_1D = {
-    "Custom (use the boxes)": None,
+    "Custom (use the table)": None,
     "Two balls, equal masses, elastic": dict(
         n=2, m=[1.0, 1.0], x=[-5.0, 5.0], u=[3.0, -1.0], e=1.0, t_end=10.0),
     "Heavy ball hits light ball": dict(
@@ -40,7 +58,7 @@ PRESETS_1D = {
 }
 
 PRESETS_2D = {
-    "Custom (use the boxes)": None,
+    "Custom (use the table)": None,
     "Two balls, glancing hit": dict(
         n=2, m=[2.0, 1.0], r=[0.5, 0.5], px=[-5.0, 5.0], py=[0.0, 1.0],
         vx=[4.0, -2.0], vy=[0.5, 0.0], e=0.8, t_end=10.0),
@@ -50,48 +68,52 @@ PRESETS_2D = {
         e=0.8, t_end=10.0),
 }
 
-# Default values for ball 1 to 6 (used when the box has not been changed)
-DEF_BALL = {
-    "m": [2.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-    "x": [-6.0, 6.0, -3.0, 3.0, -9.0, 9.0],
-    "u": [4.0, -2.0, 0.0, 0.0, 0.0, 0.0],
-    "r": [0.5] * 6,
-    "px": [-5.0, 5.0, -5.0, 5.0, 0.0, 0.0],
-    "py": [0.0, 0.0, 4.0, 4.0, -6.0, 6.0],
-    "vx": [4.0, -2.0, 0.0, 0.0, 0.0, 0.0],
-    "vy": [0.5, 0.0, 0.0, 0.0, 2.0, -2.0],
-}
 
-st.session_state.setdefault("n", 2)
-st.session_state.setdefault("e", 0.8)
-st.session_state.setdefault("t_end", 10.0)
-st.session_state.setdefault("preset_1d", list(PRESETS_1D)[0])
-st.session_state.setdefault("preset_2d", list(PRESETS_2D)[0])
-for name, values in DEF_BALL.items():
-    for i, val in enumerate(values):
-        st.session_state.setdefault(f"{name}{i + 1}", val)
+def default_table():
+    """Full 6-row table with default values."""
+    return pd.DataFrame({k: list(v) for k, v in DEF.items()},
+                        dtype=float)
 
 
-def apply_preset(presets, key):
-    """Copy the chosen preset into the input boxes before the page reruns."""
+def apply_preset(key, presets):
+    """Fill the table, the number of balls, e and time from a preset."""
     p = presets[st.session_state[key]]
     if p is None:
         return
     st.session_state["n"] = p["n"]
     st.session_state["e"] = p["e"]
     st.session_state["t_end"] = p["t_end"]
-    for name in ("m", "x", "u", "r", "px", "py", "vx", "vy"):
-        if name in p:
-            for i, val in enumerate(p[name]):
-                st.session_state[f"{name}{i + 1}"] = val
+    tbl = default_table()
+    for i in range(p["n"]):
+        tbl.loc[i, COL_M] = p["m"][i]
+        if "x" in p:                       # 1D preset
+            tbl.loc[i, COL_X] = p["x"][i]
+            tbl.loc[i, COL_VX] = p["u"][i]
+            tbl.loc[i, COL_R] = 0.0
+            tbl.loc[i, COL_Y] = 0.0
+            tbl.loc[i, COL_VY] = 0.0
+        else:                              # 2D preset
+            tbl.loc[i, COL_R] = p["r"][i]
+            tbl.loc[i, COL_X] = p["px"][i]
+            tbl.loc[i, COL_Y] = p["py"][i]
+            tbl.loc[i, COL_VX] = p["vx"][i]
+            tbl.loc[i, COL_VY] = p["vy"][i]
+    st.session_state["table"] = tbl
+    st.session_state["ver"] = st.session_state.get("ver", 0) + 1
+
+
+st.session_state.setdefault("table", default_table())
+st.session_state.setdefault("ver", 0)
+st.session_state.setdefault("n", 2)
+st.session_state.setdefault("e", 0.8)
+st.session_state.setdefault("t_end", 10.0)
 
 
 # ------------------------------------------------------------------
 # Physics: event-driven simulation for N balls (1D or 2D)
-#   Balls are circles with radius r (in 1D the radius is 0: point balls).
 #   Two balls i, j meet when |d - w t| = r_i + r_j, where
-#   d = p_j - p_i (relative position) and w = u_i - u_j (relative velocity).
-#   At each impact the impulse acts along the normal n (line of centres):
+#   d = p_j - p_i and w = u_i - u_j.
+#   At each impact (along the normal n):
 #       v_i' = u_i - (1+e) m_j/(m_i+m_j) * v_n * n
 #       v_j' = u_j + (1+e) m_i/(m_i+m_j) * v_n * n
 #   with v_n = (u_i - u_j).n the approach speed.
@@ -108,16 +130,15 @@ def simulate(m, r, P0, V0, e, t_end):
                 return None, (f"Balls {i + 1} and {j + 1} overlap at the start. "
                               "Move them apart so that their gap is positive.")
 
-    T = [0.0]               # times at which the positions are recorded
-    P = [P0.copy()]         # positions at those times, shape (N, D)
-    Vint = [V0.copy()]      # velocity during the interval that starts at T[k]
+    T = [0.0]
+    P = [P0.copy()]
+    Vint = [V0.copy()]
     pos = P0.copy()
     vel = V0.copy()
     t_now = 0.0
     events = []
 
     while len(events) < MAX_EVENTS:
-        # --- find the next collision among all pairs ---
         best = None
         for i in range(N):
             for j in range(i + 1, N):
@@ -142,7 +163,6 @@ def simulate(m, r, P0, V0, e, t_end):
         if best is None or t_now + best[0] > t_end:
             break
 
-        # --- move everything to the impact and apply the impulse ---
         tc, i, j = best
         d_pre = pos[j] - pos[i]
         pos = pos + vel * tc
@@ -284,7 +304,7 @@ def draw_2d(ax, P, V, r, title):
 
 
 # ------------------------------------------------------------------
-# Sidebar: mode, number of balls, preset, and input boxes
+# Sidebar: mode, number of balls, preset, collision settings
 # ------------------------------------------------------------------
 with st.sidebar:
     st.header("Simulation type")
@@ -299,68 +319,76 @@ with st.sidebar:
 
     st.header("Preset scenario")
     if is2d:
-        st.selectbox("Choose a preset (fills the boxes)", list(PRESETS_2D),
+        st.selectbox("Choose a preset (fills the table)", list(PRESETS_2D),
                      key="preset_2d", on_change=apply_preset,
-                     args=(PRESETS_2D, "preset_2d"))
+                     args=("preset_2d", PRESETS_2D))
     else:
-        st.selectbox("Choose a preset (fills the boxes)", list(PRESETS_1D),
+        st.selectbox("Choose a preset (fills the table)", list(PRESETS_1D),
                      key="preset_1d", on_change=apply_preset,
-                     args=(PRESETS_1D, "preset_1d"))
+                     args=("preset_1d", PRESETS_1D))
 
-    masses, radii, pos_in, vel_in = [], [], [], []
-    for i in range(n):
-        k = i + 1
-        with st.expander(f"Ball {k}", expanded=(i < 2)):
-            m_k = st.number_input(f"Mass of ball {k} (kg)", min_value=0.01,
-                                  max_value=10.0, step=0.01, key=f"m{k}")
-            if not is2d:
-                x_k = st.number_input(f"Start position of ball {k}, x (m)",
-                                      min_value=-10.0, max_value=10.0,
-                                      step=0.01, key=f"x{k}")
-                u_k = st.number_input(f"Velocity of ball {k} (m/s)",
-                                      min_value=-10.0, max_value=10.0,
-                                      step=0.01, key=f"u{k}")
-                radii.append(0.0)
-                pos_in.append([x_k])
-                vel_in.append([u_k])
-            else:
-                r_k = st.number_input(f"Radius of ball {k} (m)",
-                                      min_value=0.01, max_value=3.0,
-                                      step=0.01, key=f"r{k}")
-                px_k = st.number_input(f"Position of ball {k}, x (m)",
-                                       min_value=-10.0, max_value=10.0,
-                                       step=0.01, key=f"px{k}")
-                py_k = st.number_input(f"Position of ball {k}, y (m)",
-                                       min_value=-10.0, max_value=10.0,
-                                       step=0.01, key=f"py{k}")
-                vx_k = st.number_input(f"Velocity of ball {k}, x (m/s)",
-                                       min_value=-10.0, max_value=10.0,
-                                       step=0.01, key=f"vx{k}")
-                vy_k = st.number_input(f"Velocity of ball {k}, y (m/s)",
-                                       min_value=-10.0, max_value=10.0,
-                                       step=0.01, key=f"vy{k}")
-                radii.append(r_k)
-                pos_in.append([px_k, py_k])
-                vel_in.append([vx_k, vy_k])
-        masses.append(m_k)
-
-    with st.expander("Collision and time", expanded=True):
-        e = st.number_input("Restitution e (0 = sticks, 1 = elastic)",
-                            min_value=0.0, max_value=1.0, step=0.01, key="e")
-        t_end = st.number_input("Time to simulate (s)", min_value=1.0,
-                                max_value=30.0, step=0.01, key="t_end")
-
-m = np.array(masses, dtype=float)
-r = np.array(radii, dtype=float)
-P0 = np.array(pos_in, dtype=float)
-V0 = np.array(vel_in, dtype=float)
-
-sim, msg = simulate(m, r, P0, V0, e, t_end)
+    st.header("Collision settings")
+    e = st.number_input("Restitution e (0 = sticks, 1 = elastic)",
+                        min_value=0.0, max_value=1.0, step=0.01, key="e")
+    t_end = st.number_input("Time to simulate (s)", min_value=1.0,
+                            max_value=30.0, step=0.01, key="t_end")
 
 # ------------------------------------------------------------------
-# Page: title and messages
+# Page title and ball input table
 # ------------------------------------------------------------------
 st.title("Collisions of balls: 1D and 2D")
+
+st.subheader("Ball inputs")
+st.caption("Each row is one ball. Click a cell to edit it. Use the sidebar to "
+           "change the number of balls or pick a preset.")
+
+cols = COLS_2D if is2d else COLS_1D
+base = st.session_state["table"]
+shown = base.iloc[:n][cols].copy()
+shown.index = [f"Ball {i + 1}" for i in range(n)]
+
+column_config = {
+    COL_M: st.column_config.NumberColumn(COL_M, min_value=0.01, max_value=10.0,
+                                         step=0.01, format="%.2f"),
+    COL_R: st.column_config.NumberColumn(COL_R, min_value=0.01, max_value=3.0,
+                                         step=0.01, format="%.2f"),
+    COL_X: st.column_config.NumberColumn(COL_X, min_value=-10.0, max_value=10.0,
+                                         step=0.01, format="%.2f"),
+    COL_Y: st.column_config.NumberColumn(COL_Y, min_value=-10.0, max_value=10.0,
+                                         step=0.01, format="%.2f"),
+    COL_VX: st.column_config.NumberColumn(COL_VX, min_value=-10.0, max_value=10.0,
+                                          step=0.01, format="%.2f"),
+    COL_VY: st.column_config.NumberColumn(COL_VY, min_value=-10.0, max_value=10.0,
+                                          step=0.01, format="%.2f"),
+}
+
+edited = st.data_editor(
+    shown,
+    column_config=column_config,
+    num_rows="fixed",
+    key=f"editor_{int(is2d)}_{n}_{st.session_state['ver']}",
+)
+
+# Save the edited values back so they survive changes to n or the mode
+full = base.copy()
+for c in cols:
+    full.loc[full.index[:n], c] = edited[c].to_numpy(dtype=float)
+st.session_state["table"] = full
+
+# Arrays used by the physics
+m = edited[COL_M].to_numpy(dtype=float)
+if is2d:
+    r = edited[COL_R].to_numpy(dtype=float)
+    P0 = np.column_stack([edited[COL_X].to_numpy(dtype=float),
+                          edited[COL_Y].to_numpy(dtype=float)])
+    V0 = np.column_stack([edited[COL_VX].to_numpy(dtype=float),
+                          edited[COL_VY].to_numpy(dtype=float)])
+else:
+    r = np.zeros(n)
+    P0 = edited[[COL_X]].to_numpy(dtype=float)
+    V0 = edited[[COL_VX]].to_numpy(dtype=float)
+
+sim, msg = simulate(m, r, P0, V0, e, t_end)
 
 if msg:
     st.error(msg)
@@ -368,7 +396,7 @@ elif sim is not None and sim["capped"]:
     st.warning(f"More than {MAX_EVENTS} collisions occurred. The results stop there.")
 
 # ------------------------------------------------------------------
-# 1. Diagrams first: start and end of the simulation
+# 1. Diagrams: start and end of the simulation
 # ------------------------------------------------------------------
 st.subheader("Diagrams")
 if sim is not None:
@@ -393,7 +421,7 @@ st.pyplot(fig_d)
 plt.close(fig_d)
 
 # ------------------------------------------------------------------
-# 2. Results table: the main data of the simulation
+# 2. Results table
 # ------------------------------------------------------------------
 st.subheader("Collision results")
 
@@ -433,7 +461,8 @@ if sim is not None:
                          [f2(a[0]), f2(a[1]), f2(np.hypot(*a))], False))
         for i in range(n):
             rows.append((f"Ball {i + 1} kinetic energy, before / after (J)",
-                         ["—", "—", f"{sim['KE0_ball'][i]:.2f} / {sim['KEF_ball'][i]:.2f}"],
+                         ["—", "—",
+                          f"{sim['KE0_ball'][i]:.2f} / {sim['KEF_ball'][i]:.2f}"],
                          False))
         P0t, PFt = sim["P0_tot"], sim["PF_tot"]
         dP = PFt - P0t
@@ -454,10 +483,8 @@ if sim is not None:
         headers = ["Quantity", "x component", "y component", "Resultant"]
 
     st.markdown(results_table(headers, rows), unsafe_allow_html=True)
-
-    if sim["P0_tot"] is not None:
-        st.caption("Momentum is conserved in every collision. The restitution check "
-                   f"should equal e = {e:.2f}. Kinetic energy is lost only at impacts.")
+    st.caption("Momentum is conserved in every collision. The restitution check "
+               f"should equal e = {e:.2f}. Kinetic energy is lost only at impacts.")
 
     if events:
         st.subheader("Collision log")
