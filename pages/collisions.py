@@ -2,25 +2,25 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import streamlit as st
-from matplotlib.patches import Circle
+from matplotlib.patches import Circle, Rectangle
 
-st.set_page_config(page_title="Collisions", layout="wide")
+st.set_page_config(page_title="Collisions: 1D & 2D Simulator", layout="wide")
 
-BALL_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd", "#8c564b", "#e377c2"]
-C_IMPACT = "#d62728"
-C_HEAD = "#263238"
+BALL_COLORS = ["#2563EB", "#EA580C", "#16A34A", "#9333EA", "#0891B2", "#DB2777"]
+C_IMPACT = "#DC2626"
+C_HEAD = "#1E293B"
 MAX_BALLS = 6
 MAX_EVENTS = 5000          # safety cap on the number of collisions
 
 TABLE_CSS = """
 <style>
-.res-card{background:#F7F9FB;border-radius:14px;padding:18px 22px;box-shadow:0 2px 8px rgba(0,0,0,0.08);}
-.res-table{width:100%;border-collapse:collapse;font-size:1.25rem;}
-.res-table th{background:HEAD;color:white;text-align:left;padding:14px 16px;font-size:1.2rem;}
+.res-card{background:#F8FAFC;border-radius:14px;padding:18px 22px;box-shadow:0 2px 10px rgba(15,23,42,0.06);border:1px solid #E2E8F0;}
+.res-table{width:100%;border-collapse:collapse;font-size:1.15rem;}
+.res-table th{background:HEAD;color:white;text-align:left;padding:13px 16px;font-size:1.1rem;}
 .res-table th.num{text-align:right;}
-.res-table td{padding:13px 16px;border-bottom:1px solid #E0E6EB;color:#263238;}
+.res-table td{padding:12px 16px;border-bottom:1px solid #E2E8F0;color:#1E293B;}
 .res-table td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;}
-.res-table tr.key td{background:#FFF3E0;font-weight:800;font-size:1.35rem;color:#B71C1C;}
+.res-table tr.key td{background:#FEF2F2;font-weight:800;font-size:1.22rem;color:#991B1B;}
 </style>
 """.replace("HEAD", C_HEAD)
 
@@ -55,17 +55,33 @@ PRESETS_1D = {
     "Three balls in a row": dict(
         n=3, m=[1.0, 2.0, 1.0], x=[-6.0, -3.0, 4.0], u=[3.0, 0.0, -1.0],
         e=0.8, t_end=15.0),
+    "Newton's cradle (5 balls)": dict(
+        n=5, m=[1.0, 1.0, 1.0, 1.0, 1.0], x=[-6.0, -2.0, -1.0, 0.0, 1.0],
+        u=[4.0, 0.0, 0.0, 0.0, 0.0], e=1.0, t_end=10.0),
+    "Velocity slingshot (mass hierarchy)": dict(
+        n=3, m=[9.0, 3.0, 1.0], x=[-6.0, -2.0, 1.0], u=[2.0, 0.0, 0.0],
+        e=1.0, t_end=10.0),
 }
 
 PRESETS_2D = {
     "Custom (use the table)": None,
     "Two balls, glancing hit": dict(
         n=2, m=[2.0, 1.0], r=[0.5, 0.5], px=[-5.0, 5.0], py=[0.0, 1.0],
-        vx=[4.0, -2.0], vy=[0.5, 0.0], e=0.8, t_end=10.0),
+        vx=[4.0, -2.0], vy=[0.5, 0.0], e=0.8, t_end=10.0, walls=False),
     "Three balls, chain of hits": dict(
         n=3, m=[1.0, 1.0, 1.0], r=[0.5, 0.5, 0.5], px=[-6.0, 4.0, 4.0],
         py=[0.0, 0.0, 2.5], vx=[4.0, 0.0, -1.0], vy=[0.0, 0.0, -1.0],
-        e=0.8, t_end=10.0),
+        e=0.8, t_end=10.0, walls=False),
+    "Billiards break (4 balls)": dict(
+        n=4, m=[1.0, 1.0, 1.0, 1.0], r=[0.45, 0.45, 0.45, 0.45],
+        px=[-6.0, 2.0, 3.0, 3.0], py=[0.05, 0.0, 0.55, -0.55],
+        vx=[6.0, 0.0, 0.0, 0.0], vy=[0.0, 0.0, 0.0, 0.0],
+        e=0.95, t_end=8.0, walls=True),
+    "Box gas thermalization (6 balls)": dict(
+        n=6, m=[2.5, 1.0, 1.0, 1.5, 0.8, 1.2], r=[0.6, 0.45, 0.45, 0.5, 0.4, 0.45],
+        px=[-4.0, 3.0, -2.0, 4.0, 0.0, -3.5], py=[2.5, -2.0, -3.0, 3.0, 0.5, 0.0],
+        vx=[3.5, -4.0, 2.5, -3.0, 1.5, 3.0], vy=[-2.0, 3.0, 3.5, -2.5, -4.0, 1.0],
+        e=1.0, t_end=12.0, walls=True),
 }
 
 
@@ -82,6 +98,8 @@ def apply_preset(key, presets):
     st.session_state["n"] = p["n"]
     st.session_state["e"] = p["e"]
     st.session_state["t_end"] = p["t_end"]
+    if "walls" in p:
+        st.session_state["use_walls"] = p["walls"]
     tbl = default_table()
     for i in range(p["n"]):
         tbl.loc[i, COL_M] = p["m"][i]
@@ -99,7 +117,7 @@ def apply_preset(key, presets):
             tbl.loc[i, COL_VY] = p["vy"][i]
     st.session_state["table"] = tbl
     st.session_state["ver"] = st.session_state.get("ver", 0) + 1
-    st.session_state["force_run"] = True    # run the preset straight away
+    st.session_state["force_run"] = True
 
 
 st.session_state.setdefault("table", default_table())
@@ -107,22 +125,25 @@ st.session_state.setdefault("ver", 0)
 st.session_state.setdefault("n", 2)
 st.session_state.setdefault("e", 0.8)
 st.session_state.setdefault("t_end", 10.0)
+st.session_state.setdefault("use_walls", False)
+st.session_state.setdefault("wall_half", 8.0)
+st.session_state.setdefault("e_wall", 1.0)
 
 
 # ------------------------------------------------------------------
-# Physics: event-driven simulation for N balls (1D or 2D)
-#   Two balls i, j meet when |d - w t| = r_i + r_j, where
-#   d = p_j - p_i and w = u_i - u_j.
-#   At each impact, along the normal n:
-#       v_i' = u_i - (1+e) m_j/(m_i+m_j) * v_n * n
-#       v_j' = u_j + (1+e) m_i/(m_i+m_j) * v_n * n
-#   with v_n = (u_i - u_j).n the approach speed.
+# Physics: event-driven simulation for N balls (1D or 2D + optional walls)
 # ------------------------------------------------------------------
-def simulate(m, r, P0, V0, e, t_end):
+def simulate(m, r, P0, V0, e, t_end, walls=None, e_wall=1.0):
     """Returns (sim, None) on success or (None, message) if the start is invalid."""
     N, D = P0.shape
 
     for i in range(N):
+        if walls is not None and D == 2:
+            L = walls
+            if (P0[i, 0] - r[i] < -L - 1e-9 or P0[i, 0] + r[i] > L + 1e-9 or
+                    P0[i, 1] - r[i] < -L - 1e-9 or P0[i, 1] + r[i] > L + 1e-9):
+                return None, (f"Ball {i + 1} starts outside the arena box "
+                              f"[-{L:.1f}, {L:.1f}] m. Move it inside or widen the walls.")
         for j in range(i + 1, N):
             gap = np.linalg.norm(P0[j] - P0[i])
             R = r[i] + r[j]
@@ -139,50 +160,85 @@ def simulate(m, r, P0, V0, e, t_end):
     events = []
 
     while len(events) < MAX_EVENTS:
-        best = None
+        best = None  # (tc, kind, i, j_or_axis)
+
+        # 1. Ball-ball collision candidates
         for i in range(N):
             for j in range(i + 1, N):
                 d = pos[j] - pos[i]
                 w = vel[i] - vel[j]
                 a = w @ w
                 if a < 1e-14:
-                    continue                    # same velocity: gap never closes
+                    continue
                 b = d @ w
                 if b <= 1e-12:
-                    continue                    # moving apart
+                    continue
                 R = r[i] + r[j]
                 c = d @ d - R * R
                 disc = b * b - a * c
                 if disc < -1e-9 * (b * b + abs(a * c) + 1.0):
-                    continue                    # paths miss
+                    continue
                 tc = (b - np.sqrt(max(disc, 0.0))) / a
                 tc = max(tc, 0.0)
                 if best is None or tc < best[0]:
-                    best = (tc, i, j)
+                    best = (tc, "ball", i, j)
+
+        # 2. Optional 2D arena wall collision candidates
+        if walls is not None and D == 2:
+            L = walls
+            for i in range(N):
+                for ax_idx in range(2):
+                    v_comp = vel[i, ax_idx]
+                    if v_comp > 1e-12:
+                        tc = (L - r[i] - pos[i, ax_idx]) / v_comp
+                        if tc >= -1e-12:
+                            tc = max(tc, 0.0)
+                            if best is None or tc < best[0]:
+                                best = (tc, "wall", i, (ax_idx, 1))
+                    elif v_comp < -1e-12:
+                        tc = (-L + r[i] - pos[i, ax_idx]) / v_comp
+                        if tc >= -1e-12:
+                            tc = max(tc, 0.0)
+                            if best is None or tc < best[0]:
+                                best = (tc, "wall", i, (ax_idx, -1))
 
         if best is None or t_now + best[0] > t_end:
             break
 
-        tc, i, j = best
-        d_pre = pos[j] - pos[i]
+        tc, kind, i, target = best
+        d_pre = pos[target] - pos[i] if kind == "ball" else None
         pos = pos + vel * tc
         t_now += tc
 
-        if D == 1:
-            n_hat = np.array([1.0 if d_pre[0] > 0 else -1.0])
+        if kind == "ball":
+            j = target
+            if D == 1:
+                n_hat = np.array([1.0 if d_pre[0] > 0 else -1.0])
+                pt = (pos[i] + pos[j]) / 2.0
+            else:
+                d_c = pos[j] - pos[i]
+                n_hat = d_c / max(np.linalg.norm(d_c), 1e-12)
+                pt = pos[i] + (r[i] / max(r[i] + r[j], 1e-12)) * d_c
+
+            vn = (vel[i] - vel[j]) @ n_hat
+            J = (1.0 + e) * vn
+            mi, mj = m[i], m[j]
+            vel[i] = vel[i] - J * mj / (mi + mj) * n_hat
+            vel[j] = vel[j] + J * mi / (mi + mj) * n_hat
+            e_meas = ((vel[j] - vel[i]) @ n_hat) / vn if vn > 1e-12 else float("nan")
+            events.append(dict(t=t_now, kind="ball", i=i, j=j,
+                               label=f"Ball {i + 1} & Ball {j + 1}",
+                               point=pt, e=e_meas))
         else:
-            d_c = pos[j] - pos[i]
-            n_hat = d_c / max(np.linalg.norm(d_c), 1e-12)
+            ax_idx, sign = target
+            vel[i, ax_idx] = -e_wall * vel[i, ax_idx]
+            pt = pos[i].copy()
+            pt[ax_idx] += sign * r[i]
+            wall_name = ("Right" if sign > 0 else "Left") if ax_idx == 0 else ("Top" if sign > 0 else "Bottom")
+            events.append(dict(t=t_now, kind="wall", i=i, j=-1,
+                               label=f"Ball {i + 1} & {wall_name} wall",
+                               point=pt, e=e_wall))
 
-        vn = (vel[i] - vel[j]) @ n_hat
-        J = (1.0 + e) * vn
-        mi, mj = m[i], m[j]
-        vel[i] = vel[i] - J * mj / (mi + mj) * n_hat
-        vel[j] = vel[j] + J * mi / (mi + mj) * n_hat
-        e_meas = ((vel[j] - vel[i]) @ n_hat) / vn if vn > 1e-12 else float("nan")
-
-        events.append(dict(t=t_now, i=i, j=j,
-                           point=(pos[i] + pos[j]) / 2, e=e_meas))
         T.append(t_now)
         P.append(pos.copy())
         Vint.append(vel.copy())
@@ -195,19 +251,36 @@ def simulate(m, r, P0, V0, e, t_end):
 
     T = np.array(T)
     P = np.array(P)
+    Vint = np.array(Vint)
     ke_int = [0.5 * float(np.sum(m * np.sum(Vk**2, axis=1))) for Vk in Vint[:-1]]
     KE0_ball = 0.5 * m * np.sum(V0**2, axis=1)
     KEF_ball = 0.5 * m * np.sum(vel**2, axis=1)
 
+    P0_tot = (m[:, None] * V0).sum(axis=0)
+    v_com = P0_tot / np.sum(m)
+
     sim = dict(
-        T=T, P=P, events=events, ke_int=ke_int, m=m,
+        T=T, P=P, Vint=Vint, events=events, ke_int=ke_int, m=m,
         V0=V0, VF=vel.copy(), KE0_ball=KE0_ball, KEF_ball=KEF_ball,
-        P0_tot=(m[:, None] * V0).sum(axis=0),
-        PF_tot=(m[:, None] * vel).sum(axis=0),
+        P0_tot=P0_tot, PF_tot=(m[:, None] * vel).sum(axis=0),
+        v_com=v_com, walls=walls,
         KE0=float(KE0_ball.sum()), KEF=float(KEF_ball.sum()),
         capped=capped, t_end=t_end,
     )
     return sim, None
+
+
+def state_at_time(sim, t_query, com_frame=False):
+    """Exact piecewise-linear interpolation of positions and velocities at t_query."""
+    T, P, Vint = sim["T"], sim["P"], sim["Vint"]
+    idx = int(np.clip(np.searchsorted(T, t_query, side="right") - 1, 0, len(T) - 2))
+    dt = t_query - T[idx]
+    pos = P[idx] + Vint[idx] * dt
+    vel = Vint[idx].copy()
+    if com_frame:
+        pos = pos - sim["v_com"] * t_query
+        vel = vel - sim["v_com"]
+    return pos, vel
 
 
 def ke_series(T, ke_int):
@@ -242,102 +315,135 @@ f2 = lambda v: f"{v:.2f}"
 
 # ------------------------------------------------------------------
 # Diagram geometry and drawing
-# All panels on one figure share the same limits and arrow scale, so the
-# start and end pictures can be compared directly.
 # ------------------------------------------------------------------
-def make_geometry(P_list, V_list, m, r, is2d):
+def make_geometry(P_list, V_list, m, r, is2d, walls=None):
     """Returns (limits, arrow scale, display radii) shared by all panels."""
     m = np.asarray(m, dtype=float)
-    rd = np.asarray(r, dtype=float) if is2d else 0.25 + 0.08 * np.sqrt(m)
+    rd = np.asarray(r, dtype=float) if is2d else 0.28 + 0.09 * np.sqrt(m)
     rmax = float(np.max(rd))
     vmax = max(max(float(np.max(np.linalg.norm(V, axis=1))) for V in V_list), 1e-9)
-    arrow = 2.0 * rmax if is2d else 1.6        # longest arrow, in metres on the plot
+    arrow = 2.1 * rmax if is2d else 1.8
     s = arrow / vmax
     allP = np.vstack(P_list)
 
     if is2d:
         xs, ys = allP[:, 0], allP[:, 1]
-        margin = rmax + arrow + 0.9
-        span = max(xs.max() - xs.min(), ys.max() - ys.min()) + 2 * margin
-        cx = (xs.max() + xs.min()) / 2
-        cy = (ys.max() + ys.min()) / 2
-        half = span / 2
-        lim = (cx - half, cx + half, cy - half, cy + half)
+        if walls is not None:
+            lim = (-walls - 0.8, walls + 0.8, -walls - 0.8, walls + 0.8)
+        else:
+            margin = rmax + arrow + 1.2
+            span = max(xs.max() - xs.min(), ys.max() - ys.min()) + 2 * margin
+            cx = (xs.max() + xs.min()) / 2
+            cy = (ys.max() + ys.min()) / 2
+            half = span / 2
+            lim = (cx - half, cx + half, cy - half, cy + half)
     else:
         xs = allP[:, 0]
-        margin = rmax + arrow + 0.8
+        margin = rmax + arrow + 1.1
         xlo, xhi = xs.min() - margin, xs.max() + margin
         if xhi - xlo < 6.0:
             mid = (xlo + xhi) / 2
             xlo, xhi = mid - 3.0, mid + 3.0
-        lim = (xlo, xhi, -0.7, 2 * rmax + 1.5)
+        lim = (xlo, xhi, -0.55, 2 * rmax + 1.85)
     return lim, s, rd
 
 
-def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd):
-    """One panel: balls at their positions, sized by radius (2D) or a fixed
-    display size (1D), with velocity arrows whose length shows speed."""
-    ax.set_facecolor("#FAFBFC")
-    ax.set_title(title, fontsize=12, fontweight="bold", pad=10)
+def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
+               trajectories=None, events=None, walls=None):
+    """Draws one clean scene with non-overlapping pill badges and optional paths."""
+    ax.set_facecolor("#F8FAFC")
+    ax.set_title(title, fontsize=11.5, fontweight="bold", color="#1E293B", pad=11)
     ax.set_xlim(lim[0], lim[1])
     ax.set_ylim(lim[2], lim[3])
 
     if not is2d:
-        ax.axhline(0, color="#90A4AE", lw=1.5, zorder=1)   # the track
+        ax.axhline(0, color="#64748B", lw=2.0, zorder=1)
         ax.set_yticks([])
-        ax.set_xlabel("Position x (m)")
+        ax.set_xlabel("Position x (m)", fontsize=9.5, color="#334155")
         for side in ("top", "right", "left"):
             ax.spines[side].set_visible(False)
-        # Equal scaling keeps the balls round. The y-range expands to match.
+        ax.spines["bottom"].set_color("#94A3B8")
         ax.set_aspect("equal", adjustable="datalim")
     else:
         ax.set_aspect("equal", adjustable="box")
-        ax.set_xlabel("x (m)")
-        ax.set_ylabel("y (m)")
-        ax.grid(alpha=0.25)
+        ax.set_xlabel("x (m)", fontsize=9.5, color="#334155")
+        ax.set_ylabel("y (m)", fontsize=9.5, color="#334155")
+        ax.grid(True, linestyle="--", linewidth=0.6, color="#CBD5E1", alpha=0.7)
+        for spine in ax.spines.values():
+            spine.set_color("#CBD5E1")
+        if walls is not None:
+            ax.add_patch(Rectangle((-walls, -walls), 2 * walls, 2 * walls,
+                                   fill=False, edgecolor="#334155", lw=2.2,
+                                   ls="-", zorder=2))
+
+    # Optional trajectories and impact crosshairs
+    if trajectories is not None and is2d:
+        for i in range(len(m)):
+            ax.plot(trajectories[:, i, 0], trajectories[:, i, 1],
+                    color=BALL_COLORS[i], ls=":", lw=1.4, alpha=0.55, zorder=2)
+    if events:
+        for ev in events:
+            pt = ev["point"]
+            ex, ey = (pt[0], pt[1]) if is2d else (pt[0], 0.0)
+            ax.scatter([ex], [ey], marker="x", s=55, linewidths=2.0,
+                       color=C_IMPACT, zorder=7)
+
+    badge_style = dict(boxstyle="round,pad=0.22", facecolor="white",
+                       edgecolor="#CBD5E1", alpha=0.92)
 
     for i in range(len(m)):
         col = BALL_COLORS[i]
         R = rd[i]
-        if is2d:
-            c = np.array(P[i], dtype=float)
-        else:
-            c = np.array([P[i, 0], R])
-        ax.add_patch(Circle(c, R, facecolor=col, edgecolor="white",
-                            lw=1.5, alpha=0.92, zorder=3))
-        ax.text(c[0], c[1], f"{i + 1}", ha="center", va="center",
-                color="white", fontsize=12, fontweight="bold", zorder=4)
+        c = np.array(P[i], dtype=float) if is2d else np.array([P[i, 0], R])
 
-        # Mass label under each ball
-        if is2d:
-            ax.text(c[0], c[1] - R - 0.12 * np.max(rd), f"m{i + 1} = {m[i]:.2f} kg",
-                    ha="center", va="top", fontsize=9, color="#37474F")
-        else:
-            ax.text(c[0], -0.45, f"m{i + 1} = {m[i]:.2f} kg",
-                    ha="center", va="top", fontsize=9, color="#37474F")
+        # Soft drop shadow + crisp ball body
+        ax.add_patch(Circle(c + np.array([0.04, -0.04]) * R, R,
+                            facecolor="#0F172A", alpha=0.10, zorder=2))
+        ax.add_patch(Circle(c, R, facecolor=col, edgecolor="white",
+                            lw=1.8, alpha=0.95, zorder=3))
+
+        # Ball index + mass neatly stacked inside the circle
+        ax.text(c[0], c[1] + 0.16 * R, f"#{i + 1}", ha="center", va="center",
+                color="white", fontsize=10.5, fontweight="bold", zorder=4)
+        ax.text(c[0], c[1] - 0.34 * R, f"{m[i]:.1f} kg", ha="center", va="center",
+                color="white", fontsize=7.2, alpha=0.92, zorder=4)
 
         speed = float(np.linalg.norm(V[i]))
         if is2d:
-            tip = c + V[i] * s
             if speed > 1e-9:
+                vec = V[i] * s
+                tip = c + vec
                 ax.annotate("", xy=tip, xytext=c,
-                            arrowprops=dict(arrowstyle="-|>", color=col, lw=2.6,
-                                            shrinkA=0, shrinkB=0), zorder=5)
-            ax.text(tip[0], tip[1] + 0.08 * np.max(rd),
-                    f"v{i + 1} = ({V[i, 0]:+.2f}, {V[i, 1]:+.2f}) m/s",
-                    ha="center", va="bottom", fontsize=9, color=col,
-                    fontweight="bold", zorder=6)
+                            arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.35",
+                                            color=col, lw=2.3, shrinkA=0, shrinkB=0),
+                            zorder=5)
+                u_hat = vec / np.linalg.norm(vec)
+                perp = np.array([-u_hat[1], u_hat[0]])
+                label_pos = c + 0.55 * vec + perp * (0.42 * np.max(rd))
+                v_txt = f"v{i + 1}=({V[i, 0]:+.1f}, {V[i, 1]:+.1f})"
+            else:
+                label_pos = c + np.array([0.0, R + 0.35 * np.max(rd)])
+                v_txt = f"v{i + 1}=0"
+
+            ax.text(label_pos[0], label_pos[1], v_txt,
+                    ha="center", va="center", fontsize=8.0, color=col,
+                    fontweight="bold", bbox=badge_style, zorder=6)
         else:
-            anchor = np.array([c[0], 2 * R + 0.2])
+            track_y = 2 * R + 0.28 + (i % 2) * 0.42
+            anchor = np.array([c[0], track_y])
             dx = V[i, 0] * s
             if abs(V[i, 0]) > 1e-9:
                 ax.annotate("", xy=(anchor[0] + dx, anchor[1]), xytext=anchor,
-                            arrowprops=dict(arrowstyle="-|>", color=col, lw=2.6,
-                                            shrinkA=0, shrinkB=0), zorder=5)
-            ax.text(anchor[0] + dx / 2, anchor[1] + 0.12,
-                    f"v{i + 1} = {V[i, 0]:+.2f} m/s",
-                    ha="center", va="bottom", fontsize=9, color=col,
-                    fontweight="bold", zorder=6)
+                            arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.35",
+                                            color=col, lw=2.3, shrinkA=0, shrinkB=0),
+                            zorder=5)
+                v_txt = f"v{i + 1}={V[i, 0]:+.2f} m/s"
+            else:
+                v_txt = f"v{i + 1}=0.00 m/s"
+
+            ax.text(anchor[0] + dx / 2, anchor[1] + 0.18, v_txt,
+                    ha="center", va="bottom", fontsize=8.0, color=col,
+                    fontweight="bold", bbox=badge_style, zorder=6)
 
 
 # ------------------------------------------------------------------
@@ -368,17 +474,30 @@ with st.sidebar:
     e = st.number_input("Restitution e (0 = sticks, 1 = elastic)",
                         min_value=0.0, max_value=1.0, step=0.01, key="e")
     t_end = st.number_input("Time to simulate (s)", min_value=1.0,
-                            max_value=30.0, step=0.01, key="t_end")
+                            max_value=30.0, step=0.5, key="t_end")
+
+    if is2d:
+        st.header("Arena walls (2D)")
+        use_walls = st.checkbox("Enclose balls in a square box", key="use_walls")
+        if use_walls:
+            wall_half = st.number_input("Box half-width L (m)", min_value=2.0,
+                                        max_value=20.0, step=0.5, key="wall_half")
+            e_wall = st.number_input("Wall restitution e_wall", min_value=0.0,
+                                     max_value=1.0, step=0.05, key="e_wall")
+        else:
+            wall_half, e_wall = None, 1.0
+    else:
+        use_walls, wall_half, e_wall = False, None, 1.0
 
 # ------------------------------------------------------------------
-# Page title and ball input table (inside a form, so only Simulate runs it)
+# Page title and ball input table
 # ------------------------------------------------------------------
 st.title("Collisions of balls: 1D and 2D")
 
 st.subheader("Ball inputs")
 st.caption("Each row is one ball. Edit the cells, then press **Simulate**. "
-           "Use the sidebar to change the number of balls, the restitution, "
-           "the time, or to pick a preset.")
+           "Use the sidebar to change the number of balls, restitution, "
+           "arena walls, simulation time, or to pick a preset.")
 
 cols = COLS_2D if is2d else COLS_1D
 base = st.session_state["table"]
@@ -386,17 +505,17 @@ shown = base.iloc[:n][cols].copy()
 shown.index = [f"Ball {i + 1}" for i in range(n)]
 
 column_config = {
-    COL_M: st.column_config.NumberColumn(COL_M, min_value=0.01, max_value=10.0,
+    COL_M: st.column_config.NumberColumn(COL_M, min_value=0.01, max_value=20.0,
                                          step=0.01, format="%.2f"),
     COL_R: st.column_config.NumberColumn(COL_R, min_value=0.01, max_value=3.0,
                                          step=0.01, format="%.2f"),
-    COL_X: st.column_config.NumberColumn(COL_X, min_value=-10.0, max_value=10.0,
+    COL_X: st.column_config.NumberColumn(COL_X, min_value=-15.0, max_value=15.0,
                                          step=0.01, format="%.2f"),
-    COL_Y: st.column_config.NumberColumn(COL_Y, min_value=-10.0, max_value=10.0,
+    COL_Y: st.column_config.NumberColumn(COL_Y, min_value=-15.0, max_value=15.0,
                                          step=0.01, format="%.2f"),
-    COL_VX: st.column_config.NumberColumn(COL_VX, min_value=-10.0, max_value=10.0,
+    COL_VX: st.column_config.NumberColumn(COL_VX, min_value=-15.0, max_value=15.0,
                                           step=0.01, format="%.2f"),
-    COL_VY: st.column_config.NumberColumn(COL_VY, min_value=-10.0, max_value=10.0,
+    COL_VY: st.column_config.NumberColumn(COL_VY, min_value=-15.0, max_value=15.0,
                                           step=0.01, format="%.2f"),
 }
 
@@ -411,21 +530,25 @@ with st.form("inputs_form"):
 
 force_run = st.session_state.pop("force_run", False)
 if run_clicked or force_run or "last_run" not in st.session_state:
-    # Save the typed values and the settings used for this run
     full = base.copy()
     for c in cols:
         full.loc[full.index[:n], c] = edited[c].to_numpy(dtype=float)
     st.session_state["table"] = full
-    st.session_state["last_run"] = dict(edited=edited.copy(), e=float(e),
-                                        t_end=float(t_end), is2d=is2d, n=int(n))
+    st.session_state["last_run"] = dict(
+        edited=edited.copy(), e=float(e), t_end=float(t_end),
+        is2d=is2d, n=int(n),
+        walls=float(wall_half) if (is2d and use_walls) else None,
+        e_wall=float(e_wall),
+    )
 
-# Everything below uses the values from the last Simulate press
 run = st.session_state["last_run"]
 edited = run["edited"]
 e = run["e"]
 t_end = run["t_end"]
 is2d = run["is2d"]
 n = run["n"]
+walls = run["walls"]
+e_wall = run["e_wall"]
 
 m = edited[COL_M].to_numpy(dtype=float)
 if is2d:
@@ -439,10 +562,11 @@ else:
     P0 = edited[[COL_X]].to_numpy(dtype=float)
     V0 = edited[[COL_VX]].to_numpy(dtype=float)
 
-sim, msg = simulate(m, r, P0, V0, e, t_end)
+sim, msg = simulate(m, r, P0, V0, e, t_end, walls=walls, e_wall=e_wall)
 
+wall_desc = f", box = ±{walls:.1f} m (e_wall = {e_wall:.2f})" if walls else ""
 st.caption(f"Last simulated: {n} balls, {'2D' if is2d else '1D'}, "
-           f"e = {e:.2f}, time = {t_end:.2f} s.")
+           f"e = {e:.2f}, time = {t_end:.2f} s{wall_desc}.")
 
 if msg:
     st.error(msg)
@@ -450,28 +574,78 @@ elif sim is not None and sim["capped"]:
     st.warning(f"More than {MAX_EVENTS} collisions occurred. The results stop there.")
 
 # ------------------------------------------------------------------
-# 1. Diagrams: start and end of the simulation, same scale
+# 1. Interactive Diagrams: Start, Time Scrubber, and End
 # ------------------------------------------------------------------
 st.subheader("Diagrams")
+
 if sim is not None:
-    Ps = [sim["P"][0], sim["P"][-1]]
-    Vs = [sim["V0"], sim["VF"]]
-    end_title = f"At t = {t_end:.2f} s (after all collisions)"
+    ctrl_col1, ctrl_col2 = st.columns([3, 1])
+    with ctrl_col1:
+        t_inspect = st.slider(
+            "Inspect intermediate time t (s)",
+            min_value=0.0, max_value=float(t_end),
+            value=round(float(t_end) / 2.0, 2), step=0.05,
+        )
+    with ctrl_col2:
+        st.write("")
+        com_frame = st.checkbox(
+            "Center-of-Mass (COM) frame",
+            value=False,
+            disabled=(walls is not None),
+            help="Transform positions and velocities so total momentum is zero (disabled when arena walls are active).",
+        )
+        if walls is not None:
+            com_frame = False
+
+    P_start, V_start = state_at_time(sim, 0.0, com_frame=com_frame)
+    P_mid, V_mid = state_at_time(sim, t_inspect, com_frame=com_frame)
+    P_end, V_end = state_at_time(sim, t_end, com_frame=com_frame)
+
+    if com_frame:
+        trajs_com = sim["P"] - sim["v_com"][None, None, :] * sim["T"][:, None, None]
+        evs_com = [
+            dict(**ev, point=ev["point"] - sim["v_com"] * ev["t"])
+            for ev in sim["events"]
+        ]
+    else:
+        trajs_com = sim["P"]
+        evs_com = sim["events"]
+
+    Ps = [P_start, P_mid, P_end]
+    Vs = [V_start, V_mid, V_end]
+    lim, s, rd = make_geometry(Ps, Vs, m, r, is2d, walls=walls)
+
+    fig_d, (ax_a, ax_m, ax_b) = plt.subplots(
+        1, 3, figsize=(16, 4.8 if not is2d else 5.4), dpi=160
+    )
+    frame_tag = " [COM frame]" if com_frame else ""
+    draw_scene(ax_a, P_start, V_start, m, r, is2d,
+               f"Start (t = 0.00 s){frame_tag}", lim, s, rd, walls=walls)
+    draw_scene(ax_m, P_mid, V_mid, m, r, is2d,
+               f"Inspect (t = {t_inspect:.2f} s){frame_tag}", lim, s, rd,
+               trajectories=trajs_com, events=[ev for ev in evs_com if ev["t"] <= t_inspect],
+               walls=walls)
+    draw_scene(ax_b, P_end, V_end, m, r, is2d,
+               f"End (t = {t_end:.2f} s){frame_tag}", lim, s, rd,
+               trajectories=trajs_com, events=evs_com, walls=walls)
+    fig_d.suptitle("Arrow length = speed  •  Dotted lines = paths  •  Red × = impact points",
+                   fontsize=9.5, color="#475569", y=0.01)
+    fig_d.tight_layout()
+    st.pyplot(fig_d)
+    plt.close(fig_d)
 else:
     Ps = [P0, P0]
     Vs = [V0, V0]
-    end_title = "No simulation (see the message above)"
-
-lim, s, rd = make_geometry(Ps, Vs, m, r, is2d)
-fig_d, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(13, 4.8 if not is2d else 5.6))
-draw_scene(ax_a, Ps[0], Vs[0], m, r, is2d, "At t = 0 (start)", lim, s, rd)
-draw_scene(ax_b, Ps[1], Vs[1], m, r, is2d, end_title, lim, s, rd)
-fig_d.suptitle("Arrow length shows speed. Ball size shows radius (2D) or is fixed (1D). "
-               "Both panels use the same scale.",
-               fontsize=10, color="#546E7A", y=0.02)
-fig_d.tight_layout()
-st.pyplot(fig_d)
-plt.close(fig_d)
+    lim, s, rd = make_geometry(Ps, Vs, m, r, is2d, walls=walls)
+    fig_d, (ax_a, ax_b) = plt.subplots(
+        1, 2, figsize=(13, 4.8 if not is2d else 5.5), dpi=160
+    )
+    draw_scene(ax_a, P0, V0, m, r, is2d, "At t = 0 (start)", lim, s, rd, walls=walls)
+    draw_scene(ax_b, P0, V0, m, r, is2d, "No simulation (see message above)",
+               lim, s, rd, walls=walls)
+    fig_d.tight_layout()
+    st.pyplot(fig_d)
+    plt.close(fig_d)
 
 # ------------------------------------------------------------------
 # 2. Results table
@@ -480,7 +654,8 @@ st.subheader("Collision results")
 
 if sim is not None:
     events = sim["events"]
-    es = [ev["e"] for ev in events if not np.isnan(ev["e"])]
+    ball_events = [ev for ev in events if ev["kind"] == "ball"]
+    es = [ev["e"] for ev in ball_events if not np.isnan(ev["e"])]
     loss = 100 * (1 - sim["KEF"] / sim["KE0"]) if sim["KE0"] > 0 else 0.0
     mean_e = float(np.mean(es)) if es else None
     V0s, VFs = sim["V0"], sim["VF"]
@@ -496,6 +671,8 @@ if sim is not None:
         rows += [
             ("Momentum (kg·m/s)",
              [f2(sim["P0_tot"][0]), f2(sim["PF_tot"][0])], False),
+            ("Center-of-mass velocity (m/s)",
+             [f2(sim["v_com"][0]), f2(sim["v_com"][0])], False),
             ("Total kinetic energy (J)",
              [f2(sim["KE0"]), f2(sim["KEF"])], False),
             ("Number of collisions", ["—", str(len(events))], True),
@@ -524,34 +701,50 @@ if sim is not None:
              [f2(P0t[0]), f2(P0t[1]), f2(np.hypot(*P0t))], False),
             ("Momentum, after (kg·m/s)",
              [f2(PFt[0]), f2(PFt[1]), f2(np.hypot(*PFt))], False),
-            ("Momentum change (should be 0)",
+            ("Momentum change" + (" (0 without walls)" if walls is None else " (wall impulse)"),
              [f2(dP[0]), f2(dP[1]), f2(np.hypot(*dP))], False),
             ("Total kinetic energy, before / after (J)",
              ["—", "—", f"{sim['KE0']:.2f} / {sim['KEF']:.2f}"], False),
-            ("Number of collisions", ["—", "—", str(len(events))], True),
+            ("Number of collisions (ball-ball / total)",
+             ["—", "—", f"{len(ball_events)} / {len(events)}"], True),
             ("Kinetic energy lost (%)", ["—", "—", f2(loss)], True),
-            ("Restitution along normal (mean, should equal e)",
+            ("Restitution along normal (mean ball-ball e)",
              ["—", "—", f2(mean_e) if mean_e is not None else "—"], True),
         ]
         headers = ["Quantity", "x component", "y component", "Resultant"]
 
     st.markdown(results_table(headers, rows), unsafe_allow_html=True)
-    st.caption("Momentum is conserved in every collision. The restitution check "
-               f"should equal e = {e:.2f}. Kinetic energy is lost only at impacts.")
+    st.caption("Momentum is conserved in every ball-to-ball collision. "
+               "Kinetic energy decreases only during inelastic impacts (e < 1).")
 
     if events:
         st.subheader("Collision log")
         log_rows = []
+        csv_records = []
         for k, ev in enumerate(events):
             pt = ev["point"]
             pt_text = (f"x = {pt[0]:.2f} m" if not is2d
                        else f"({pt[0]:.2f}, {pt[1]:.2f}) m")
             log_rows.append((f"#{k + 1}",
-                             [f"{ev['t']:.2f}", f"{ev['i'] + 1} and {ev['j'] + 1}",
+                             [f"{ev['t']:.3f}", ev["label"],
                               pt_text, f2(ev["e"])], False))
-        st.markdown(results_table(["Collision", "Time (s)", "Balls",
+            csv_records.append({
+                "Collision": k + 1,
+                "Time_s": round(ev["t"], 4),
+                "Participants": ev["label"],
+                "Contact_x_m": round(float(pt[0]), 4),
+                "Contact_y_m": round(float(pt[1]), 4) if is2d else 0.0,
+                "Restitution_e": round(float(ev["e"]), 4),
+            })
+        st.markdown(results_table(["Collision", "Time (s)", "Participants",
                                    "Contact point", "Measured e"], log_rows),
                     unsafe_allow_html=True)
+        st.download_button(
+            "⬇ Download collision log (CSV)",
+            data=pd.DataFrame(csv_records).to_csv(index=False).encode("utf-8"),
+            file_name=f"collisions_{'2d' if is2d else '1d'}.csv",
+            mime="text/csv",
+        )
     else:
         st.info("No collisions happen within the simulated time, so every ball "
                 "moves in a straight line.")
@@ -568,57 +761,80 @@ if sim is not None:
     Pa = sim["P"]
 
     if not is2d:
-        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(9, 6.5), sharex=True)
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 6.8), sharex=True, dpi=160)
+        for ax in (ax1, ax2):
+            ax.set_facecolor("#F8FAFC")
+            ax.grid(True, linestyle="--", linewidth=0.6, color="#CBD5E1", alpha=0.7)
+            for spine in ("top", "right"):
+                ax.spines[spine].set_visible(False)
+
         for i in range(n):
-            ax1.plot(T, Pa[:, i, 0], color=BALL_COLORS[i], lw=2, label=f"Ball {i + 1}")
+            ax1.plot(T, Pa[:, i, 0], color=BALL_COLORS[i], lw=2.2,
+                     label=f"Ball {i + 1} (m={m[i]:.1f} kg)")
         for ev in sim["events"]:
-            ax1.plot(ev["t"], ev["point"][0], "o", color=C_IMPACT, ms=7, zorder=5)
-        ax1.set_title("Position against time (red dots = collisions)")
-        ax1.set_ylabel("Position x (m)")
-        ax1.grid(alpha=0.3)
-        ax1.legend(fontsize=9)
+            ax1.scatter([ev["t"]], [ev["point"][0]], color=C_IMPACT, s=45, zorder=5)
+        ax1.axvline(t_inspect, color="#6366F1", ls="--", lw=1.2, alpha=0.8, label="Inspect t")
+        ax1.set_title("Position against time (red dots = collisions)",
+                      fontsize=11, fontweight="bold", color="#1E293B")
+        ax1.set_ylabel("Position x (m)", color="#334155")
+        ax1.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
         kt, kk = ke_series(T, sim["ke_int"])
-        ax2.plot(kt, kk, color="black", lw=2, label="Total kinetic energy")
+        ax2.plot(kt, kk, color="#0F172A", lw=2.2, label="Total kinetic energy")
+        ax2.fill_between(kt, kk, sim["KE0"], color="#FCA5A5", alpha=0.22,
+                         label="Energy dissipated")
         for ev in sim["events"]:
-            ax2.axvline(ev["t"], color="gray", ls=":", lw=0.8)
-        ax2.set_xlabel("Time t (s)")
-        ax2.set_ylabel("Kinetic energy (J)")
-        ax2.grid(alpha=0.3)
-        ax2.legend(fontsize=9)
+            ax2.axvline(ev["t"], color="#94A3B8", ls=":", lw=1.0)
+        ax2.axvline(t_inspect, color="#6366F1", ls="--", lw=1.2, alpha=0.8)
+        ax2.set_ylim(0, max(sim["KE0"] * 1.15, 1.0))
+        ax2.set_xlabel("Time t (s)", color="#334155")
+        ax2.set_ylabel("Kinetic energy (J)", color="#334155")
+        ax2.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
         fig.tight_layout()
         st.pyplot(fig)
         plt.close(fig)
     else:
-        fig, (ax_xy, ax_ke) = plt.subplots(1, 2, figsize=(13, 5.5))
+        fig, (ax_xy, ax_ke) = plt.subplots(1, 2, figsize=(13.5, 5.5), dpi=160)
+        for ax in (ax_xy, ax_ke):
+            ax.set_facecolor("#F8FAFC")
+            ax.grid(True, linestyle="--", linewidth=0.6, color="#CBD5E1", alpha=0.7)
+            for spine in ("top", "right"):
+                ax.spines[spine].set_visible(False)
+
+        if walls is not None:
+            ax_xy.add_patch(Rectangle((-walls, -walls), 2 * walls, 2 * walls,
+                                      fill=False, edgecolor="#334155", lw=2.0))
         for i in range(n):
             col = BALL_COLORS[i]
-            ax_xy.plot(Pa[:, i, 0], Pa[:, i, 1], color=col, lw=2,
-                       label=f"Ball {i + 1} centre")
+            ax_xy.plot(Pa[:, i, 0], Pa[:, i, 1], color=col, lw=2.2,
+                       label=f"Ball {i + 1} path")
             ax_xy.plot(Pa[0, i, 0], Pa[0, i, 1], "o", color=col, ms=6)
             ax_xy.plot(Pa[-1, i, 0], Pa[-1, i, 1], "s", color=col, ms=6)
             ax_xy.add_patch(Circle(Pa[-1, i], r[i], fill=False, ec=col,
-                                   ls="--", lw=1))
+                                   ls="--", lw=1.1, alpha=0.7))
         for ev in sim["events"]:
-            ax_xy.plot(ev["point"][0], ev["point"][1], "o", color=C_IMPACT,
-                       ms=9, zorder=6)
+            ax_xy.scatter([ev["point"][0]], [ev["point"][1]], marker="x",
+                          color=C_IMPACT, s=55, linewidths=2.0, zorder=6)
         ax_xy.set_aspect("equal")
-        ax_xy.set_xlabel("x (m)")
-        ax_xy.set_ylabel("y (m)")
-        ax_xy.set_title("Centre paths (circles = start, squares = end, red = collisions)",
-                        fontsize=10)
-        ax_xy.grid(alpha=0.3)
-        ax_xy.legend(fontsize=8)
+        ax_xy.set_xlabel("x (m)", color="#334155")
+        ax_xy.set_ylabel("y (m)", color="#334155")
+        ax_xy.set_title("Centre paths (● start, ■ end, × impact)",
+                        fontsize=11, fontweight="bold", color="#1E293B")
+        ax_xy.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
 
         kt, kk = ke_series(T, sim["ke_int"])
-        ax_ke.plot(kt, kk, color="black", lw=2, label="Total kinetic energy")
+        ax_ke.plot(kt, kk, color="#0F172A", lw=2.2, label="Total kinetic energy")
+        ax_ke.fill_between(kt, kk, sim["KE0"], color="#FCA5A5", alpha=0.22,
+                           label="Energy dissipated")
         for ev in sim["events"]:
-            ax_ke.axvline(ev["t"], color="gray", ls=":", lw=0.8)
-        ax_ke.set_xlabel("Time t (s)")
-        ax_ke.set_ylabel("Kinetic energy (J)")
-        ax_ke.set_title("Kinetic energy over time")
-        ax_ke.grid(alpha=0.3)
-        ax_ke.legend(fontsize=9)
+            ax_ke.axvline(ev["t"], color="#94A3B8", ls=":", lw=1.0)
+        ax_ke.axvline(t_inspect, color="#6366F1", ls="--", lw=1.2, alpha=0.8, label="Inspect t")
+        ax_ke.set_ylim(0, max(sim["KE0"] * 1.15, 1.0))
+        ax_ke.set_xlabel("Time t (s)", color="#334155")
+        ax_ke.set_ylabel("Kinetic energy (J)", color="#334155")
+        ax_ke.set_title("Kinetic energy over time",
+                        fontsize=11, fontweight="bold", color="#1E293B")
+        ax_ke.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
         fig.tight_layout()
         st.pyplot(fig)
         plt.close(fig)
@@ -627,7 +843,7 @@ if sim is not None:
 # 4. Equations: optional, collapsed by default
 # ------------------------------------------------------------------
 with st.expander("Show the equations (optional)"):
-    st.latex(r"\sum_i m_i \vec u_i = \sum_i m_i \vec v_i \quad \text{(momentum is conserved)}")
+    st.latex(r"\sum_i m_i \vec u_i = \sum_i m_i \vec v_i \quad \text{(momentum is conserved in ball-ball impacts)}")
     st.latex(r"v_n = (\vec u_i - \vec u_j)\cdot\hat n \quad \text{(approach speed along the normal)}")
     st.latex(r"\vec v_i = \vec u_i - \frac{(1+e)\,m_j}{m_i+m_j}\,v_n\,\hat n")
     st.latex(r"\vec v_j = \vec u_j + \frac{(1+e)\,m_i}{m_i+m_j}\,v_n\,\hat n")
