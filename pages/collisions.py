@@ -406,34 +406,48 @@ def draw_sphere(ax, center, radius, hex_color, idx, mass, is2d, alpha=1.0, show_
 
 
 def make_geometry(P_list, V_list, m, r, is2d, walls=None):
-    """Returns (limits, arrow scale, display radii) shared by all panels."""
+    """Calculate shared plot limits and velocity-arrow scale for all panels."""
     m = np.asarray(m, dtype=float)
     rd = np.asarray(r, dtype=float) if is2d else 0.32 + 0.10 * np.sqrt(m)
     rmax = float(np.max(rd))
-    vmax = max(max(float(np.max(np.linalg.norm(V, axis=1))) for V in V_list), 1e-9)
+    vmax = max(
+        max(float(np.max(np.linalg.norm(V, axis=1))) for V in V_list),
+        1e-9,
+    )
     arrow = 2.1 * rmax if is2d else 1.8
     s = arrow / vmax
+
+    # P_list includes the displayed snapshots and, when available, every
+    # simulated event position. This prevents paths/markers being cropped.
     allP = np.vstack(P_list)
 
     if is2d:
         xs, ys = allP[:, 0], allP[:, 1]
+        label_margin = max(0.9, 1.2 * rmax)
+        margin = rmax + arrow + label_margin
+
         if walls is not None:
-            lim = (-walls - 0.8, walls + 0.8, -walls - 0.8, walls + 0.8)
+            # Keep the whole arena visible, but leave room outside it for
+            # velocity arrows and their labels.
+            extent = walls + margin
+            lim = (-extent, extent, -extent, extent)
         else:
-            margin = rmax + arrow + 1.2
-            span = max(xs.max() - xs.min(), ys.max() - ys.min()) + 2 * margin
-            cx = (xs.max() + xs.min()) / 2
-            cy = (ys.max() + ys.min()) / 2
+            xlo, xhi = xs.min() - margin, xs.max() + margin
+            ylo, yhi = ys.min() - margin, ys.max() + margin
+            span = max(xhi - xlo, yhi - ylo)
+            cx = (xlo + xhi) / 2
+            cy = (ylo + yhi) / 2
             half = span / 2
             lim = (cx - half, cx + half, cy - half, cy + half)
     else:
         xs = allP[:, 0]
-        margin = rmax + arrow + 1.1
+        margin = rmax + arrow + 1.3
         xlo, xhi = xs.min() - margin, xs.max() + margin
         if xhi - xlo < 6.0:
             mid = (xlo + xhi) / 2
             xlo, xhi = mid - 3.0, mid + 3.0
-        lim = (xlo, xhi, -0.45, 2 * rmax + 1.95)
+        lim = (xlo, xhi, -0.45, 2 * rmax + 2.15)
+
     return lim, s, rd
 
 
@@ -454,7 +468,7 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
         for side in ("top", "right", "left"):
             ax.spines[side].set_visible(False)
         ax.spines["bottom"].set_color("#94A3B8")
-        ax.set_aspect("equal", adjustable="datalim")
+        # Preserve circular balls without expanding the y-limits into empty space.\n        ax.set_aspect("equal", adjustable="box")
     else:
         ax.set_aspect("equal", adjustable="box")
         ax.set_xlabel("x (m)", fontsize=9.5, color="#334155")
@@ -496,34 +510,46 @@ def draw_scene(ax, P, V, m, r, is2d, title, lim, s, rd,
                 tip = c + vec
                 ax.annotate("", xy=tip, xytext=c,
                             arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.35",
-                                            color=col, lw=2.4, shrinkA=0, shrinkB=0),
+                                            color=col, lw=2.2, shrinkA=0, shrinkB=0),
                             zorder=6)
-                u_hat = vec / np.linalg.norm(vec)
-                perp = np.array([-u_hat[1], u_hat[0]])
-                label_pos = c + 0.55 * vec + perp * (0.44 * np.max(rd))
                 v_txt = f"v{i + 1}=({V[i, 0]:+.1f}, {V[i, 1]:+.1f})"
+                # Place compact labels just beyond the arrow tip. Different
+                # point offsets reduce collisions when several balls are shown.
+                offsets = [(0, 10), (0, -13), (12, 9), (-12, -11),
+                           (14, 0), (-14, 0)]
+                offset = offsets[i % len(offsets)]
+                ax.annotate(
+                    v_txt, xy=tip, xytext=offset, textcoords="offset points",
+                    ha="center", va="center", fontsize=7.5, color=col,
+                    fontweight="bold", bbox=badge_style, zorder=7,
+                )
             else:
-                label_pos = c + np.array([0.0, R + 0.36 * np.max(rd)])
                 v_txt = f"v{i + 1}=0"
-
-            ax.text(label_pos[0], label_pos[1], v_txt,
-                    ha="center", va="center", fontsize=8.0, color=col,
-                    fontweight="bold", bbox=badge_style, zorder=7)
+                offsets = [(0, 13), (0, -13), (12, 10), (-12, -10),
+                           (14, 0), (-14, 0)]
+                ax.annotate(
+                    v_txt, xy=c, xytext=offsets[i % len(offsets)],
+                    textcoords="offset points", ha="center", va="center",
+                    fontsize=7.5, color=col, fontweight="bold",
+                    bbox=badge_style, zorder=7,
+                )
         else:
-            track_y = 2 * R + 0.30 + (i % 2) * 0.44
+            # Three label lanes are clearer than alternating only two lanes
+            # when the user displays four to six balls.
+            track_y = 2 * R + 0.32 + (i % 3) * 0.48
             anchor = np.array([c[0], track_y])
             dx = V[i, 0] * s
             if abs(V[i, 0]) > 1e-9:
                 ax.annotate("", xy=(anchor[0] + dx, anchor[1]), xytext=anchor,
                             arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.35",
-                                            color=col, lw=2.4, shrinkA=0, shrinkB=0),
+                                            color=col, lw=2.2, shrinkA=0, shrinkB=0),
                             zorder=6)
                 v_txt = f"v{i + 1}={V[i, 0]:+.2f} m/s"
             else:
                 v_txt = f"v{i + 1}=0.00 m/s"
 
-            ax.text(anchor[0] + dx / 2, anchor[1] + 0.18, v_txt,
-                    ha="center", va="bottom", fontsize=8.0, color=col,
+            ax.text(anchor[0] + dx / 2, anchor[1] + 0.16, v_txt,
+                    ha="center", va="bottom", fontsize=7.5, color=col,
                     fontweight="bold", bbox=badge_style, zorder=7)
 
 
@@ -705,6 +731,8 @@ if sim is not None:
         evs_com = sim["events"]
 
     Ps = [P_start, P_mid, P_end]
+    # Include every event-time centre position in both 1D and 2D bounds.
+    Ps.append(trajs_com.reshape(-1, 2 if is2d else 1))
     Vs = [V_start, V_mid, V_end]
     lim, s, rd = make_geometry(Ps, Vs, m, r, is2d, walls=walls)
 
@@ -810,6 +838,8 @@ if sim is not None:
     st.markdown(results_table(headers, rows), unsafe_allow_html=True)
     st.caption("Momentum is conserved in every ball-to-ball collision. "
                "Kinetic energy decreases only during inelastic impacts (e < 1).")
+    if not is2d:
+        st.caption("In the 1D diagram, ball sizes are illustrative only; the 1D model treats balls as points.")
 
     if events:
         st.subheader("Collision log")
