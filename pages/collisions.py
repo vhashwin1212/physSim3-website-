@@ -5,10 +5,11 @@ from matplotlib.patches import Circle
 
 st.set_page_config(page_title="Collisions", layout="wide")
 
-C1 = "#1f77b4"        # ball 1: blue
-C2 = "#ff7f0e"        # ball 2: orange
-C_IMPACT = "#d62728"  # collision marker: red
+BALL_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd", "#8c564b", "#e377c2"]
+C_IMPACT = "#d62728"
 C_HEAD = "#263238"
+MAX_BALLS = 6
+MAX_EVENTS = 5000          # safety cap on the number of collisions
 
 TABLE_CSS = """
 <style>
@@ -22,147 +23,180 @@ TABLE_CSS = """
 </style>
 """.replace("HEAD", C_HEAD)
 
+# ------------------------------------------------------------------
+# Presets (each one fills the input boxes)
+# ------------------------------------------------------------------
 PRESETS_1D = {
     "Custom (use the boxes)": None,
-    "Equal masses, elastic (e = 1)": dict(
-        m1=1.0, m2=1.0, x1=-5.0, x2=5.0, u1=3.0, u2=-1.0, e=1.0, t_end=10.0),
+    "Two balls, equal masses, elastic": dict(
+        n=2, m=[1.0, 1.0], x=[-5.0, 5.0], u=[3.0, -1.0], e=1.0, t_end=10.0),
     "Heavy ball hits light ball": dict(
-        m1=5.0, m2=1.0, x1=-5.0, x2=0.0, u1=3.0, u2=0.0, e=0.8, t_end=10.0),
-    "Perfectly inelastic (e = 0)": dict(
-        m1=2.0, m2=1.0, x1=-5.0, x2=5.0, u1=4.0, u2=-2.0, e=0.0, t_end=10.0),
-    "Both moving toward each other": dict(
-        m1=1.0, m2=1.0, x1=-6.0, x2=6.0, u1=2.0, u2=-2.0, e=0.5, t_end=10.0),
+        n=2, m=[5.0, 1.0], x=[-5.0, 0.0], u=[3.0, 0.0], e=0.8, t_end=10.0),
+    "Two balls, perfectly inelastic": dict(
+        n=2, m=[2.0, 1.0], x=[-5.0, 5.0], u=[4.0, -2.0], e=0.0, t_end=10.0),
+    "Three balls in a row": dict(
+        n=3, m=[1.0, 2.0, 1.0], x=[-6.0, -3.0, 4.0], u=[3.0, 0.0, -1.0],
+        e=0.8, t_end=15.0),
 }
 
-DEFAULTS = dict(
-    m1=2.0, m2=1.0, e=0.8, t_end=10.0,                 # shared
-    x1=-5.0, x2=5.0, u1=4.0, u2=-2.0,                  # 1D
-    r1=0.5, r2=0.5,                                    # 2D radii
-    px1=-5.0, py1=0.0, px2=5.0, py2=0.0,               # 2D positions
-    vx1=4.0, vy1=0.5, vx2=-2.0, vy2=0.0,               # 2D velocities
-)
-for key, val in DEFAULTS.items():
-    st.session_state.setdefault(key, val)
+PRESETS_2D = {
+    "Custom (use the boxes)": None,
+    "Two balls, glancing hit": dict(
+        n=2, m=[2.0, 1.0], r=[0.5, 0.5], px=[-5.0, 5.0], py=[0.0, 1.0],
+        vx=[4.0, -2.0], vy=[0.5, 0.0], e=0.8, t_end=10.0),
+    "Three balls, chain of hits": dict(
+        n=3, m=[1.0, 1.0, 1.0], r=[0.5, 0.5, 0.5], px=[-6.0, 4.0, 4.0],
+        py=[0.0, 0.0, 2.5], vx=[4.0, 0.0, -1.0], vy=[0.0, 0.0, -1.0],
+        e=0.8, t_end=10.0),
+}
+
+# Default values for ball 1 to 6 (used when the box has not been changed)
+DEF_BALL = {
+    "m": [2.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+    "x": [-6.0, 6.0, -3.0, 3.0, -9.0, 9.0],
+    "u": [4.0, -2.0, 0.0, 0.0, 0.0, 0.0],
+    "r": [0.5] * 6,
+    "px": [-5.0, 5.0, -5.0, 5.0, 0.0, 0.0],
+    "py": [0.0, 0.0, 4.0, 4.0, -6.0, 6.0],
+    "vx": [4.0, -2.0, 0.0, 0.0, 0.0, 0.0],
+    "vy": [0.5, 0.0, 0.0, 0.0, 2.0, -2.0],
+}
+
+st.session_state.setdefault("n", 2)
+st.session_state.setdefault("e", 0.8)
+st.session_state.setdefault("t_end", 10.0)
+st.session_state.setdefault("preset_1d", list(PRESETS_1D)[0])
+st.session_state.setdefault("preset_2d", list(PRESETS_2D)[0])
+for name, values in DEF_BALL.items():
+    for i, val in enumerate(values):
+        st.session_state.setdefault(f"{name}{i + 1}", val)
 
 
-def apply_preset():
-    """Copy a 1D preset into the input boxes."""
-    p = PRESETS_1D[st.session_state["preset"]]
-    if p is not None:
-        for key, val in p.items():
-            st.session_state[key] = val
-
-
-# ------------------------------------------------------------------
-# Physics: 1D
-#   gap d0 = x2 - x1, closing rate rel = u1 - u2, impact tc = d0 / rel
-# ------------------------------------------------------------------
-def solve_1d(m1, m2, x1_0, x2_0, u1, u2, e, t_end):
-    """Returns (data, message). data is None when no collision happens."""
-    d0 = x2_0 - x1_0
-    rel = u1 - u2
-    if abs(d0) < 1e-9:
-        return None, ("The balls start at the same position, so they overlap. "
-                      "Move one ball so the gap is not zero.")
-    if abs(rel) < 1e-12:
-        return None, ("Both balls have the same velocity, so the gap never "
-                      "closes and they never collide.")
-    if d0 * rel < 0:
-        return None, ("The balls are moving apart, so they never collide. "
-                      "They must move toward each other.")
-    tc = d0 / rel
-    if tc > t_end:
-        return None, (f"The impact happens at t = {tc:.2f} s, after the simulated "
-                      f"time of {t_end:.2f} s. Increase the time to simulate.")
-
-    xc = x1_0 + u1 * tc
-    P0 = m1 * u1 + m2 * u2
-    v1 = (P0 - m2 * e * rel) / (m1 + m2)
-    v2 = v1 + e * rel
-    P1 = m1 * v1 + m2 * v2
-    K0 = 0.5 * m1 * u1**2 + 0.5 * m2 * u2**2
-    K1 = 0.5 * m1 * v1**2 + 0.5 * m2 * v2**2
-
-    t = np.linspace(0.0, t_end, 1200)
-    x1 = np.where(t < tc, x1_0 + u1 * t, xc + v1 * (t - tc))
-    x2 = np.where(t < tc, x2_0 + u2 * t, xc + v2 * (t - tc))
-    KE = np.where(t < tc, K0, K1)
-
-    data = dict(t=t, x1=x1, x2=x2, KE=KE, tc=tc, xc=xc,
-                u1=u1, u2=u2, v1=v1, v2=v2, P0=P0, P1=P1, K0=K0, K1=K1,
-                loss=100 * (1 - K1 / K0) if K0 > 0 else 0.0,
-                restitution=(v2 - v1) / rel)
-    return data, None
+def apply_preset(presets, key):
+    """Copy the chosen preset into the input boxes before the page reruns."""
+    p = presets[st.session_state[key]]
+    if p is None:
+        return
+    st.session_state["n"] = p["n"]
+    st.session_state["e"] = p["e"]
+    st.session_state["t_end"] = p["t_end"]
+    for name in ("m", "x", "u", "r", "px", "py", "vx", "vy"):
+        if name in p:
+            for i, val in enumerate(p[name]):
+                st.session_state[f"{name}{i + 1}"] = val
 
 
 # ------------------------------------------------------------------
-# Physics: 2D (circular balls, frictionless, impulse along the line of centres)
-#   relative position r(t) = (p2 - p1) - (u1 - u2) t
-#   impact when |r| = r1 + r2
-#   v1 = u1 - (1+e) m2/(m1+m2) (rel . n) n
-#   v2 = u2 + (1+e) m1/(m1+m2) (rel . n) n
+# Physics: event-driven simulation for N balls (1D or 2D)
+#   Balls are circles with radius r (in 1D the radius is 0: point balls).
+#   Two balls i, j meet when |d - w t| = r_i + r_j, where
+#   d = p_j - p_i (relative position) and w = u_i - u_j (relative velocity).
+#   At each impact the impulse acts along the normal n (line of centres):
+#       v_i' = u_i - (1+e) m_j/(m_i+m_j) * v_n * n
+#       v_j' = u_j + (1+e) m_i/(m_i+m_j) * v_n * n
+#   with v_n = (u_i - u_j).n the approach speed.
 # ------------------------------------------------------------------
-def solve_2d(m1, m2, r1, r2, p1, p2, u1, u2, e, t_end):
-    """Returns (data, message). data is None when no collision happens."""
-    R = r1 + r2
-    d = p2 - p1
-    rv = u1 - u2
+def simulate(m, r, P0, V0, e, t_end):
+    """Returns (sim, None) on success or (None, message) if the start is invalid."""
+    N, D = P0.shape
 
-    if np.hypot(d[0], d[1]) < R - 1e-9:
-        return None, ("The balls already overlap at the start (their centres are "
-                      "closer than r1 + r2). Move them apart.")
-    a = rv @ rv
-    if a < 1e-12:
-        return None, ("Both balls have the same velocity, so the gap never "
-                      "closes and they never collide.")
-    dr = d @ rv
-    c = d @ d - R * R
-    disc = dr * dr - a * c
-    if disc < 0:
-        return None, "The paths miss: the balls pass each other without touching."
-    t_hit = (dr - np.sqrt(disc)) / a
-    if t_hit < 0:
-        return None, "The balls are moving apart, so they never collide."
-    if t_hit > t_end:
-        return None, (f"The impact happens at t = {t_hit:.2f} s, after the simulated "
-                      f"time of {t_end:.2f} s. Increase the time to simulate.")
+    for i in range(N):
+        for j in range(i + 1, N):
+            gap = np.linalg.norm(P0[j] - P0[i])
+            R = r[i] + r[j]
+            if gap < R - 1e-9 or gap < 1e-9:
+                return None, (f"Balls {i + 1} and {j + 1} overlap at the start. "
+                              "Move them apart so that their gap is positive.")
 
-    p1c = p1 + u1 * t_hit
-    p2c = p2 + u2 * t_hit
-    n = (p2c - p1c) / R                    # unit normal, from ball 1 to ball 2
-    vn = rv @ n                            # approach speed along the normal
-    if vn <= 1e-9:
-        return None, ("The balls only graze each other with no normal approach, "
-                      "so no collision impulse acts.")
+    T = [0.0]               # times at which the positions are recorded
+    P = [P0.copy()]         # positions at those times, shape (N, D)
+    Vint = [V0.copy()]      # velocity during the interval that starts at T[k]
+    pos = P0.copy()
+    vel = V0.copy()
+    t_now = 0.0
+    events = []
 
-    M = m1 + m2
-    v1 = u1 - (1 + e) * m2 / M * vn * n
-    v2 = u2 + (1 + e) * m1 / M * vn * n
+    while len(events) < MAX_EVENTS:
+        # --- find the next collision among all pairs ---
+        best = None
+        for i in range(N):
+            for j in range(i + 1, N):
+                d = pos[j] - pos[i]
+                w = vel[i] - vel[j]
+                a = w @ w
+                if a < 1e-14:
+                    continue                    # same velocity: gap never closes
+                b = d @ w
+                if b <= 1e-12:
+                    continue                    # moving apart
+                R = r[i] + r[j]
+                c = d @ d - R * R
+                disc = b * b - a * c
+                if disc < -1e-9 * (b * b + abs(a * c) + 1.0):
+                    continue                    # paths miss
+                tc = (b - np.sqrt(max(disc, 0.0))) / a
+                tc = max(tc, 0.0)
+                if best is None or tc < best[0]:
+                    best = (tc, i, j)
 
-    P0 = m1 * u1 + m2 * u2
-    P1 = m1 * v1 + m2 * v2
-    K0 = 0.5 * m1 * (u1 @ u1) + 0.5 * m2 * (u2 @ u2)
-    K1 = 0.5 * m1 * (v1 @ v1) + 0.5 * m2 * (v2 @ v2)
+        if best is None or t_now + best[0] > t_end:
+            break
 
-    t = np.linspace(0.0, t_end, 1200)
-    tt = t[:, None]
-    pos1 = np.where(tt < t_hit, p1 + tt * u1, p1c + (tt - t_hit) * v1)
-    pos2 = np.where(tt < t_hit, p2 + tt * u2, p2c + (tt - t_hit) * v2)
-    KE = np.where(t < t_hit, K0, K1)
+        # --- move everything to the impact and apply the impulse ---
+        tc, i, j = best
+        d_pre = pos[j] - pos[i]
+        pos = pos + vel * tc
+        t_now += tc
 
-    data = dict(t=t, pos1=pos1, pos2=pos2, KE=KE, tc=t_hit,
-                p1c=p1c, p2c=p2c,
-                u1=u1, u2=u2, v1=v1, v2=v2, P0=P0, P1=P1, K0=K0, K1=K1,
-                loss=100 * (1 - K1 / K0) if K0 > 0 else 0.0,
-                restitution=((v2 - v1) @ n) / vn)
-    return data, None
+        if D == 1:
+            n_hat = np.array([1.0 if d_pre[0] > 0 else -1.0])
+        else:
+            d_c = pos[j] - pos[i]
+            n_hat = d_c / max(np.linalg.norm(d_c), 1e-12)
+
+        vn = (vel[i] - vel[j]) @ n_hat
+        J = (1.0 + e) * vn
+        mi, mj = m[i], m[j]
+        vel[i] = vel[i] - J * mj / (mi + mj) * n_hat
+        vel[j] = vel[j] + J * mi / (mi + mj) * n_hat
+        e_meas = ((vel[j] - vel[i]) @ n_hat) / vn if vn > 1e-12 else float("nan")
+
+        events.append(dict(t=t_now, i=i, j=j,
+                           point=(pos[i] + pos[j]) / 2, e=e_meas))
+        T.append(t_now)
+        P.append(pos.copy())
+        Vint.append(vel.copy())
+
+    capped = len(events) >= MAX_EVENTS
+    pos = pos + vel * (t_end - t_now)
+    T.append(t_end)
+    P.append(pos.copy())
+    Vint.append(vel.copy())
+
+    T = np.array(T)
+    P = np.array(P)
+    ke_int = [0.5 * float(np.sum(m * np.sum(Vk**2, axis=1))) for Vk in Vint[:-1]]
+    KE0_ball = 0.5 * m * np.sum(V0**2, axis=1)
+    KEF_ball = 0.5 * m * np.sum(vel**2, axis=1)
+
+    sim = dict(
+        T=T, P=P, events=events, ke_int=ke_int, m=m,
+        V0=V0, VF=vel.copy(), KE0_ball=KE0_ball, KEF_ball=KEF_ball,
+        P0_tot=(m[:, None] * V0).sum(axis=0),
+        PF_tot=(m[:, None] * vel).sum(axis=0),
+        KE0=float(KE0_ball.sum()), KEF=float(KEF_ball.sum()),
+        capped=capped, t_end=t_end,
+    )
+    return sim, None
 
 
-def straight_paths_2d(p1, p2, u1, u2, t_end):
-    """Straight-line centre paths when the balls never meet."""
-    t = np.linspace(0.0, t_end, 1200)
-    tt = t[:, None]
-    return t, p1 + tt * u1, p2 + tt * u2
+def ke_series(T, ke_int):
+    """Step-shaped points for a kinetic energy that is constant between events."""
+    xs, ys = [], []
+    for k in range(len(ke_int)):
+        xs += [T[k], T[k + 1]]
+        ys += [ke_int[k], ke_int[k]]
+    return xs, ys
 
 
 # ------------------------------------------------------------------
@@ -183,61 +217,66 @@ def results_table(headers, rows):
             + head + "</tr></thead><tbody>" + body + "</tbody></table></div>")
 
 
-def draw_state_1d(ax, vels, masses, colors, title, label_prefix):
-    """Schematic 1D balls. Arrow length = speed, ball size = mass."""
-    xs = [-1.0, 1.0]
+f2 = lambda v: f"{v:.2f}"
+
+
+def draw_1d(ax, P, V, m, title):
+    """Balls on a line at their true x positions. Arrow length = speed."""
     ax.set_title(title, fontsize=11, fontweight="bold")
     ax.axhline(0, color="gray", lw=1)
-    for idx, (x, v, m, col) in enumerate(zip(xs, vels, masses, colors)):
-        r = 0.25 + 0.08 * np.sqrt(m)
-        ax.add_patch(plt.Circle((x, r), r, color=col, alpha=0.85))
-        ax.text(x, r, f"{idx + 1}", ha="center", va="center",
-                color="white", fontsize=13, fontweight="bold")
-        ax.text(x, -0.45, f"m{idx + 1} = {m:.2f} kg", ha="center", fontsize=10)
-        y_arrow = 2 * r + 0.35
-        L = 0.15 * v
-        if abs(v) > 1e-9:
-            ax.annotate("", xy=(x + L, y_arrow), xytext=(x, y_arrow),
+    xs = P[:, 0]
+    vmax = max(float(np.max(np.abs(V))), 1e-9)
+    for i in range(len(m)):
+        col = BALL_COLORS[i]
+        rad = 0.2 + 0.06 * np.sqrt(m[i])
+        ax.add_patch(Circle((xs[i], rad), rad, color=col, alpha=0.85))
+        ax.text(xs[i], rad, f"{i + 1}", ha="center", va="center",
+                color="white", fontsize=11, fontweight="bold")
+        ax.text(xs[i], -0.35, f"m{i + 1} = {m[i]:.2f} kg", ha="center", fontsize=9)
+        y_arrow = 2 * rad + 0.3
+        dx = 1.2 * V[i, 0] / vmax
+        if abs(V[i, 0]) > 1e-9:
+            ax.annotate("", xy=(xs[i] + dx, y_arrow), xytext=(xs[i], y_arrow),
                         arrowprops=dict(arrowstyle="-|>", color=col, lw=2.5))
-        ax.text(x + L / 2, y_arrow + 0.25,
-                f"{label_prefix}{idx + 1} = {v:+.2f} m/s",
-                ha="center", fontsize=10, color=col, fontweight="bold")
-    ax.set_xlim(-2.2, 2.2)
-    ax.set_ylim(-0.8, 2.6)
-    ax.set_xticks([])
-    ax.set_yticks([])
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-
-
-def draw_state_2d(ax, pos1, pos2, vel1, vel2, r1, r2, title, tag):
-    """Balls at their contact positions, with velocity arrows.
-    Arrow length is proportional to speed."""
-    R = r1 + r2
-    ax.set_title(title, fontsize=11, fontweight="bold")
-    ax.add_patch(Circle(pos1, r1, color=C1, alpha=0.85))
-    ax.add_patch(Circle(pos2, r2, color=C2, alpha=0.85))
-    ax.text(pos1[0], pos1[1], "1", ha="center", va="center",
-            color="white", fontsize=12, fontweight="bold")
-    ax.text(pos2[0], pos2[1], "2", ha="center", va="center",
-            color="white", fontsize=12, fontweight="bold")
-
-    vmax = max(np.hypot(*vel1), np.hypot(*vel2), 1e-9)
-    scale = 0.8 * R / vmax
-    for idx, (pos, vel, col) in enumerate(
-            ((pos1, vel1, C1), (pos2, vel2, C2)), start=1):
-        tip = pos + vel * scale
-        if np.hypot(*vel) > 1e-9:
-            ax.annotate("", xy=tip, xytext=pos,
-                        arrowprops=dict(arrowstyle="-|>", color=col, lw=2.5))
-        ax.text(tip[0], tip[1] + 0.12 * R,
-                f"{tag}{idx} = ({vel[0]:+.2f}, {vel[1]:+.2f}) m/s",
+        ax.text(xs[i] + dx / 2, y_arrow + 0.25,
+                f"v{i + 1} = {V[i, 0]:+.2f} m/s",
                 ha="center", fontsize=9, color=col, fontweight="bold")
+    lo, hi = xs.min() - 2.0, xs.max() + 2.0
+    if hi - lo < 6.0:
+        mid = (lo + hi) / 2
+        lo, hi = mid - 3.0, mid + 3.0
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(-0.7, 2.4)
+    ax.set_xlabel("x (m)")
+    ax.set_yticks([])
+    for spine in ("top", "right", "left"):
+        ax.spines[spine].set_visible(False)
 
-    mid = (pos1 + pos2) / 2
-    half = 2.5 * R + 0.5
-    ax.set_xlim(mid[0] - half, mid[0] + half)
-    ax.set_ylim(mid[1] - half, mid[1] + half)
+
+def draw_2d(ax, P, V, r, title):
+    """Circles at their true positions and radii. Arrow length = speed."""
+    ax.set_title(title, fontsize=11, fontweight="bold")
+    rmax = float(np.max(r))
+    vmax = max(float(np.max(np.hypot(V[:, 0], V[:, 1]))), 1e-9)
+    scale = 1.5 * rmax / vmax
+    for i in range(len(r)):
+        col = BALL_COLORS[i]
+        ax.add_patch(Circle(P[i], r[i], color=col, alpha=0.85))
+        ax.text(P[i, 0], P[i, 1], f"{i + 1}", ha="center", va="center",
+                color="white", fontsize=11, fontweight="bold")
+        tip = P[i] + V[i] * scale
+        if np.hypot(V[i, 0], V[i, 1]) > 1e-9:
+            ax.annotate("", xy=tip, xytext=P[i],
+                        arrowprops=dict(arrowstyle="-|>", color=col, lw=2.5))
+        ax.text(tip[0], tip[1] + 0.15 * rmax,
+                f"v{i + 1} = ({V[i, 0]:+.2f}, {V[i, 1]:+.2f})",
+                ha="center", fontsize=8, color=col, fontweight="bold")
+    cx = (P[:, 0].min() + P[:, 0].max()) / 2
+    cy = (P[:, 1].min() + P[:, 1].max()) / 2
+    span = max(P[:, 0].max() - P[:, 0].min(), P[:, 1].max() - P[:, 1].min())
+    half = span / 2 + 3 * rmax + 1.5
+    ax.set_xlim(cx - half, cx + half)
+    ax.set_ylim(cy - half, cy + half)
     ax.set_aspect("equal")
     ax.set_xlabel("x (m)")
     ax.set_ylabel("y (m)")
@@ -245,7 +284,7 @@ def draw_state_2d(ax, pos1, pos2, vel1, vel2, r1, r2, title, tag):
 
 
 # ------------------------------------------------------------------
-# Sidebar: mode, preset, and input boxes grouped in labeled sections
+# Sidebar: mode, number of balls, preset, and input boxes
 # ------------------------------------------------------------------
 with st.sidebar:
     st.header("Simulation type")
@@ -254,127 +293,101 @@ with st.sidebar:
                     key="mode")
     is2d = mode.startswith("2D")
 
-    if not is2d:
-        st.header("Preset scenario")
-        st.selectbox("Choose a preset (fills the boxes)",
-                     list(PRESETS_1D.keys()),
-                     key="preset", on_change=apply_preset)
+    st.header("Number of balls")
+    n = st.number_input("Number of balls", min_value=2, max_value=MAX_BALLS,
+                        step=1, key="n")
 
-    with st.expander("Ball masses", expanded=True):
-        m1 = st.number_input("Mass of ball 1, m₁ (kg)", 0.01, 10.0,
-                             step=0.01, key="m1")
-        m2 = st.number_input("Mass of ball 2, m₂ (kg)", 0.01, 10.0,
-                             step=0.01, key="m2")
-
-    if not is2d:
-        with st.expander("Starting positions and velocities", expanded=True):
-            x1_0 = st.number_input("Start position of ball 1, x₁ (m)",
-                                   -10.0, 10.0, step=0.01, key="x1")
-            x2_0 = st.number_input("Start position of ball 2, x₂ (m)",
-                                   -10.0, 10.0, step=0.01, key="x2")
-            u1 = st.number_input("Velocity of ball 1, u₁ (m/s)",
-                                 -10.0, 10.0, step=0.01, key="u1")
-            u2 = st.number_input("Velocity of ball 2, u₂ (m/s)",
-                                 -10.0, 10.0, step=0.01, key="u2")
+    st.header("Preset scenario")
+    if is2d:
+        st.selectbox("Choose a preset (fills the boxes)", list(PRESETS_2D),
+                     key="preset_2d", on_change=apply_preset,
+                     args=(PRESETS_2D, "preset_2d"))
     else:
-        with st.expander("Ball radii", expanded=True):
-            r1 = st.number_input("Radius of ball 1, r₁ (m)", 0.01, 3.0,
-                                 step=0.01, key="r1")
-            r2 = st.number_input("Radius of ball 2, r₂ (m)", 0.01, 3.0,
-                                 step=0.01, key="r2")
-        with st.expander("Positions (x, y)", expanded=True):
-            px1 = st.number_input("Ball 1, x (m)", -10.0, 10.0,
-                                  step=0.01, key="px1")
-            py1 = st.number_input("Ball 1, y (m)", -10.0, 10.0,
-                                  step=0.01, key="py1")
-            px2 = st.number_input("Ball 2, x (m)", -10.0, 10.0,
-                                  step=0.01, key="px2")
-            py2 = st.number_input("Ball 2, y (m)", -10.0, 10.0,
-                                  step=0.01, key="py2")
-        with st.expander("Velocities (x, y)", expanded=True):
-            vx1 = st.number_input("Ball 1, x-velocity (m/s)", -10.0, 10.0,
-                                  step=0.01, key="vx1")
-            vy1 = st.number_input("Ball 1, y-velocity (m/s)", -10.0, 10.0,
-                                  step=0.01, key="vy1")
-            vx2 = st.number_input("Ball 2, x-velocity (m/s)", -10.0, 10.0,
-                                  step=0.01, key="vx2")
-            vy2 = st.number_input("Ball 2, y-velocity (m/s)", -10.0, 10.0,
-                                  step=0.01, key="vy2")
+        st.selectbox("Choose a preset (fills the boxes)", list(PRESETS_1D),
+                     key="preset_1d", on_change=apply_preset,
+                     args=(PRESETS_1D, "preset_1d"))
+
+    masses, radii, pos_in, vel_in = [], [], [], []
+    for i in range(n):
+        k = i + 1
+        with st.expander(f"Ball {k}", expanded=(i < 2)):
+            m_k = st.number_input(f"Mass of ball {k} (kg)", min_value=0.01,
+                                  max_value=10.0, step=0.01, key=f"m{k}")
+            if not is2d:
+                x_k = st.number_input(f"Start position of ball {k}, x (m)",
+                                      min_value=-10.0, max_value=10.0,
+                                      step=0.01, key=f"x{k}")
+                u_k = st.number_input(f"Velocity of ball {k} (m/s)",
+                                      min_value=-10.0, max_value=10.0,
+                                      step=0.01, key=f"u{k}")
+                radii.append(0.0)
+                pos_in.append([x_k])
+                vel_in.append([u_k])
+            else:
+                r_k = st.number_input(f"Radius of ball {k} (m)",
+                                      min_value=0.01, max_value=3.0,
+                                      step=0.01, key=f"r{k}")
+                px_k = st.number_input(f"Position of ball {k}, x (m)",
+                                       min_value=-10.0, max_value=10.0,
+                                       step=0.01, key=f"px{k}")
+                py_k = st.number_input(f"Position of ball {k}, y (m)",
+                                       min_value=-10.0, max_value=10.0,
+                                       step=0.01, key=f"py{k}")
+                vx_k = st.number_input(f"Velocity of ball {k}, x (m/s)",
+                                       min_value=-10.0, max_value=10.0,
+                                       step=0.01, key=f"vx{k}")
+                vy_k = st.number_input(f"Velocity of ball {k}, y (m/s)",
+                                       min_value=-10.0, max_value=10.0,
+                                       step=0.01, key=f"vy{k}")
+                radii.append(r_k)
+                pos_in.append([px_k, py_k])
+                vel_in.append([vx_k, vy_k])
+        masses.append(m_k)
 
     with st.expander("Collision and time", expanded=True):
         e = st.number_input("Restitution e (0 = sticks, 1 = elastic)",
-                            0.0, 1.0, step=0.01, key="e")
-        t_end = st.number_input("Time to simulate (s)", 1.0, 30.0,
-                                step=0.01, key="t_end")
+                            min_value=0.0, max_value=1.0, step=0.01, key="e")
+        t_end = st.number_input("Time to simulate (s)", min_value=1.0,
+                                max_value=30.0, step=0.01, key="t_end")
 
+m = np.array(masses, dtype=float)
+r = np.array(radii, dtype=float)
+P0 = np.array(pos_in, dtype=float)
+V0 = np.array(vel_in, dtype=float)
 
-# ------------------------------------------------------------------
-# Solve
-# ------------------------------------------------------------------
-msg = None
-data = None
-if not is2d:
-    data, msg = solve_1d(m1, m2, x1_0, x2_0, u1, u2, e, t_end)
-    t_vec = np.linspace(0.0, t_end, 1200)
-    if data is None:
-        straight_x1 = x1_0 + u1 * t_vec
-        straight_x2 = x2_0 + u2 * t_vec
-        KE_nc = np.full_like(t_vec, 0.5 * m1 * u1**2 + 0.5 * m2 * u2**2)
-else:
-    p1 = np.array([px1, py1])
-    p2 = np.array([px2, py2])
-    u1v = np.array([vx1, vy1])
-    u2v = np.array([vx2, vy2])
-    data, msg = solve_2d(m1, m2, r1, r2, p1, p2, u1v, u2v, e, t_end)
-    if data is None:
-        t_nc, path1, path2 = straight_paths_2d(p1, p2, u1v, u2v, t_end)
-        KE_nc = np.full_like(t_nc, 0.5 * m1 * (u1v @ u1v) + 0.5 * m2 * (u2v @ u2v))
-
-collide = data is not None
-
+sim, msg = simulate(m, r, P0, V0, e, t_end)
 
 # ------------------------------------------------------------------
-# Page
+# Page: title and messages
 # ------------------------------------------------------------------
-st.title("Collision of two balls (1D or 2D)")
+st.title("Collisions of balls: 1D and 2D")
 
 if msg:
-    st.warning(msg)
+    st.error(msg)
+elif sim is not None and sim["capped"]:
+    st.warning(f"More than {MAX_EVENTS} collisions occurred. The results stop there.")
 
 # ------------------------------------------------------------------
-# 1. Diagrams first
+# 1. Diagrams first: start and end of the simulation
 # ------------------------------------------------------------------
 st.subheader("Diagrams")
-if not is2d:
-    fig_d, (ax_b, ax_a) = plt.subplots(1, 2, figsize=(12, 3.8))
-    colors = [C1, C2]
-    if collide:
-        draw_state_1d(ax_b, [u1, u2], [m1, m2], colors,
-                      "Just before collision", "u")
-        draw_state_1d(ax_a, [data['v1'], data['v2']], [m1, m2], colors,
-                      "Just after collision", "v")
-    else:
-        draw_state_1d(ax_b, [u1, u2], [m1, m2], colors,
-                      "Before (no collision)", "u")
-        draw_state_1d(ax_a, [u1, u2], [m1, m2], colors,
-                      "Velocities stay the same", "u")
-    fig_d.suptitle("Schematic, not to scale. Arrow length = speed, "
-                   "ball size = mass.", fontsize=10, y=0.02)
+if sim is not None:
+    P_start, V_start = sim["P"][0], sim["V0"]
+    P_end, V_end = sim["P"][-1], sim["VF"]
+    end_title = f"At t = {t_end:.2f} s (after all collisions)"
 else:
-    fig_d, (ax_b, ax_a) = plt.subplots(1, 2, figsize=(12, 5))
-    if collide:
-        pc1, pc2 = data['p1c'], data['p2c']
-        draw_state_2d(ax_b, pc1, pc2, u1v, u2v, r1, r2,
-                      "Just before collision", "u")
-        draw_state_2d(ax_a, pc1, pc2, data['v1'], data['v2'], r1, r2,
-                      "Just after collision", "v")
-    else:
-        draw_state_2d(ax_b, p1, p2, u1v, u2v, r1, r2,
-                      "Before (no collision)", "u")
-        draw_state_2d(ax_a, p1, p2, u1v, u2v, r1, r2,
-                      "Velocities stay the same", "u")
-    fig_d.suptitle("Schematic at the moment of contact. Arrow length = speed; "
-                   "circle size = radius.", fontsize=10, y=0.02)
+    P_start, V_start = P0, V0
+    P_end, V_end = P0, V0
+    end_title = "No simulation (fix the message above)"
+
+if not is2d:
+    fig_d, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(12, 3.8))
+    draw_1d(ax_a, P_start, V_start, m, "At t = 0 (start)")
+    draw_1d(ax_b, P_end, V_end, m, end_title)
+else:
+    fig_d, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(12, 5.2))
+    draw_2d(ax_a, P_start, V_start, r, "At t = 0 (start)")
+    draw_2d(ax_b, P_end, V_end, r, end_title)
 fig_d.tight_layout()
 st.pyplot(fig_d)
 plt.close(fig_d)
@@ -384,154 +397,162 @@ plt.close(fig_d)
 # ------------------------------------------------------------------
 st.subheader("Collision results")
 
-f2 = lambda v: f"{v:.2f}"
+if sim is not None:
+    events = sim["events"]
+    es = [ev["e"] for ev in events if not np.isnan(ev["e"])]
+    loss = 100 * (1 - sim["KEF"] / sim["KE0"]) if sim["KE0"] > 0 else 0.0
+    mean_e = float(np.mean(es)) if es else None
+    V0s, VFs = sim["V0"], sim["VF"]
 
-if collide and not is2d:
-    rows = [
-        ("Momentum (kg·m/s)", [f2(data['P0']), f2(data['P1'])], False),
-        ("Kinetic energy (J)", [f2(data['K0']), f2(data['K1'])], False),
-        ("Ball 1 velocity (m/s)", [f2(u1), f2(data['v1'])], False),
-        ("Ball 2 velocity (m/s)", [f2(u2), f2(data['v2'])], False),
-        ("Collision time (s)", ["—", f2(data['tc'])], True),
-        ("Kinetic energy lost (%)", ["—", f2(data['loss'])], True),
-        ("Restitution check (v₂−v₁)/(u₁−u₂)", ["—", f2(data['restitution'])], True),
-    ]
-    st.markdown(results_table(["Quantity", "Before collision", "After collision"],
-                              rows), unsafe_allow_html=True)
-    st.caption(f"Momentum change = {data['P1'] - data['P0']:.2f} kg·m/s (should be 0). "
-               f"The restitution check should equal e = {e:.2f}.")
+    if not is2d:
+        rows = []
+        for i in range(n):
+            rows.append((f"Ball {i + 1} velocity (m/s)",
+                         [f2(V0s[i, 0]), f2(VFs[i, 0])], False))
+        for i in range(n):
+            rows.append((f"Ball {i + 1} kinetic energy (J)",
+                         [f2(sim["KE0_ball"][i]), f2(sim["KEF_ball"][i])], False))
+        rows += [
+            ("Momentum (kg·m/s)",
+             [f2(sim["P0_tot"][0]), f2(sim["PF_tot"][0])], False),
+            ("Total kinetic energy (J)",
+             [f2(sim["KE0"]), f2(sim["KEF"])], False),
+            ("Number of collisions", ["—", str(len(events))], True),
+            ("Kinetic energy lost (%)", ["—", f2(loss)], True),
+            ("Restitution check (mean measured e)",
+             ["—", f2(mean_e) if mean_e is not None else "—"], True),
+        ]
+        headers = ["Quantity", "Before (t = 0)", f"After (t = {t_end:.2f} s)"]
+    else:
+        rows = []
+        for i in range(n):
+            b, a = V0s[i], VFs[i]
+            rows.append((f"Ball {i + 1} velocity, before (m/s)",
+                         [f2(b[0]), f2(b[1]), f2(np.hypot(*b))], False))
+            rows.append((f"Ball {i + 1} velocity, after (m/s)",
+                         [f2(a[0]), f2(a[1]), f2(np.hypot(*a))], False))
+        for i in range(n):
+            rows.append((f"Ball {i + 1} kinetic energy, before / after (J)",
+                         ["—", "—", f"{sim['KE0_ball'][i]:.2f} / {sim['KEF_ball'][i]:.2f}"],
+                         False))
+        P0t, PFt = sim["P0_tot"], sim["PF_tot"]
+        dP = PFt - P0t
+        rows += [
+            ("Momentum, before (kg·m/s)",
+             [f2(P0t[0]), f2(P0t[1]), f2(np.hypot(*P0t))], False),
+            ("Momentum, after (kg·m/s)",
+             [f2(PFt[0]), f2(PFt[1]), f2(np.hypot(*PFt))], False),
+            ("Momentum change (should be 0)",
+             [f2(dP[0]), f2(dP[1]), f2(np.hypot(*dP))], False),
+            ("Total kinetic energy, before / after (J)",
+             ["—", "—", f"{sim['KE0']:.2f} / {sim['KEF']:.2f}"], False),
+            ("Number of collisions", ["—", "—", str(len(events))], True),
+            ("Kinetic energy lost (%)", ["—", "—", f2(loss)], True),
+            ("Restitution along normal (mean, should equal e)",
+             ["—", "—", f2(mean_e) if mean_e is not None else "—"], True),
+        ]
+        headers = ["Quantity", "x component", "y component", "Resultant"]
 
-elif collide and is2d:
-    u1v_, u2v_ = data['u1'], data['u2']
-    v1v, v2v = data['v1'], data['v2']
-    P0, P1 = data['P0'], data['P1']
-    dP = P1 - P0
-    xmid = (data['p1c'] + data['p2c']) / 2    # midpoint of the two centres at contact
-    rows = [
-        ("Ball 1 velocity, before (m/s)",
-         [f2(u1v_[0]), f2(u1v_[1]), f2(np.hypot(*u1v_))], False),
-        ("Ball 1 velocity, after (m/s)",
-         [f2(v1v[0]), f2(v1v[1]), f2(np.hypot(*v1v))], False),
-        ("Ball 2 velocity, before (m/s)",
-         [f2(u2v_[0]), f2(u2v_[1]), f2(np.hypot(*u2v_))], False),
-        ("Ball 2 velocity, after (m/s)",
-         [f2(v2v[0]), f2(v2v[1]), f2(np.hypot(*v2v))], False),
-        ("Momentum, before (kg·m/s)",
-         [f2(P0[0]), f2(P0[1]), f2(np.hypot(*P0))], False),
-        ("Momentum, after (kg·m/s)",
-         [f2(P1[0]), f2(P1[1]), f2(np.hypot(*P1))], False),
-        ("Momentum change (should be 0)",
-         [f2(dP[0]), f2(dP[1]), f2(np.hypot(*dP))], False),
-        ("Kinetic energy, before (J)", ["—", "—", f2(data['K0'])], False),
-        ("Kinetic energy, after (J)", ["—", "—", f2(data['K1'])], False),
-        ("Collision time (s)", ["—", "—", f2(data['tc'])], True),
-        ("Collision point (m)", [f2(xmid[0]), f2(xmid[1]), "—"], True),
-        ("Kinetic energy lost (%)", ["—", "—", f2(data['loss'])], True),
-        ("Restitution along normal (should equal e)",
-         ["—", "—", f2(data['restitution'])], True),
-    ]
-    st.markdown(results_table(["Quantity", "x component", "y component",
-                               "Resultant"], rows), unsafe_allow_html=True)
-    st.caption("Resultant = magnitude of the vector. Momentum is conserved in "
-               "both components. The restitution check uses the normal direction "
-               "at contact.")
+    st.markdown(results_table(headers, rows), unsafe_allow_html=True)
+
+    if sim["P0_tot"] is not None:
+        st.caption("Momentum is conserved in every collision. The restitution check "
+                   f"should equal e = {e:.2f}. Kinetic energy is lost only at impacts.")
+
+    if events:
+        st.subheader("Collision log")
+        log_rows = []
+        for k, ev in enumerate(events):
+            pt = ev["point"]
+            pt_text = (f"x = {pt[0]:.2f} m" if not is2d
+                       else f"({pt[0]:.2f}, {pt[1]:.2f}) m")
+            log_rows.append((f"#{k + 1}",
+                             [f"{ev['t']:.2f}", f"{ev['i'] + 1} and {ev['j'] + 1}",
+                              pt_text, f2(ev["e"])], False))
+        st.markdown(results_table(["Collision", "Time (s)", "Balls",
+                                   "Contact point", "Measured e"], log_rows),
+                    unsafe_allow_html=True)
+    else:
+        st.info("No collisions happen within the simulated time, so every ball "
+                "moves in a straight line.")
 else:
-    st.info("No collision with these settings, so there is no result table. "
-            "See the warning above.")
+    st.info("No results, because the start positions are not valid. "
+            "See the message above.")
 
 # ------------------------------------------------------------------
 # 3. Motion plots
 # ------------------------------------------------------------------
-if not is2d:
-    st.subheader("Positions and kinetic energy over time")
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
-    if collide:
-        ax1.plot(data['t'], data['x1'], color=C1, lw=2, label="ball 1")
-        ax1.plot(data['t'], data['x2'], color=C2, lw=2, label="ball 2")
-        ax1.axvline(data['tc'], color="gray", ls=":", lw=1)
-        ax1.plot(data['tc'], data['xc'], "o", color=C_IMPACT, ms=9, zorder=5,
-                 label=f"collision at t = {data['tc']:.2f} s, "
-                       f"x = {data['xc']:.2f} m")
-        ax2.plot(data['t'], data['KE'], color="black", lw=2,
-                 label="total kinetic energy")
-        ax2.axvline(data['tc'], color="gray", ls=":", lw=1)
-    else:
-        ax1.plot(t_vec, straight_x1, color=C1, lw=2, label="ball 1")
-        ax1.plot(t_vec, straight_x2, color=C2, lw=2, label="ball 2")
-        ax2.plot(t_vec, KE_nc, color="black", lw=2,
-                 label="total kinetic energy")
-    ax1.set_ylabel("Position x (m)")
-    ax1.grid(alpha=0.3)
-    ax1.legend(fontsize=9)
-    ax2.set_xlabel("Time t (s)")
-    ax2.set_ylabel("Kinetic energy (J)")
-    ax2.grid(alpha=0.3)
-    ax2.legend(fontsize=9)
-    fig.tight_layout()
-    st.pyplot(fig)
-    plt.close(fig)
-else:
-    st.subheader("Paths in the plane and kinetic energy over time")
-    fig, (ax_xy, ax_ke) = plt.subplots(1, 2, figsize=(13, 5.5))
-    if collide:
-        t_plot, pos1, pos2 = data['t'], data['pos1'], data['pos2']
-        KE_plot = data['KE']
-        p1c, p2c = data['p1c'], data['p2c']
-        ax_xy.add_patch(Circle(p1c, r1, fill=False, ec=C1, ls="--", lw=1.2))
-        ax_xy.add_patch(Circle(p2c, r2, fill=False, ec=C2, ls="--", lw=1.2))
-        mid_contact = (p1c + p2c) / 2
-        ax_xy.plot(mid_contact[0], mid_contact[1], "o", color=C_IMPACT, ms=9,
-                   zorder=6, label=f"collision at t = {data['tc']:.2f} s")
-        ax_ke.axvline(data['tc'], color="gray", ls=":", lw=1)
-    else:
-        t_plot, pos1, pos2 = t_nc, path1, path2
-        KE_plot = KE_nc
+if sim is not None:
+    st.subheader("Motion over time")
+    T = sim["T"]
+    Pa = sim["P"]
 
-    ax_xy.plot(pos1[:, 0], pos1[:, 1], color=C1, lw=2, label="ball 1 centre")
-    ax_xy.plot(pos2[:, 0], pos2[:, 1], color=C2, lw=2, label="ball 2 centre")
-    ax_xy.plot(p1[0], p1[1], "o", color=C1, ms=7)
-    ax_xy.plot(p2[0], p2[1], "o", color=C2, ms=7)
-    ax_xy.plot(pos1[-1, 0], pos1[-1, 1], "s", color=C1, ms=7)
-    ax_xy.plot(pos2[-1, 0], pos2[-1, 1], "s", color=C2, ms=7)
-    ax_xy.set_aspect("equal")
-    ax_xy.set_xlabel("x (m)")
-    ax_xy.set_ylabel("y (m)")
-    ax_xy.set_title("Centre paths (circles = start, squares = end)")
-    ax_xy.grid(alpha=0.3)
-    ax_xy.legend(fontsize=9)
+    if not is2d:
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(9, 6.5), sharex=True)
+        for i in range(n):
+            ax1.plot(T, Pa[:, i, 0], color=BALL_COLORS[i], lw=2, label=f"Ball {i + 1}")
+        for ev in sim["events"]:
+            ax1.plot(ev["t"], ev["point"][0], "o", color=C_IMPACT, ms=7, zorder=5)
+        ax1.set_title("Position against time (red dots = collisions)")
+        ax1.set_ylabel("Position x (m)")
+        ax1.grid(alpha=0.3)
+        ax1.legend(fontsize=9)
 
-    ax_ke.plot(t_plot, KE_plot, color="black", lw=2, label="total kinetic energy")
-    ax_ke.set_xlabel("Time t (s)")
-    ax_ke.set_ylabel("Kinetic energy (J)")
-    ax_ke.set_title("Kinetic energy over time")
-    ax_ke.grid(alpha=0.3)
-    ax_ke.legend(fontsize=9)
-    fig.tight_layout()
-    st.pyplot(fig)
-    plt.close(fig)
+        kt, kk = ke_series(T, sim["ke_int"])
+        ax2.plot(kt, kk, color="black", lw=2, label="Total kinetic energy")
+        for ev in sim["events"]:
+            ax2.axvline(ev["t"], color="gray", ls=":", lw=0.8)
+        ax2.set_xlabel("Time t (s)")
+        ax2.set_ylabel("Kinetic energy (J)")
+        ax2.grid(alpha=0.3)
+        ax2.legend(fontsize=9)
+        fig.tight_layout()
+        st.pyplot(fig)
+        plt.close(fig)
+    else:
+        fig, (ax_xy, ax_ke) = plt.subplots(1, 2, figsize=(13, 5.5))
+        for i in range(n):
+            col = BALL_COLORS[i]
+            ax_xy.plot(Pa[:, i, 0], Pa[:, i, 1], color=col, lw=2,
+                       label=f"Ball {i + 1} centre")
+            ax_xy.plot(Pa[0, i, 0], Pa[0, i, 1], "o", color=col, ms=6)
+            ax_xy.plot(Pa[-1, i, 0], Pa[-1, i, 1], "s", color=col, ms=6)
+            ax_xy.add_patch(Circle(Pa[-1, i], r[i], fill=False, ec=col,
+                                   ls="--", lw=1))
+        for ev in sim["events"]:
+            ax_xy.plot(ev["point"][0], ev["point"][1], "o", color=C_IMPACT,
+                       ms=9, zorder=6)
+        ax_xy.set_aspect("equal")
+        ax_xy.set_xlabel("x (m)")
+        ax_xy.set_ylabel("y (m)")
+        ax_xy.set_title("Centre paths (circles = start, squares = end, red = collisions)",
+                        fontsize=10)
+        ax_xy.grid(alpha=0.3)
+        ax_xy.legend(fontsize=8)
+
+        kt, kk = ke_series(T, sim["ke_int"])
+        ax_ke.plot(kt, kk, color="black", lw=2, label="Total kinetic energy")
+        for ev in sim["events"]:
+            ax_ke.axvline(ev["t"], color="gray", ls=":", lw=0.8)
+        ax_ke.set_xlabel("Time t (s)")
+        ax_ke.set_ylabel("Kinetic energy (J)")
+        ax_ke.set_title("Kinetic energy over time")
+        ax_ke.grid(alpha=0.3)
+        ax_ke.legend(fontsize=9)
+        fig.tight_layout()
+        st.pyplot(fig)
+        plt.close(fig)
 
 # ------------------------------------------------------------------
 # 4. Equations: optional, collapsed by default
 # ------------------------------------------------------------------
 with st.expander("Show the equations (optional)"):
-    if not is2d:
-        st.latex(r"m_1 u_1 + m_2 u_2 = m_1 v_1 + m_2 v_2 \quad \text{(momentum)}")
-        st.latex(r"e = \frac{v_2 - v_1}{u_1 - u_2} \quad \text{(restitution)}")
-        st.latex(r"t_c = \frac{x_2(0) - x_1(0)}{u_1 - u_2} \quad \text{(impact time)}")
-        if collide:
-            st.latex(rf"v_1 = {data['v1']:.2f}\ \mathrm{{m/s}}, \qquad "
-                     rf"v_2 = {data['v2']:.2f}\ \mathrm{{m/s}}")
-    else:
-        st.latex(r"\vec P = m_1\vec u_1 + m_2\vec u_2 = m_1\vec v_1 + m_2\vec v_2"
-                 r"\quad \text{(momentum, both components)}")
-        st.latex(r"\hat n = \frac{\vec r_2 - \vec r_1}{r_1 + r_2}\quad"
-                 r"\text{(unit normal at contact)}")
-        st.latex(r"e = \frac{(\vec v_2 - \vec v_1)\cdot\hat n}{(\vec u_1 - \vec u_2)\cdot\hat n}"
-                 r"\quad \text{(restitution)}")
-        st.latex(r"\vec v_1 = \vec u_1 - \frac{(1+e)\,m_2}{m_1+m_2}\,"
-                 r"[(\vec u_1-\vec u_2)\cdot\hat n]\,\hat n")
-        st.latex(r"\vec v_2 = \vec u_2 + \frac{(1+e)\,m_1}{m_1+m_2}\,"
-                 r"[(\vec u_1-\vec u_2)\cdot\hat n]\,\hat n")
-        st.latex(r"|\vec r_2(t) - \vec r_1(t)| = r_1 + r_2 \quad \text{(impact time)}")
-        st.caption("Tangential components of velocity do not change, because the "
-                   "contact force acts only along the line of centres (no friction).")
+    st.latex(r"\sum_i m_i \vec u_i = \sum_i m_i \vec v_i \quad \text{(momentum is conserved)}")
+    st.latex(r"v_n = (\vec u_i - \vec u_j)\cdot\hat n \quad \text{(approach speed along the normal)}")
+    st.latex(r"\vec v_i = \vec u_i - \frac{(1+e)\,m_j}{m_i+m_j}\,v_n\,\hat n")
+    st.latex(r"\vec v_j = \vec u_j + \frac{(1+e)\,m_i}{m_i+m_j}\,v_n\,\hat n")
+    st.latex(r"e = \frac{(\vec v_j - \vec v_i)\cdot\hat n}{v_n} \quad \text{(restitution)}")
+    st.latex(r"|\vec r_j(t) - \vec r_i(t)| = r_i + r_j \quad \text{(impact time, first root)}")
+    st.caption("In 1D the balls are points, so the normal is +1 or -1 and the radii are 0. "
+               "In 2D the normal points along the line of centres at contact, so the "
+               "velocity components tangent to it do not change (no friction).")
