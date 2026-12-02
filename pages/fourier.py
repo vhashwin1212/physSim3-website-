@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="Fourier series", layout="wide")
@@ -11,18 +12,20 @@ with st.sidebar:
         "Periodic function",
         ["Square wave", "Sawtooth", "Triangle wave", "Custom segments"],
     )
+    if shape != "Custom segments":
+        A_high = st.number_input("Upper level (high value)", -10.0, 10.0, 1.0, 0.1)
+        A_low = st.number_input("Lower level (low value)", -10.0, 10.0, -1.0, 0.1)
     N = st.slider("Number of harmonics N", 1, 50, 5, 1)
     period = st.slider("Period T (s)", 0.5, 5.0, 2.0, 0.1)
-    amp = st.slider("Peak amplitude A", 0.1, 5.0, 1.0, 0.1)
 
-    # Custom segments: the user chooses how many, then fills each one in
     seg_list = []
     if shape == "Custom segments":
         st.subheader("Custom segments")
         n_seg = st.number_input("Number of segments", 1, 20, 2, 1)
         defaults = [(0.0, 0.5, 1.0), (0.5, 1.0, -1.0)]
         for i in range(int(n_seg)):
-            d_start, d_end, d_val = defaults[i] if i < len(defaults) else (0.0, 1.0, 0.0)
+            d_start, d_end, d_val = (defaults[i] if i < len(defaults)
+                                     else (0.0, 1.0, 0.0))
             st.markdown(f"**Segment {i + 1}**")
             c_a, c_b, c_c = st.columns(3)
             s_start = c_a.number_input("Start (s)", 0.0, 10.0, d_start, 0.05,
@@ -38,27 +41,31 @@ with st.sidebar:
 # ------------------------------------------------------------------
 T = period
 w0 = 2 * np.pi / T
-t = np.linspace(0, 2 * T, 2000)     # show two periods
-t_one = t % T                        # position within one period
+t = np.linspace(0, 2 * T, 2000)      # show two periods
+t_one = t % T                         # position within one period
 
 
 # ------------------------------------------------------------------
 # The target function f(t), for times in one period [0, T)
+# Shapes go from A_low (lower level) to A_high (upper level).
 # ------------------------------------------------------------------
 def target(tt):
     """The exact periodic function, evaluated at times tt in [0, T)."""
-    x = tt / T                       # fraction of the period, 0..1
+    x = tt / T                        # fraction of the period, 0..1
     if shape == "Square wave":
-        return amp * np.where(x < 0.5, 1.0, -1.0)
+        s = np.where(x < 0.5, 1.0, 0.0)          # high for first half
+        return A_low + (A_high - A_low) * s
     if shape == "Sawtooth":
-        return amp * (2 * x - 1)
+        s = x                                     # ramp from 0 up to 1
+        return A_low + (A_high - A_low) * s
     if shape == "Triangle wave":
-        return amp * (1 - 4 * np.abs(x - 0.5))
+        s = 1 - np.abs(2 * x - 1)                 # 0 up to 1 and back
+        return A_low + (A_high - A_low) * s
     # Custom segments: times are in seconds, so compare tt with start/end
     y = np.zeros_like(tt)
     for start, end, value in seg_list:
         y[(tt >= start) & (tt < end)] = value
-    return amp * y
+    return y
 
 
 # ------------------------------------------------------------------
@@ -66,10 +73,10 @@ def target(tt):
 # For evenly spaced samples over one full period, the integral equals
 # T times the average of the samples, so the formulas reduce to means.
 # ------------------------------------------------------------------
-M = 4000                             # samples over one period
+M = 4000                              # samples over one period
 ts = np.linspace(0, T, M, endpoint=False)
 fs = target(ts)
-a0 = 2 * np.mean(fs)                 # a0/2 is the mean value of f
+a0 = 2 * np.mean(fs)                  # a0/2 is the mean value of f
 a_n = np.zeros(N + 1)
 b_n = np.zeros(N + 1)
 for n in range(1, N + 1):
@@ -81,9 +88,13 @@ partial = np.full_like(t, a0 / 2)
 for n in range(1, N + 1):
     partial += a_n[n] * np.cos(n * w0 * t) + b_n[n] * np.sin(n * w0 * t)
 
-# Harmonic amplitudes C_n = sqrt(a_n^2 + b_n^2)
-C = np.sqrt(a_n[1:] ** 2 + b_n[1:] ** 2)
+# Amplitude C_n and phase phi_n (for a_n cos + b_n sin = C_n cos(n w0 t - phi_n))
 n_axis = np.arange(1, N + 1)
+a_v = a_n[1:]
+b_v = b_n[1:]
+C = np.sqrt(a_v ** 2 + b_v ** 2)
+phi = np.arctan2(b_v, a_v)            # radians, correct quadrant
+phi_deg = np.degrees(phi)
 
 # ------------------------------------------------------------------
 # Plot 1: waveform vs partial sum
@@ -102,6 +113,58 @@ fig1.tight_layout()
 st.pyplot(fig1)
 
 # ------------------------------------------------------------------
+# The equation, up to the N harmonics asked for
+# ------------------------------------------------------------------
+st.subheader("Fourier series equation")
+st.latex(rf"\omega_0 = \frac{{2\pi}}{{T}} = {w0:.4f}\ \mathrm{{rad/s}}"
+         rf"\qquad T = {T:g}\ \mathrm{{s}}")
+
+# Form 1: a_n and b_n
+terms1 = []
+for n in range(1, N + 1):
+    if abs(a_n[n]) < 5e-4 and abs(b_n[n]) < 5e-4:
+        continue                      # skip harmonics that are zero
+    terms1.append(f"{a_n[n]:+.3f}\\cos({n}\\omega_0 t)"
+                  f"{b_n[n]:+.3f}\\sin({n}\\omega_0 t)")
+
+# Form 2: amplitude and phase
+terms2 = []
+for n in range(1, N + 1):
+    if C[n - 1] < 5e-4:
+        continue
+    terms2.append(f"{C[n - 1]:.3f}\\cos({n}\\omega_0 t - {phi_deg[n - 1]:.1f}^\\circ)")
+
+with st.expander("Show full equation (a_n, b_n form)", expanded=True):
+    st.latex(rf"f(t) \approx {a0 / 2:+.3f}")
+    chunk = 2
+    for i in range(0, len(terms1), chunk):
+        st.latex(" ".join("+" + s if not s.startswith(("+", "-")) else s
+                          for s in terms1[i:i + chunk]))
+    if not terms1:
+        st.caption("All harmonics are zero, so only the mean value remains.")
+
+with st.expander("Show the same equation (amplitude and phase form)"):
+    st.latex(rf"f(t) \approx {a0 / 2:.3f}")
+    chunk = 2
+    for i in range(0, len(terms2), chunk):
+        st.latex(" + ".join(terms2[i:i + chunk]))
+    st.caption("Here C_n is the amplitude and φ_n = atan2(b_n, a_n) is the "
+               "phase, both shown for each harmonic below.")
+
+# ------------------------------------------------------------------
+# Table of coefficients
+# ------------------------------------------------------------------
+st.subheader("Coefficients for each harmonic")
+df = pd.DataFrame({
+    "n": n_axis,
+    "a_n": np.round(a_v, 4),
+    "b_n": np.round(b_v, 4),
+    "C_n (amplitude)": np.round(C, 4),
+    "phi_n (degrees)": np.round(phi_deg, 2),
+})
+st.dataframe(df, use_container_width=True, hide_index=True)
+
+# ------------------------------------------------------------------
 # Plot 2: harmonic amplitude spectrum
 # ------------------------------------------------------------------
 st.subheader("Harmonic amplitudes C_n")
@@ -114,9 +177,24 @@ ax2.grid(alpha=0.3, axis="y")
 fig2.tight_layout()
 st.pyplot(fig2)
 
+# ------------------------------------------------------------------
+# Plot 3: harmonic phase spectrum
+# ------------------------------------------------------------------
+st.subheader("Harmonic phases φ_n")
+fig3, ax3 = plt.subplots(figsize=(9, 3.5))
+ax3.bar(n_axis, phi_deg, color="tab:orange")
+ax3.set_xlabel("Harmonic number n")
+ax3.set_ylabel("Phase φ_n (degrees)")
+ax3.set_xticks(n_axis if N <= 20 else n_axis[::5])
+ax3.grid(alpha=0.3, axis="y")
+fig3.tight_layout()
+st.pyplot(fig3)
+
 c1, c2 = st.columns(2)
 c1.metric("Mean value a0/2", f"{a0 / 2:.3f}")
 c2.metric("Largest harmonic", f"n = {int(n_axis[np.argmax(C)])}")
 
-st.caption("Square and triangle waves contain only odd harmonics. Their "
-           "amplitudes fall off quickly, so a few terms already look close.")
+st.caption("Square and triangle waves with symmetric levels contain only odd "
+           "harmonics. Changing the upper and lower levels shifts the mean "
+           "value and can add even harmonics. Square waves show Gibbs overshoot "
+           "near the jumps.")
