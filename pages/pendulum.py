@@ -174,3 +174,14 @@ c2.metric("Small-angle period (s)", f"{T_small:.3f}")
 
 st.caption("With damping = 0 the total energy stays flat. Large starting angles "
            "make the period longer than the small-angle value.")
+st.divider()
+with st.expander("Show the equations (optional)"):
+    st.latex(r"\ddot\theta = -\frac{g}{L}\sin\theta - b\,\dot\theta"
+             r"\quad \text{(equation of motion with damping } b\text{)}")
+    st.latex(r"\sin\theta \approx \theta \;\Rightarrow\; \ddot\theta = -\frac{g}{L}\,\theta"
+             r"\quad \text{(small angle)}")
+    st.latex(r"T_0 = 2\pi\sqrt{\frac{L}{g}}")
+    st.latex(rf"T_0 = 2\pi\sqrt{{\frac{{{L:.2f}}}{{{g:.2f}}}}} = {T_small:.3f}\ \mathrm{{s}}")
+    st.latex(r"v = L\,\dot\theta, \qquad h = L(1-\cos\theta)")
+    st.latex(r"E_k = \tfrac{1}{2}v^2, \qquad E_p = g\,h, \qquad E_{\text{total}} = E_k + E_p")
+    st.latex(r"\text{Solved numerically with RK4, step } \Delta t = 0.001\ \mathrm{s}")
