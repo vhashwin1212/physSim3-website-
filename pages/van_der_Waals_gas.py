@@ -368,7 +368,7 @@ def set_P_to_psat():
 
 
 # ----------------------------------------------------------------
-# Page header and colour legend
+# Page header
 # ----------------------------------------------------------------
 st.title("Van der Waals gas")
 st.caption("Units: P in bar · T in K · molar volume V_m in L/mol · a in bar·L²/mol² · "
@@ -547,6 +547,11 @@ with section("Properties and roots", "Essential", expanded=True):
 # ----------------------------------------------------------------
 if show_ideal:
     with section("Real vs ideal P–V isotherm", "Core", expanded=True):
+        st.markdown(
+            "An ideal gas has no molecular volume and no attraction. At **high volume** the real "
+            "gas is close to ideal. At **small volume** the excluded volume makes the real gas "
+            "harder to compress, so its pressure rises above the ideal value. At **moderate "
+            "volume** the attraction pulls the pressure below the ideal value.")
         Vgrid = np.linspace(0.6 * Vc, 4.0 * Vc, 800)
         Preal = p_vdw(Vgrid, T_K, a, b)
         Pid = p_ideal(Vgrid, T_K)
@@ -564,8 +569,30 @@ if show_ideal:
             fig.tight_layout()
             show(fig)
 
+        Tr_z = [0.9, 1.0, 1.2, 1.5, 2.0]
+        Pr_z = np.linspace(0.05, 5.0, 300)
+        with st.container(border=True):
+            fig, ax = plt.subplots(figsize=(10, 5.0), dpi=120)
+            for idx, Tr_i in enumerate(Tr_z):
+                Vz = np.array([cubic_roots_reduced(p_, Tr_i)[-1]
+                               if cubic_roots_reduced(p_, Tr_i).size else np.nan for p_ in Pr_z])
+                Zz = ZC * Pr_z * Vz / Tr_i
+                ax.plot(Pr_z, Zz, color=ISO_COLORS[idx], lw=2.2, label=f"T_r = {Tr_i:g}")
+            ax.axhline(1.0, color=C_IDEAL, ls="--", lw=1.6, label="Ideal gas (Z = 1)")
+            ax.plot(1, ZC, "o", color=C_CRIT, ms=9, label="Critical point (Z = 0.375)")
+            ax.set_ylim(0, 1.6)
+            style_ax(ax, "Reduced pressure P_r", "Compressibility Z = PV_m/(RT)",
+                     "Compressibility factor against pressure")
+            ax.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+            fig.tight_layout()
+            show(fig)
+
 if show_max:
     with section("Maxwell equal-area construction", "Essential", expanded=True):
+        st.markdown(
+            "The real isotherm is replaced by a flat line at the saturation pressure. The line is "
+            "placed so that the area above it equals the area below it. This is the Maxwell "
+            "equal-area rule, and it gives the coexistence pressure.")
         if T_K >= Tc or not np.isfinite(Psat):
             st.info("The Maxwell construction exists only below T_c. Lower the temperature "
                     "to see the tie line.")
@@ -605,6 +632,10 @@ if show_max:
 
 if show_dome:
     with section("Reduced isotherms and coexistence dome", "Important", expanded=True):
+        st.markdown(
+            "Below the critical temperature (T_r < 1) an isotherm has a wiggle. The region inside "
+            "the dome is where liquid and vapour can exist together. The dashed curve is the "
+            "spinodal, the limit of mechanical stability.")
         Vr_grid = np.linspace(0.4, 3.0, 1000)
         with st.container(border=True):
             fig, ax = plt.subplots(figsize=(10, 6.0), dpi=120)
@@ -639,6 +670,10 @@ if show_dome:
 
 if show_pt:
     with section("P–T phase diagram", "Essential", expanded=True):
+        st.markdown(
+            "The coexistence curve separates the liquid and gas regions. Above T_c there is no "
+            "distinct liquid or gas: the supercritical fluid can be compressed into a liquid-like "
+            "or a gas-like state without a phase boundary.")
         Trg = np.linspace(0.5, 0.999, 120)
         Pg_pt = np.array([psat_reduced(float(t_))[0] * Pc for t_ in Trg])
         Tg_pt = Trg * Tc
@@ -672,6 +707,9 @@ if show_pt:
 
 if show_z:
     with section("Compressibility Z vs reduced pressure", "Important", expanded=True):
+        st.markdown(
+            "Z = P·V_m/(R·T) shows how far a gas departs from ideal behaviour. The curves below "
+            "follow the stable branch of each isotherm.")
         Pr_grid = np.linspace(0.02, 3.0, 400)
         with st.container(border=True):
             fig, ax = plt.subplots(figsize=(10, 5.2), dpi=120)
@@ -711,7 +749,9 @@ st.markdown("## Advanced analysis")
 
 with section("1. Stability regions and spinodal points", "Important"):
     st.markdown("A gas is mechanically stable where pressure falls as volume rises, so "
-                "(∂P/∂V_m)_T < 0. Where the slope is positive the isotherm is unstable.")
+                "(∂P/∂V_m)_T < 0. Where the slope is positive the isotherm is unstable. The "
+                "isothermal compressibility κ_T is positive only in the stable region, and it "
+                "grows without limit at the critical point.")
     st.latex(r"\left(\frac{\partial P}{\partial V_m}\right)_T=-\frac{RT}{(V_m-b)^2}+\frac{2a}{V_m^3}")
     Vs_ = np.linspace(1.02 * b, 3.0 * Vc, 900)
     Ps_ = p_vdw(Vs_, T_K, a, b)
@@ -743,10 +783,14 @@ with section("1. Stability regions and spinodal points", "Important"):
         ("Reduced temperature T_r", [f"{Tr:.4f}"], False),
         ("Stability of the current state", [S["stab"]], True),
     ]), unsafe_allow_html=True)
+    st.caption("Spinodal volumes solve 4T_r V_r³ − (3V_r − 1)² = 0. Between them the isotherm "
+               "slopes upward and the gas cannot stay homogeneous.")
 
 with section("2. Critical exponents (scaling near T_c)", "Advanced"):
-    st.markdown("Near T_c the density difference and the saturation pressure deviation follow "
-                "power laws. Mean-field van der Waals theory gives β = 1/2 and a slope of 1.")
+    st.markdown("Near T_c the density difference between liquid and gas and the deviation of "
+                "the saturation pressure follow power laws. Mean-field van der Waals theory "
+                "gives β = 1/2 and a slope of 1 for the pressure deviation. Real fluids near T_c "
+                "give slightly different values (β ≈ 0.33 for most fluids).")
     st.latex(r"\rho_l-\rho_g\propto(1-T_r)^{\beta},\qquad |P_{r,sat}-1|\propto(1-T_r)^{\delta_s}")
     rows2 = []
     for ep in np.logspace(-3, -0.7, 14):
@@ -759,7 +803,8 @@ with section("2. Critical exponents (scaling near T_c)", "Advanced"):
         s_d = float(np.polyfit(np.log(arr2[:, 0]), np.log(arr2[:, 2]), 1)[0])
         with st.container(border=True):
             fig, ax = plt.subplots(figsize=(10, 5.0), dpi=120)
-            ax.loglog(arr2[:, 0], arr2[:, 1], "o", color=C_VDW, ms=6, label="Density difference (reduced)")
+            ax.loglog(arr2[:, 0], arr2[:, 1], "o", color=C_VDW, ms=6,
+                      label="Density difference (reduced)")
             ax.loglog(arr2[:, 0], arr2[:, 2], "s", color=C_ORANGE, ms=6, label="|P_r,sat − 1|")
             xr = np.logspace(-3, -0.7, 50)
             ax.loglog(xr, 2.0 * xr**0.5, "--", color=C_VDW, lw=1.4, label="Slope 1/2 (reference)")
@@ -775,9 +820,71 @@ with section("2. Critical exponents (scaling near T_c)", "Advanced"):
     else:
         st.warning("Not enough points to fit the exponents.")
 
-with section("3. Corresponding states", "Supporting"):
+with section("3. Critical point explorer", "Advanced"):
+    st.markdown(
+        "Each gas has its own critical point, but in reduced variables all of them map to "
+        "(1, 1, 1). The left panels compare the real critical constants of common gases. The "
+        "right panel shows isochores: lines of constant reduced volume that all pass through the "
+        "critical point. The table lists the critical constants and the inversion temperature "
+        "of every preset gas.")
+    names_e, Tcs_e, Pcs_e, Vcs_e, Tinv_e = [], [], [], [], []
+    for nm in PRESET_NAMES:
+        a_g, b_g, _ = GASES[nm]
+        Tc_g, Pc_g, Vc_g = crit(a_g, b_g)
+        names_e.append(nm.split(" (")[0])
+        Tcs_e.append(Tc_g)
+        Pcs_e.append(Pc_g)
+        Vcs_e.append(Vc_g)
+        Tinv_e.append(2 * a_g / (R * b_g))
+    Tcs_e, Pcs_e, Vcs_e, Tinv_e = map(np.array, (Tcs_e, Pcs_e, Vcs_e, Tinv_e))
+    sel_short = choice_name.split(" (")[0]
+    with st.container(border=True):
+        fig, (axT, axV) = plt.subplots(1, 2, figsize=(12, 5.0), dpi=120)
+        for ax_, ylab, yvals, yuser in ((axT, "Critical pressure P_c (bar)", Pcs_e, Pc),
+                                        (axV, "Critical molar volume V_c (L/mol)", Vcs_e, Vc)):
+            ax_.scatter(Tcs_e, yvals, s=70, color=C_VDW, zorder=3)
+            for nm_, x_, y_ in zip(names_e, Tcs_e, yvals):
+                ax_.annotate(nm_, (x_, y_), textcoords="offset points", xytext=(6, 5), fontsize=8.5)
+            if sel_short in names_e:
+                i_sel = names_e.index(sel_short)
+                ax_.scatter([Tcs_e[i_sel]], [yvals[i_sel]], s=160, color=C_CRIT, zorder=4,
+                            label=f"Selected: {sel_short}")
+            else:
+                ax_.scatter([Tc], [yuser], s=160, marker="*", color=C_USER, zorder=4,
+                            label="Your constants")
+            style_ax(ax_, "Critical temperature T_c (K)", ylab)
+            ax_.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+        axT.set_title("P_c against T_c", fontsize=11, fontweight="bold", color=C_HEAD)
+        axV.set_title("V_c against T_c", fontsize=11, fontweight="bold", color=C_HEAD)
+        fig.tight_layout()
+        show(fig)
+
+    with st.container(border=True):
+        fig, ax = plt.subplots(figsize=(10, 5.0), dpi=120)
+        Tr_iso = np.linspace(0.3, 2.0, 300)
+        for idx, Vr_i in enumerate([0.5, 0.75, 1.0, 1.5, 2.0]):
+            ax.plot(Tr_iso, pr_iso(Vr_i, Tr_iso), color=ISO_COLORS[idx * 2 % 8], lw=2.2,
+                    label=f"V_r = {Vr_i:g}")
+        ax.axvline(1.0, color=C_CRIT, ls=":", lw=1.4, label="T_r = 1")
+        ax.axhline(1.0, color=C_CRIT, ls=":", lw=1.0)
+        ax.plot(1, 1, "o", color=C_CRIT, ms=10, zorder=5)
+        ax.set_ylim(-0.5, 3.0)
+        style_ax(ax, "Reduced temperature T_r = T/T_c", "Reduced pressure P_r = P/P_c",
+                 "Reduced isochores (constant V_r) through the critical point")
+        ax.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+        fig.tight_layout()
+        show(fig)
+
+    rows_e = [(nm_, [f"{t_:.2f}", f"{p_:.2f}", f"{v_:.4f}", f"{ti_:.1f}"], nm_ == sel_short)
+              for nm_, t_, p_, v_, ti_ in zip(names_e, Tcs_e, Pcs_e, Vcs_e, Tinv_e)]
+    st.markdown(results_table(["Gas", "T_c (K)", "P_c (bar)", "V_c (L/mol)", "T_inv (K)"],
+                              rows_e), unsafe_allow_html=True)
+    st.caption("The highlighted row is the gas chosen in the Gas box, if it is a preset.")
+
+with section("4. Corresponding states", "Supporting"):
     st.markdown("Gases with different a and b look different in real units. In reduced "
-                "variables their isotherms at the same T_r collapse onto one curve.")
+                "variables their isotherms at the same T_r collapse onto one curve. The left "
+                "panel shows the real units, and the right panel shows the reduced units.")
     Tr_cs = st.slider("Reduced temperature T_r for the comparison", 0.8, 2.0, 1.2, 0.01,
                       key="cs_tr")
     Vr_cs = np.linspace(0.45, 3.0, 500)
@@ -807,25 +914,29 @@ with section("3. Corresponding states", "Supporting"):
                       nm == choice_name))
     st.markdown(results_table(["Gas", "T_c (K)", "P_c (bar)", "V_c (L/mol)"], rows3),
                 unsafe_allow_html=True)
+    st.caption("The collapse is exact for the van der Waals model. Real gases follow it only "
+               "approximately, which is why corresponding-states charts are useful but not exact.")
 
-with section("4. Departure functions and heat capacity", "Supporting"):
+with section("5. Departure functions and heat capacity", "Supporting"):
     st.markdown("Attraction lowers the internal energy of a van der Waals gas relative to an "
-                "ideal gas at the same T and V_m.")
+                "ideal gas at the same T and V_m. The departure functions measure that difference. "
+                "For an ideal gas C_p − C_v = R; for a van der Waals gas the difference depends on "
+                "the state.")
     st.latex(r"U_{res}=-\frac{a}{V_m},\qquad H_{res}=\frac{RTb}{V_m-b}-\frac{2a}{V_m}")
     st.latex(r"C_p-C_v=\frac{R}{1-\dfrac{2a(V_m-b)^2}{RTV_m^3}}")
-    Tg4 = np.linspace(100.0, 1000.0, 400)
-    Ures = np.full_like(Tg4, -a / Vm * BAR_L_TO_J)
-    Hres = (R * Tg4 * b / (Vm - b) - 2 * a / Vm) * BAR_L_TO_J
-    den4 = 1.0 - 2 * a * (Vm - b) ** 2 / (R * Tg4 * Vm**3)
-    ratio4 = np.where(den4 > 0.02, 1.0 / den4, np.nan)
+    Tg5 = np.linspace(100.0, 1000.0, 400)
+    Ures = np.full_like(Tg5, -a / Vm * BAR_L_TO_J)
+    Hres = (R * Tg5 * b / (Vm - b) - 2 * a / Vm) * BAR_L_TO_J
+    den5 = 1.0 - 2 * a * (Vm - b) ** 2 / (R * Tg5 * Vm**3)
+    ratio5 = np.where(den5 > 0.02, 1.0 / den5, np.nan)
     with st.container(border=True):
         fig, (axu, axc) = plt.subplots(1, 2, figsize=(13, 5.0), dpi=120)
-        axu.plot(Tg4, Ures, color=C_VDW, lw=2.2, label="U_res")
-        axu.plot(Tg4, Hres, color=C_ORANGE, lw=2.2, label="H_res")
+        axu.plot(Tg5, Ures, color=C_VDW, lw=2.2, label="U_res")
+        axu.plot(Tg5, Hres, color=C_ORANGE, lw=2.2, label="H_res")
         axu.axvline(T_K, color=C_USER, ls="--", lw=1.2, label=f"Current T = {T_K:.0f} K")
         style_ax(axu, "Temperature T (K)", "Residual function (J/mol)", "Departure functions")
         axu.legend(fontsize=9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
-        axc.plot(Tg4, ratio4, color=C_VDW, lw=2.2, label="(C_p − C_v)/R")
+        axc.plot(Tg5, ratio5, color=C_VDW, lw=2.2, label="(C_p − C_v)/R")
         axc.axhline(1.0, color=C_IDEAL, ls="--", lw=1.4, label="Ideal gas (= 1)")
         axc.axvline(T_K, color=C_USER, ls="--", lw=1.2)
         axc.set_ylim(0.8, 4.0)
@@ -841,9 +952,11 @@ with section("4. Departure functions and heat capacity", "Supporting"):
         ("C_p − C_v at the state (J/(mol·K))", [f"{RJ / den_s:.3f}" if den_s > 0 else "—"], False),
     ]), unsafe_allow_html=True)
 
-with section("5. Isothermal work, entropy and adiabatic processes", "Core"):
+with section("6. Isothermal work, entropy and adiabatic processes", "Core"):
     st.markdown("In an isothermal change the gas stays at T. The work is the area under the P–V "
-                "curve, and ΔS depends on V_m − b. A reversible adiabat has no heat exchange.")
+                "curve, and ΔS depends on V_m − b. A reversible adiabat has no heat exchange, so "
+                "it is steeper than the isotherm. Compression (V₂ < V₁) gives negative work by "
+                "the gas and a negative ΔS.")
     st.latex(r"W=\int_{V_1}^{V_2}P\,dV,\qquad \Delta S=R\ln\frac{V_2-b}{V_1-b},\qquad T(V_m-b)^{R/C_v}=\text{const}")
     f_w = st.slider("Final molar volume as a multiple of the state V_m", 0.30, 3.00, 0.50, 0.01,
                     key="w_f")
@@ -865,7 +978,8 @@ with section("5. Isothermal work, entropy and adiabatic processes", "Core"):
             fig, ax = plt.subplots(figsize=(10, 5.2), dpi=120)
             ax.plot(Vw, Piso_w, color=C_VDW, lw=2.6, label="Isotherm (T constant)")
             ax.plot(Vw, Pad_w, color=C_ORANGE, lw=2.6, label="Reversible adiabat (Q = 0)")
-            ax.fill_between(Vw, 0, Piso_w, color=C_ORANGE, alpha=0.18, label="Work under the isotherm")
+            ax.fill_between(Vw, 0, Piso_w, color=C_ORANGE, alpha=0.18,
+                            label="Work under the isotherm")
             ax.plot([V1w], [P_bar], "o", color=C_USER, ms=9, label="Start")
             ax.set_ylim(0, 3 * Pc)
             style_ax(ax, "Molar volume V_m (L/mol)", "Pressure P (bar)",
@@ -880,11 +994,10 @@ with section("5. Isothermal work, entropy and adiabatic processes", "Core"):
             ("Entropy change ΔS (J/(mol·K))", [f"{dS:.4f}", "0 (reversible)"], False),
             ("Heat absorbed Q = TΔS (J/mol)", [f"{T_K * dS:.2f}", "0"], False),
         ]), unsafe_allow_html=True)
-        st.caption("Compression (V₂ < V₁) gives negative work by the gas and a negative ΔS.")
 
-with section("6. Carnot and Otto cycles", "Supporting"):
-    st.markdown("The Carnot efficiency depends only on the two reservoir temperatures. The Otto "
-                "efficiency depends on the compression ratio.")
+with section("7. Carnot and Otto cycles", "Supporting"):
+    st.markdown("The Carnot efficiency depends only on the two reservoir temperatures, whatever "
+                "the working gas. The Otto efficiency depends on the compression ratio.")
     st.latex(r"\eta_{Carnot}=1-\frac{T_c}{T_h},\qquad \eta_{Otto}=1-\frac{1}{r^{\gamma-1}}")
     st.markdown("**Carnot cycle** (hot temperature = current T)")
     Tcold = st.slider("Cold reservoir temperature T_c (K)", 100.0, 1000.0, 250.0, 1.0, key="car_tc")
@@ -930,8 +1043,12 @@ with section("6. Carnot and Otto cycles", "Supporting"):
             ("Efficiency from the cycle, W_net/Q_h", [f"{W_net_c / Qh_c:.4f}"], True),
             ("Carnot efficiency 1 − T_c/T_h", [f"{1 - Tcold / T_K:.4f}"], True),
         ]), unsafe_allow_html=True)
+        st.caption("The two efficiencies agree, which confirms that the efficiency does not "
+                   "depend on the working substance. The gas is assumed to have C_v = 1.5R.")
 
     st.markdown("**Otto cycle** (starts from the current state as point 1)")
+    st.caption("The Otto cycle models a petrol engine: two adiabatic strokes and two "
+               "constant-volume steps. The ideal-gas efficiency is 1 − r^(1−γ).")
     r_c = st.slider("Compression ratio r = V₁/V₂", 2.0, 12.0, 6.0, 0.1, key="otto_r")
     ratio_T = st.slider("Heat addition T₃ / T₂", 1.0, 5.0, 2.5, 0.05, key="otto_T")
     V1o = Vm
@@ -958,10 +1075,13 @@ with section("6. Carnot and Otto cycles", "Supporting"):
             P1o = p_vdw(V1o, T_K, a, b)
             P4o = p_vdw(V1o, T4o, a, b)
             ax.plot(Vo_a, Pa_o, color=C_VDW, lw=2.6, label="1→2 adiabatic compression")
-            ax.plot([V2o, V2o], [P2o, P3o], color=C_CRIT, lw=2.6, label="2→3 heat added (constant V)")
+            ax.plot([V2o, V2o], [P2o, P3o], color=C_CRIT, lw=2.6,
+                    label="2→3 heat added (constant V)")
             ax.plot(Vo_b, Pb_o, color=C_ORANGE, lw=2.6, label="3→4 adiabatic expansion")
-            ax.plot([V1o, V1o], [P4o, P1o], color=C_GREEN, lw=2.6, label="4→1 heat removed (constant V)")
-            for lab, Vs_o, Ps_o in (("1", V1o, P1o), ("2", V2o, P2o), ("3", V2o, P3o), ("4", V1o, P4o)):
+            ax.plot([V1o, V1o], [P4o, P1o], color=C_GREEN, lw=2.6,
+                    label="4→1 heat removed (constant V)")
+            for lab, Vs_o, Ps_o in (("1", V1o, P1o), ("2", V2o, P2o),
+                                    ("3", V2o, P3o), ("4", V1o, P4o)):
                 ax.plot(Vs_o, Ps_o, "o", color=C_HEAD, ms=7)
                 ax.text(Vs_o, Ps_o, f"  {lab}", fontsize=12, fontweight="bold", color=C_HEAD,
                         va="bottom")
@@ -971,16 +1091,19 @@ with section("6. Carnot and Otto cycles", "Supporting"):
             fig.tight_layout()
             show(fig)
         st.markdown(results_table(["Quantity", "Value"], [
-            ("Temperatures T₁, T₂, T₃, T₄ (K)", [f"{T_K:.1f}, {T2o:.1f}, {T3o:.1f}, {T4o:.1f}"], False),
+            ("Temperatures T₁, T₂, T₃, T₄ (K)",
+             [f"{T_K:.1f}, {T2o:.1f}, {T3o:.1f}, {T4o:.1f}"], False),
             ("Heat added Q_in (J/mol)", [f"{Q_in_o:.2f}"], False),
             ("Net work W_net (J/mol)", [f"{W_net_o:.2f}"], True),
             ("Efficiency of this van der Waals cycle", [f"{eta_o:.4f}"], True),
             ("Ideal-gas Otto efficiency (γ = 5/3)", [f"{eta_id:.4f}"], False),
         ]), unsafe_allow_html=True)
 
-with section("7. Joule–Thomson effect", "Supporting"):
-    st.markdown("When a gas is throttled through a valve at constant enthalpy its temperature "
-                "changes. This is the basis of gas liquefaction and refrigeration.")
+with section("8. Joule–Thomson effect", "Supporting"):
+    st.markdown("When a gas is forced through a porous plug or valve at constant enthalpy, its "
+                "temperature changes. This is the Joule–Thomson effect, the principle behind gas "
+                "liquefaction and refrigeration. Above the inversion temperature the gas warms on "
+                "throttling; below it the gas cools.")
     st.latex(r"\mu_{JT}=\left(\frac{\partial T}{\partial P}\right)_H\approx\frac{1}{C_{p,m}}\left(\frac{2a}{RT}-b\right),\qquad T_{inv}=\frac{2a}{Rb}")
     st.caption(HELP_INV)
     Cp_m = 2.5 * R
@@ -989,8 +1112,10 @@ with section("7. Joule–Thomson effect", "Supporting"):
     with st.container(border=True):
         fig, ax = plt.subplots(figsize=(10, 5.0), dpi=120)
         ax.axhline(0, color=C_HEAD, lw=1.2)
-        ax.fill_between(Tj, muj, 0, where=(muj > 0), color="#BBF7D0", alpha=0.55, label="Cooling on throttling")
-        ax.fill_between(Tj, muj, 0, where=(muj < 0), color="#FECACA", alpha=0.55, label="Heating on throttling")
+        ax.fill_between(Tj, muj, 0, where=(muj > 0), color="#BBF7D0", alpha=0.55,
+                        label="Cooling on throttling")
+        ax.fill_between(Tj, muj, 0, where=(muj < 0), color="#FECACA", alpha=0.55,
+                        label="Heating on throttling")
         ax.plot(Tj, muj, color=C_VDW, lw=2.6)
         ax.axvline(T_inv, color=C_CRIT, ls=":", lw=1.8, label=f"T_inv = {T_inv:.1f} K")
         ax.axvline(T_K, color=C_USER, ls="--", lw=1.2, label=f"Current T = {T_K:.0f} K")
@@ -998,35 +1123,63 @@ with section("7. Joule–Thomson effect", "Supporting"):
         ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
         fig.tight_layout()
         show(fig)
-    rows7 = []
+    jt_rows, jt_names, jt_tinv, jt_colors = [], [], [], []
     for nm in PRESET_NAMES:
         a_g, b_g, _ = GASES[nm]
+        ti_g = 2 * a_g / (R * b_g)
         mu300 = (2.0 * a_g / (R * 300.0) - b_g) / Cp_m
-        rows7.append((nm.split(" (")[0],
-                      [f"{2 * a_g / (R * b_g):.1f}", f"{mu300:.4f}", f"{-10.0 * mu300:+.3f}"],
-                      nm == choice_name))
+        short = nm.split(" (")[0]
+        jt_rows.append((short, [f"{ti_g:.1f}", f"{mu300:.4f}", f"{-10.0 * mu300:+.3f}"],
+                        nm == choice_name))
+        jt_names.append(short)
+        jt_tinv.append(ti_g)
+        jt_colors.append(C_CRIT if nm == choice_name else C_VDW)
+    with st.container(border=True):
+        fig, ax = plt.subplots(figsize=(10, 4.6), dpi=120)
+        ax.bar(jt_names, jt_tinv, color=jt_colors, alpha=0.85)
+        style_ax(ax, "Gas", "Inversion temperature T_inv (K)", "Inversion temperatures of common gases")
+        plt.setp(ax.get_xticklabels(), rotation=25, ha="right")
+        fig.tight_layout()
+        show(fig)
     st.markdown(results_table(["Gas", "T_inv (K)", "μ_JT at 300 K (K/bar)",
-                               "T change for a 10 bar drop (K)"], rows7),
+                               "T change for a 10 bar drop (K)"], jt_rows),
                 unsafe_allow_html=True)
     st.caption("A negative T change means the gas cools when the pressure drops. Values use "
                "the linear approximation with C_p,m = 5R/2, so they show the trend.")
 
-with section("8. Virial expansion and the second virial coefficient", "Advanced"):
-    st.markdown("Z = 1 + B/V_m + C/V_m² + …. For a van der Waals gas B = b − a/(RT). B is "
-                "negative at low T and zero at the Boyle temperature.")
+with section("9. Virial expansion and the second virial coefficient", "Advanced"):
+    st.markdown("Real gases can be written as a power series in 1/V_m: Z = 1 + B/V_m + C/V_m² + …. "
+                "The second virial coefficient B measures the net effect of attraction and "
+                "repulsion between pairs of molecules. For a van der Waals gas B = b − a/(RT). B is "
+                "negative at low temperature (attraction dominates) and positive at high "
+                "temperature. It is zero at the Boyle temperature.")
     st.latex(r"Z=1+\frac{B}{V_m}+\frac{C}{V_m^2}+\cdots,\qquad B=b-\frac{a}{RT}")
     B_state = b - a / (R * T_K)
     Z_v1 = 1.0 + B_state / Vm
-    Tg8 = np.linspace(100.0, 1000.0, 400)
-    B8 = (b - a / (R * Tg8)) * 1000.0
+    err_virial = 100 * (Z_v1 - Z) / Z
+    Tg9 = np.linspace(100.0, 1000.0, 400)
+    B9 = (b - a / (R * Tg9)) * 1000.0
+    Vz9 = np.linspace(1.2 * b, 6.0 * Vc, 500)
+    Zex9 = p_vdw(Vz9, T_K, a, b) * Vz9 / (R * T_K)
+    Zvi9 = 1.0 + (b - a / (R * T_K)) / Vz9
+    ok9 = Zex9 > 0
     with st.container(border=True):
-        fig, ax = plt.subplots(figsize=(10, 4.8), dpi=120)
-        ax.plot(Tg8, B8, color=C_VDW, lw=2.4, label="B(T) = b − a/(RT)")
-        ax.axhline(0, color=C_IDEAL, lw=1.2)
-        ax.axvline(T_boyle, color=C_CRIT, ls=":", lw=1.6, label=f"Boyle temperature = {T_boyle:.1f} K")
-        ax.axvline(T_K, color=C_USER, ls="--", lw=1.2, label=f"Current T = {T_K:.0f} K")
-        style_ax(ax, "Temperature T (K)", "B (cm³/mol)", "Second virial coefficient")
-        ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+        fig, (axB, axZ) = plt.subplots(1, 2, figsize=(13, 5.0), dpi=120)
+        axB.plot(Tg9, B9, color=C_VDW, lw=2.4, label="B(T) = b − a/(RT)")
+        axB.axhline(0, color=C_IDEAL, lw=1.2)
+        axB.axvline(T_boyle, color=C_CRIT, ls=":", lw=1.6,
+                    label=f"Boyle temperature = {T_boyle:.1f} K")
+        axB.axvline(T_K, color=C_USER, ls="--", lw=1.2, label=f"Current T = {T_K:.0f} K")
+        style_ax(axB, "Temperature T (K)", "B (cm³/mol)", "Second virial coefficient")
+        axB.legend(fontsize=9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
+        axZ.plot(1.0 / Vz9[ok9], Zex9[ok9], color=C_VDW, lw=2.4, label="Exact van der Waals Z")
+        axZ.plot(1.0 / Vz9, Zvi9, color=C_ORANGE, lw=2.0, ls="--", label="Virial, first order")
+        axZ.axhline(1.0, color=C_IDEAL, lw=1.0)
+        axZ.plot(1.0 / Vm, Z, "*", color=C_USER, ms=14, zorder=5, label="Current state")
+        axZ.set_ylim(0, 1.6)
+        style_ax(axZ, "1 / molar volume (L⁻¹·mol)", "Compressibility Z",
+                 f"Z against 1/V_m at T = {T_K:.0f} K")
+        axZ.legend(fontsize=9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
         fig.tight_layout()
         show(fig)
     st.markdown(results_table(["Quantity", "Value"], [
@@ -1034,12 +1187,17 @@ with section("8. Virial expansion and the second virial coefficient", "Advanced"
         ("Boyle temperature T_B (K), where B = 0", [f"{T_boyle:.2f}"], True),
         ("Z exact (van der Waals)", [f"{Z:.4f}"], False),
         ("Z from first-order virial expansion", [f"{Z_v1:.4f}"], False),
+        ("Error of the first-order virial Z (%)", [f"{err_virial:+.2f}"], False),
     ]), unsafe_allow_html=True)
+    st.caption("The first-order virial expansion is accurate when the volume is large. Near "
+               "the liquid region higher terms in 1/V_m are needed.")
 
-with section("9. Molecular picture: piston and particle interaction", "Core"):
-    st.markdown("Short-range repulsion gives the excluded volume b. Longer-range attraction "
-                "lowers the pressure, which gives the a term. The curve is a qualitative "
-                "Lennard-Jones shape.")
+with section("10. Molecular picture: piston, interaction and particle box", "Core"):
+    st.markdown("Two effects produce van der Waals behaviour. At **short range** molecules repel "
+                "each other strongly, so they cannot overlap. This is the source of the excluded "
+                "volume b. At **longer range** they attract weakly, which lowers the pressure. "
+                "This is the source of the a term. The curve is a qualitative Lennard-Jones "
+                "shape, drawn only to illustrate it.")
     Vp_frac = st.slider("Piston position: molar volume in units of V_c", 0.60, 4.00, 1.50, 0.01,
                         key="pist")
     Vp = Vp_frac * Vc
@@ -1064,19 +1222,45 @@ with section("9. Molecular picture: piston and particle interaction", "Core"):
         axp.set_yticks([])
         for sp in axp.spines.values():
             sp.set_visible(False)
-        axp.set_title("Cylinder with piston (isothermal)", fontsize=12, fontweight="bold", color=C_HEAD)
+        axp.set_title("Cylinder with piston (isothermal)", fontsize=12, fontweight="bold",
+                      color=C_HEAD)
         axu.axvspan(0.9, 1.122, color="#FCA5A5", alpha=0.35, label="Repulsion (short range)")
         axu.axvspan(1.122, 2.5, color="#BFDBFE", alpha=0.35, label="Attraction (longer range)")
         axu.plot(r_rel, U_lj, color=C_HEAD, lw=2.6)
         axu.axhline(0, color="gray", lw=1)
         axu.set_ylim(-1.2, 1.5)
         style_ax(axu, "Separation r/σ", "Potential energy U/ε", "Molecular interaction (qualitative)")
-        axu.legend(fontsize=9, frameon=True, facecolor="white", edgecolor="#CBD5E1", loc="upper right")
+        axu.legend(fontsize=9, frameon=True, facecolor="white", edgecolor="#CBD5E1",
+                   loc="upper right")
         fig.tight_layout()
         show(fig)
+    rng = np.random.default_rng(7)
+    N_show = 40
+    S_box = 3.0 * np.sqrt(Vr)
+    pts = rng.uniform(0.0, S_box, size=(N_show, 2))
+    with st.container(border=True):
+        fig, ax = plt.subplots(figsize=(6.5, 6.5), dpi=120)
+        ax.set_facecolor(C_PANEL)
+        ax.add_patch(Rectangle((0.0, 0.0), S_box, S_box, fill=False, lw=2.5, ec=C_HEAD))
+        for x_, y_ in pts:
+            ax.add_patch(plt.Circle((x_, y_), 0.04 * S_box, color=C_VDW, alpha=0.85))
+        ax.set_xlim(-0.1 * S_box, 1.1 * S_box)
+        ax.set_ylim(-0.1 * S_box, 1.1 * S_box)
+        ax.set_aspect("equal")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_title(f"Particle box (2D sketch), V_r = {Vr:.2f}", fontsize=12,
+                     fontweight="bold", color=C_HEAD)
+        fig.tight_layout()
+        show(fig)
+    st.caption("A smaller V_r means a more crowded box, so molecules feel each other's "
+               "repulsion more often. The sketch is random and illustrative only.")
 
-with section("10. Mixtures and other equations of state", "Advanced"):
-    st.markdown("**Mixing rules for a binary mixture**")
+with section("11. Mixtures and other equations of state", "Advanced"):
+    st.markdown("**Mixing rules for a binary mixture.** The van der Waals constants of a mixture "
+                "are averaged over the mole fractions. The cross term a₁₂ = √(a₁a₂)(1 − k₁₂) "
+                "allows for attraction between unlike molecules. k₁₂ is usually small and is "
+                "fitted to data.")
     st.latex(r"a_{mix}=\sum_i\sum_j x_ix_j a_{ij},\qquad b_{mix}=\sum_i x_ib_i,\qquad a_{ij}=\sqrt{a_ia_j}\,(1-k_{ij})")
     mA = st.selectbox("Gas A", PRESET_NAMES, index=0, key="mix_A")
     mB = st.selectbox("Gas B", PRESET_NAMES, index=1, key="mix_B")
@@ -1084,21 +1268,42 @@ with section("10. Mixtures and other equations of state", "Advanced"):
     k12 = st.slider("Binary interaction parameter k₁₂", 0.0, 0.3, 0.0, 0.01, key="mix_k")
     a1m, b1m, _ = GASES[mA]
     a2m, b2m, _ = GASES[mB]
+    xs_m = np.linspace(0.0, 1.0, 201)
+    x2_m = 1.0 - xs_m
     a12m = math.sqrt(a1m * a2m) * (1.0 - k12)
+    a_mix_arr = xs_m**2 * a1m + 2 * xs_m * x2_m * a12m + x2_m**2 * a2m
+    b_mix_arr = xs_m * b1m + x2_m * b2m
+    Tc_mix_arr = 8 * a_mix_arr / (27 * R * b_mix_arr)
     x1m, x2m = xA, 1.0 - xA
     a_mix = x1m**2 * a1m + 2 * x1m * x2m * a12m + x2m**2 * a2m
     b_mix = x1m * b1m + x2m * b2m
     Tc_mix, Pc_mix, Vc_mix = crit(a_mix, b_mix)
+    with st.container(border=True):
+        fig, (axa, axb, axt) = plt.subplots(1, 3, figsize=(14, 4.6), dpi=120)
+        style_ax(axa, "Mole fraction of A", "a_mix (bar·L²/mol²)", "Attraction constant")
+        axa.plot(xs_m, a_mix_arr, color=C_VDW, lw=2.2)
+        axa.plot(xA, a_mix, "o", color=C_CRIT, ms=8)
+        style_ax(axb, "Mole fraction of A", "b_mix (L/mol)", "Excluded volume")
+        axb.plot(xs_m, b_mix_arr, color=C_ORANGE, lw=2.2)
+        axb.plot(xA, b_mix, "o", color=C_CRIT, ms=8)
+        style_ax(axt, "Mole fraction of A", "Critical temperature T_c (K)", "Mixture T_c")
+        axt.plot(xs_m, Tc_mix_arr, color=C_GREEN, lw=2.2)
+        axt.plot(xA, Tc_mix, "o", color=C_CRIT, ms=8)
+        fig.tight_layout()
+        show(fig)
     st.markdown(results_table(["Quantity", "Gas A", "Gas B", "Mixture"], [
         ("Mole fraction", [f"{x1m:.2f}", f"{x2m:.2f}", "1.00"], False),
         ("a (bar·L²/mol²)", [f"{a1m:.4f}", f"{a2m:.4f}", f"{a_mix:.4f}"], True),
         ("b (L/mol)", [f"{b1m:.5f}", f"{b2m:.5f}", f"{b_mix:.5f}"], True),
-        ("Critical temperature T_c (K)", [f"{crit(a1m, b1m)[0]:.2f}", f"{crit(a2m, b2m)[0]:.2f}", f"{Tc_mix:.2f}"], False),
-        ("Critical pressure P_c (bar)", [f"{crit(a1m, b1m)[1]:.2f}", f"{crit(a2m, b2m)[1]:.2f}", f"{Pc_mix:.2f}"], False),
+        ("Critical temperature T_c (K)",
+         [f"{crit(a1m, b1m)[0]:.2f}", f"{crit(a2m, b2m)[0]:.2f}", f"{Tc_mix:.2f}"], False),
+        ("Critical pressure P_c (bar)",
+         [f"{crit(a1m, b1m)[1]:.2f}", f"{crit(a2m, b2m)[1]:.2f}", f"{Pc_mix:.2f}"], False),
     ]), unsafe_allow_html=True)
 
     st.markdown("**Compressibility of the current gas: van der Waals vs Redlich–Kwong vs Peng–Robinson**")
-    omega = st.slider("Acentric factor ω (CO₂ ≈ 0.225, N₂ ≈ 0.04)", 0.0, 0.5, 0.225, 0.005, key="eos_w")
+    omega = st.slider("Acentric factor ω (CO₂ ≈ 0.225, N₂ ≈ 0.04)", 0.0, 0.5, 0.225, 0.005,
+                      key="eos_w")
     Pgrid_e = np.linspace(0.5, 150.0, 300)
     Zv_e = np.array([eos_Z("vdW", p_, T_K, a, b, omega) for p_ in Pgrid_e])
     Zr_e = np.array([eos_Z("RK", p_, T_K, a, b, omega) for p_ in Pgrid_e])
@@ -1120,17 +1325,20 @@ with section("10. Mixtures and other equations of state", "Advanced"):
         ("Redlich–Kwong", [f"{eos_Z('RK', P_bar, T_K, a, b, omega):.4f}"], False),
         ("Peng–Robinson", [f"{eos_Z('PR', P_bar, T_K, a, b, omega):.4f}"], False),
     ]), unsafe_allow_html=True)
+    st.caption("Redlich–Kwong and Peng–Robinson use the same critical data for their constants, "
+               "so the comparison shows the shape of the models, not fitted data.")
 
-with section("11. Measured data overlay", "Optional"):
+with section("12. Measured data overlay", "Optional"):
     st.markdown("Type measured pressures (bar) and molar volumes (L/mol) at the current "
                 "temperature. The page compares each one with the van der Waals prediction. "
                 "Leave a volume blank to skip that row.")
     meas_df = pd.DataFrame({"Pressure P (bar)": [20.0, 40.0, 60.0],
                             "Measured molar volume V_m (L/mol)": [np.nan, np.nan, np.nan]})
-    edited_m = st.data_editor(meas_df, num_rows="dynamic", use_container_width=True, key="meas_tbl")
+    edited_m = st.data_editor(meas_df, num_rows="dynamic", use_container_width=True,
+                              key="meas_tbl")
     P_meas = pd.to_numeric(edited_m.iloc[:, 0], errors="coerce").to_numpy(dtype=float)
     V_meas = pd.to_numeric(edited_m.iloc[:, 1], errors="coerce").to_numpy(dtype=float)
-    rows11, pts_P, pts_V = [], [], []
+    rows12, pts_P, pts_V = [], [], []
     for pm, vm in zip(P_meas, V_meas):
         if not np.isfinite(pm) or pm <= 0:
             continue
@@ -1138,27 +1346,72 @@ with section("11. Measured data overlay", "Optional"):
         V_model = V_model[-1] if V_model else float("nan")
         if np.isfinite(vm) and np.isfinite(V_model):
             err = 100 * (vm - V_model) / V_model
-            rows11.append((f"P = {pm:.2f} bar", [f"{vm:.4f}", f"{V_model:.4f}", f"{err:+.2f}"], False))
+            rows12.append((f"P = {pm:.2f} bar",
+                           [f"{vm:.4f}", f"{V_model:.4f}", f"{err:+.2f}"], False))
             pts_P.append(pm)
             pts_V.append(vm)
         else:
-            rows11.append((f"P = {pm:.2f} bar", ["—", fmt(V_model, 4), "—"], False))
-    if rows11:
-        st.markdown(results_table(["Point", "Measured V_m (L/mol)", "Model V_m (L/mol)", "Error (%)"],
-                                  rows11), unsafe_allow_html=True)
+            rows12.append((f"P = {pm:.2f} bar", ["—", fmt(V_model, 4), "—"], False))
+    if rows12:
+        st.markdown(results_table(["Point", "Measured V_m (L/mol)", "Model V_m (L/mol)",
+                                   "Error (%)"], rows12), unsafe_allow_html=True)
     else:
         st.info("Enter at least one pressure to see the model prediction.")
-    Vgrid11 = np.linspace(0.6 * Vc, 4.0 * Vc, 600)
+    Vgrid12 = np.linspace(0.6 * Vc, 4.0 * Vc, 600)
     with st.container(border=True):
         fig, ax = plt.subplots(figsize=(10, 5.0), dpi=120)
-        P11 = p_vdw(Vgrid11, T_K, a, b)
-        ok11 = (P11 > 0) & (P11 < 3 * Pc)
-        ax.plot(Vgrid11[ok11], P11[ok11], color=C_VDW, lw=2.4,
+        P12 = p_vdw(Vgrid12, T_K, a, b)
+        ok12 = (P12 > 0) & (P12 < 3 * Pc)
+        ax.plot(Vgrid12[ok12], P12[ok12], color=C_VDW, lw=2.4,
                 label=f"Van der Waals model, T = {T_K:.0f} K")
         if pts_P:
             ax.plot(pts_V, pts_P, "o", color=C_CRIT, ms=9, zorder=5, label="Measured points")
         ax.set_ylim(0, 3 * Pc)
-        style_ax(ax, "Molar volume V_m (L/mol)", "Pressure P (bar)", "Measured points against the model")
+        style_ax(ax, "Molar volume V_m (L/mol)", "Pressure P (bar)",
+                 "Measured points against the model")
         ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
         fig.tight_layout()
         show(fig)
+
+# ----------------------------------------------------------------
+# Equations, collapsed by default
+# ----------------------------------------------------------------
+with section("Full equation list", "Optional"):
+    st.markdown("**1. Van der Waals equation**")
+    st.latex(r"\left(P + \frac{a n^2}{V^2}\right)(V - n b) = n R T")
+    st.markdown("**2. Critical constants**")
+    st.latex(r"T_c = \frac{8a}{27Rb}, \qquad P_c = \frac{a}{27b^2}, \qquad V_c = 3b, \qquad Z_c = \frac{3}{8}")
+    st.markdown("**3. Reduced form (critical point at (1, 1, 1))**")
+    st.latex(r"P_r = \frac{8T_r}{3V_r - 1} - \frac{3}{V_r^2}")
+    st.markdown("**4. Spinodal (where dP/dV = 0)**")
+    st.latex(r"T_r = \frac{(3V_r - 1)^2}{4V_r^3}, \qquad P_r = \frac{3V_r - 2}{V_r^3}")
+    st.markdown("**5. Maxwell equal-area rule**")
+    st.latex(r"\int_{V_l}^{V_g} P\,dV = P_{sat}\,(V_g - V_l)")
+    st.markdown("**6. Compressibility factor**")
+    st.latex(r"Z = \frac{PV}{RT} = Z_c\,\frac{P_r V_r}{T_r}")
+    st.markdown("**7. Joule–Thomson coefficient and inversion temperature**")
+    st.latex(r"\mu_{JT} \approx \frac{1}{C_{p,m}}\left(\frac{2a}{RT} - b\right), \qquad T_{inv} = \frac{2a}{Rb}")
+    st.markdown("**8. Departure functions and heat capacities**")
+    st.latex(r"U_{res} = -\frac{a}{V_m}, \qquad H_{res} = \frac{RTb}{V_m - b} - \frac{2a}{V_m}, \qquad C_p - C_v = \frac{R}{1 - \dfrac{2a(V_m-b)^2}{RTV_m^3}}")
+    st.markdown("**9. Isothermal work, entropy and adiabat**")
+    st.latex(r"W = \int_{V_1}^{V_2} P\,dV, \qquad \Delta S = R\ln\frac{V_2 - b}{V_1 - b}, \qquad T(V_m - b)^{R/C_v} = \text{const}")
+    st.markdown("**10. Carnot and Otto efficiencies**")
+    st.latex(r"\eta_{Carnot} = 1 - \frac{T_c}{T_h}, \qquad \eta_{Otto} = 1 - r^{1-\gamma}")
+    st.markdown("**11. Stability and compressibility**")
+    st.latex(r"\left(\frac{\partial P}{\partial V_m}\right)_T < 0 \;\text{(stable)}, \qquad \kappa_T = -\frac{1}{V}\left(\frac{\partial V}{\partial P}\right)_T")
+    st.markdown("**12. Mixing rules**")
+    st.latex(r"a_{mix} = \sum_i\sum_j x_i x_j \sqrt{a_i a_j}(1-k_{ij}), \qquad b_{mix} = \sum_i x_i b_i")
+    st.markdown("**13. Virial expansion**")
+    st.latex(r"Z = 1 + \frac{B}{V_m} + \frac{C}{V_m^2} + \cdots, \qquad B = b - \frac{a}{RT}")
+    st.markdown("**14. Symbols**")
+    st.markdown(
+        "| Symbol | Meaning | Unit |\n"
+        "|---|---|---|\n"
+        "| $P$, $V_m$, $T$ | pressure, molar volume, temperature | bar, L/mol, K |\n"
+        "| $a$, $b$ | attraction and excluded-volume constants | bar·L²/mol², L/mol |\n"
+        "| $R$ | gas constant | 0.08314 L·bar/(mol·K) |\n"
+        "| $P_r$, $V_r$, $T_r$ | reduced pressure, volume, temperature | dimensionless |\n"
+        "| $Z$ | compressibility factor | dimensionless |\n"
+        "| $B$, $C$ | second and third virial coefficients | L/mol, (L/mol)² |\n"
+        "| $\\gamma$ | heat capacity ratio Cp/Cv | dimensionless |\n"
+    )
