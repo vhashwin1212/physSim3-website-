@@ -73,19 +73,19 @@ def draw_pendulum(ax, th, om, label):
     """Draw pivot, string, bob, angle arc and velocity arrow.
     th = 0 means hanging straight down."""
     bob = (L * np.sin(th), -L * np.cos(th))
-    ax.plot([0, 0], [0, -L * 1.15], color="lightgray", lw=1, ls="--")
-    ax.plot([0, bob[0]], [0, bob[1]], color="black", lw=2.5)
-    ax.plot(0, 0, "ko", ms=6)
-    r = 0.08 * max(L, 0.5)
+    ax.plot([0, 0], [0, -L * 1.15], color="lightgray", lw=1.2, ls="--")
+    ax.plot([0, bob[0]], [0, bob[1]], color="black", lw=3)
+    ax.plot(0, 0, "ko", ms=8)
+    r = 0.1 * max(L, 0.5)
     ax.add_patch(plt.Circle(bob, r, color="tab:blue", zorder=3))
 
     # Arc showing the angle from the vertical
     arc_t = np.linspace(0, th, 40)
     arc_r = 0.3 * L
     ax.plot(arc_r * np.sin(arc_t), -arc_r * np.cos(arc_t),
-            color="tab:red", lw=1.2)
+            color="tab:red", lw=1.5)
     ax.text(arc_r * np.sin(th / 2) * 1.6, -arc_r * np.cos(th / 2) * 1.6,
-            f"{np.degrees(th):.1f}°", color="tab:red", fontsize=11,
+            f"{np.degrees(th):.1f}°", color="tab:red", fontsize=13,
             ha="center", va="center")
 
     # Velocity arrow: tangent to the path, length proportional to speed.
@@ -96,19 +96,19 @@ def draw_pendulum(ax, th, om, label):
     if abs(length) > 1e-6:
         tip = (bob[0] + length * dx, bob[1] + length * dy)
         ax.annotate("", xy=tip, xytext=bob,
-                    arrowprops=dict(arrowstyle="-|>", color="tab:green", lw=2.5))
+                    arrowprops=dict(arrowstyle="-|>", color="tab:green", lw=3))
         ax.text(tip[0] + 0.05 * L, tip[1] + 0.05 * L,
                 f"v = {v_t:+.2f} m/s", color="tab:green",
-                fontsize=11, ha="left", va="bottom")
+                fontsize=13, ha="left", va="bottom")
     else:
         ax.text(bob[0] + 0.1 * L, bob[1] + 0.1 * L, "v = 0 m/s",
-                color="tab:green", fontsize=11, ha="left", va="bottom")
+                color="tab:green", fontsize=13, ha="left", va="bottom")
 
     lim = 1.7 * L
     ax.set_xlim(-lim, lim)
     ax.set_ylim(-1.5 * L, 0.5 * L)
     ax.set_aspect("equal")
-    ax.set_title(label, fontsize=12.5)
+    ax.set_title(label, fontsize=14, fontweight="bold")
     ax.set_xticks([])
     ax.set_yticks([])
     ax.grid(False)
@@ -121,12 +121,13 @@ moments = [
     (T_used / 2, "t = T/2"),
     (3 * T_used / 4, "t = 3T/4"),
 ]
-fig_d, axes = plt.subplots(1, 4, figsize=(17.5, 4.5))   # 25% larger than before
-for ax, (tm, lab) in zip(axes, moments):
+fig_d, axes = plt.subplots(2, 2, figsize=(12, 8.5), dpi=120)
+for ax, (tm, lab) in zip(axes.flatten(), moments):
     th_m, om_m = state_at(tm)
     draw_pendulum(ax, th_m, om_m, f"{lab} = {tm:.2f} s")
 fig_d.tight_layout()
-st.pyplot(fig_d)
+st.pyplot(fig_d, use_container_width=True)
+plt.close(fig_d)
 
 if period is None:
     st.caption("Not enough swings were found in the simulated time, so the "
@@ -164,6 +165,7 @@ ax2.grid(alpha=0.3)
 ax2.legend(fontsize=8)
 fig.tight_layout()
 st.pyplot(fig)
+plt.close(fig)
 
 c1, c2 = st.columns(2)
 if period is not None:
@@ -174,14 +176,3 @@ c2.metric("Small-angle period (s)", f"{T_small:.3f}")
 
 st.caption("With damping = 0 the total energy stays flat. Large starting angles "
            "make the period longer than the small-angle value.")
-st.divider()
-with st.expander("Show the equations (optional)"):
-    st.latex(r"\ddot\theta = -\frac{g}{L}\sin\theta - b\,\dot\theta"
-             r"\quad \text{(equation of motion with damping } b\text{)}")
-    st.latex(r"\sin\theta \approx \theta \;\Rightarrow\; \ddot\theta = -\frac{g}{L}\,\theta"
-             r"\quad \text{(small angle)}")
-    st.latex(r"T_0 = 2\pi\sqrt{\frac{L}{g}}")
-    st.latex(rf"T_0 = 2\pi\sqrt{{\frac{{{L:.2f}}}{{{g:.2f}}}}} = {T_small:.3f}\ \mathrm{{s}}")
-    st.latex(r"v = L\,\dot\theta, \qquad h = L(1-\cos\theta)")
-    st.latex(r"E_k = \tfrac{1}{2}v^2, \qquad E_p = g\,h, \qquad E_{\text{total}} = E_k + E_p")
-    st.latex(r"\text{Solved numerically with RK4, step } \Delta t = 0.001\ \mathrm{s}")
