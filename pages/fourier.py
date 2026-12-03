@@ -198,3 +198,21 @@ st.caption("Square and triangle waves with symmetric levels contain only odd "
            "harmonics. Changing the upper and lower levels shifts the mean "
            "value and can add even harmonics. Square waves show Gibbs overshoot "
            "near the jumps.")
+st.divider()
+with st.expander("Show the equations (optional)"):
+    st.latex(r"f(t) = \frac{a_0}{2} + \sum_{n=1}^{N}\left[a_n\cos(n\omega_0 t) + b_n\sin(n\omega_0 t)\right]")
+    st.latex(rf"\omega_0 = \frac{{2\pi}}{{T}} = {w0:.4f}\ \mathrm{{rad/s}}, \qquad T = {T:g}\ \mathrm{{s}}")
+    st.latex(r"a_0 = \frac{2}{T}\int_0^T f(t)\,dt, \qquad"
+             r"a_n = \frac{2}{T}\int_0^T f(t)\cos(n\omega_0 t)\,dt")
+    st.latex(r"b_n = \frac{2}{T}\int_0^T f(t)\sin(n\omega_0 t)\,dt")
+    st.latex(r"C_n = \sqrt{a_n^2 + b_n^2}, \qquad \varphi_n = \operatorname{atan2}(b_n, a_n)")
+    st.latex(r"f(t) = \frac{a_0}{2} + \sum_{n=1}^{N} C_n\cos(n\omega_0 t - \varphi_n)")
+    st.markdown(
+        "The integrals are computed as averages over $M$ evenly spaced samples of one period, "
+        "because for evenly spaced samples the integral equals $T$ times the mean.\n\n"
+        "**Waveform definitions** (levels run from $A_{low}$ to $A_{high}$, with $x = t/T$):\n"
+        "- Square wave: high for $x < 0.5$, low otherwise.\n"
+        "- Sawtooth: rises linearly from low to high over one period.\n"
+        "- Triangle wave: rises from low to high at $x = 0.5$, then falls back.\n"
+        "- Custom segments: $f(t)$ equals the value you entered for each time interval, and 0 in gaps."
+    )
