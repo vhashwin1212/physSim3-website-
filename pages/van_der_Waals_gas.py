@@ -84,7 +84,7 @@ def critical_point(a, b):
 
 def synced_input(label, key, lo, hi, default, step, fmt):
     """A number box and a slider that always show the same value.
-    Returns the shared value."""
+    Used outside any form, so the on_change callbacks are allowed."""
     num_key, sl_key = f"{key}_num", f"{key}_sl"
     if num_key not in st.session_state:
         st.session_state[num_key] = default
@@ -106,9 +106,8 @@ def synced_input(label, key, lo, hi, default, step, fmt):
 
 
 def apply_gas(key):
-    """When a gas preset is chosen, copy its a and b into the boxes."""
-    choice = st.session_state[key]
-    vals = GASES[choice]
+    """When a gas preset is chosen, copy its a and b into the boxes and sliders."""
+    vals = GASES[st.session_state[key]]
     if vals is None:
         return
     a_val, b_val = vals
@@ -123,35 +122,39 @@ def apply_gas(key):
 # ------------------------------------------------------------------
 st.title("Van der Waals gas")
 st.caption("Real-gas isotherms from the van der Waals equation, compared with the "
-           "ideal gas law. Pick a gas or enter constants, set the state, then press Simulate.")
+           "ideal gas law. Pick a gas or enter constants, then set the plot options "
+           "and press Simulate.")
 
 # ------------------------------------------------------------------
-# Inputs in grouped boxes. Gas presets update a and b right away.
+# Inputs. Gas, state and constants update straight away (outside the form).
 # ------------------------------------------------------------------
 with st.container(border=True):
     st.markdown("**Gas**")
     st.selectbox("Gas preset (fills a and b)", list(GASES), key="vdw_gas",
                  on_change=apply_gas, args=("vdw_gas",))
 
+with st.container(border=True):
+    st.markdown("**State of the gas**")
+    g1, g2 = st.columns(2)
+    with g1:
+        n_mol = synced_input("Amount n (mol)", "vdw_n", 0.10, 10.0, 1.00, 0.01, "%.2f")
+    with g2:
+        T_K = synced_input("Temperature T (K)", "vdw_T", 100.0, 1000.0, 300.0, 1.0, "%.0f")
+
+with st.container(border=True):
+    st.markdown("**Van der Waals constants**")
+    st.caption("a = attraction between molecules (Pa·m⁶/mol²). "
+               "b = excluded volume per mole (m³/mol).")
+    c1, c2 = st.columns(2)
+    with c1:
+        a_pa = synced_input("a (×10⁻³ Pa·m⁶/mol²)", "vdw_a", 0.0, 1000.0, 364.0, 0.01, "%.2f")
+    with c2:
+        b_1e5 = synced_input("b (×10⁻⁵ m³/mol)", "vdw_b", 0.0, 500.0, 42.7, 0.01, "%.2f")
+
+# ------------------------------------------------------------------
+# Plot range and display options: inside the form, with the Simulate button
+# ------------------------------------------------------------------
 with st.form("vdw_form"):
-    with st.container(border=True):
-        st.markdown("**State of the gas**")
-        g1, g2 = st.columns(2)
-        with g1:
-            n_mol = synced_input("Amount n (mol)", "vdw_n", 0.10, 10.0, 1.00, 0.01, "%.2f")
-        with g2:
-            T_K = synced_input("Temperature T (K)", "vdw_T", 100.0, 1000.0, 300.0, 1.0, "%.0f")
-
-    with st.container(border=True):
-        st.markdown("**Van der Waals constants**")
-        st.caption("a = attraction between molecules (Pa·m⁶/mol²). "
-                   "b = excluded volume per mole (m³/mol).")
-        c1, c2 = st.columns(2)
-        with c1:
-            a_pa = synced_input("a (×10⁻³ Pa·m⁶/mol²)", "vdw_a", 0.0, 1000.0, 364.0, 0.01, "%.2f")
-        with c2:
-            b_1e5 = synced_input("b (×10⁻⁵ m³/mol)", "vdw_b", 0.0, 500.0, 42.7, 0.01, "%.2f")
-
     with st.container(border=True):
         st.markdown("**Plot range and display**")
         p1, p2 = st.columns(2)
@@ -164,7 +167,7 @@ with st.form("vdw_form"):
         show_crit = sh2.checkbox("Mark the critical point", value=True, key="vdw_crit")
         show_coex = sh3.checkbox("Shade the unstable region", value=False, key="vdw_coex")
 
-    submitted = st.form_submit_button("▶ Simulate", type="primary", use_container_width=True)
+    st.form_submit_button("▶ Simulate", type="primary", use_container_width=True)
 
 # Convert to SI units
 a = a_pa * 1e-3          # Pa·m⁶/mol²
@@ -270,14 +273,14 @@ with st.expander("Graphs between quantities (optional)"):
 
     # 1. P against 1/V: the ideal gas is a straight line through the origin
     V_grid = np.linspace(V_min, V_max, 800)
-    x_inv = 1.0 / (V_grid / n_mol) * 1e-3          # 1/(molar volume), in mol/L
+    x_inv = (n_mol / V_grid) * 1e-3                 # 1/(molar volume), in mol/L
     Pv_grid = p_vdw(V_grid, n_mol, T_K, a, b) / 1e5
     Pi_grid = p_ideal(V_grid, n_mol, T_K) / 1e5
     fig1, ax1 = plt.subplots(figsize=(8, 4.4), dpi=120)
     ax1.set_facecolor(C_PANEL)
     ax1.plot(x_inv, Pv_grid, color=C_VDW, lw=2.4, label="Van der Waals")
     ax1.plot(x_inv, Pi_grid, color=C_IDEAL, lw=1.8, ls="--", label="Ideal gas")
-    ax1.set_xlabel("1 / molar volume (L⁻¹·mol)", fontsize=10)
+    ax1.set_xlabel("1 / molar volume (mol/L)", fontsize=10)
     ax1.set_ylabel("Pressure P (bar)", fontsize=10)
     ax1.set_title("P against 1/V", fontsize=11, fontweight="bold", color=C_HEAD)
     ax1.grid(True, linestyle="--", linewidth=0.5, color="#CBD5E1", alpha=0.8)
@@ -288,15 +291,15 @@ with st.expander("Graphs between quantities (optional)"):
     st.pyplot(fig1, use_container_width=True)
     plt.close(fig1)
 
-    # 2. Compressibility factor Z = PV / nRT against pressure (real-gas deviation)
-    P_range = np.linspace(0.5e5, 100e5, 400)                  # 0.5 to 100 bar
+    # 2. Compressibility factor Z = PV / nRT against pressure
+    P_range = np.linspace(0.5e5, 100e5, 400)        # 0.5 to 100 bar
     V_of_P = []
     for Pv in P_range:
         coeffs = [Pv, -(Pv * n_mol * b + n_mol * R_GAS * T_K), a * n_mol**2, -a * n_mol**3 * b]
         roots = np.roots(coeffs)
         real = roots[np.abs(roots.imag) < 1e-9].real
         real = real[real > n_mol * b]
-        V_of_P.append(real.max() if real.size else np.nan)   # largest root = vapour-like
+        V_of_P.append(real.max() if real.size else np.nan)   # largest root = gas-like
     V_of_P = np.array(V_of_P)
     Z = P_range * V_of_P / (n_mol * R_GAS * T_K)
     fig2, ax2 = plt.subplots(figsize=(8, 4.4), dpi=120)
@@ -315,7 +318,7 @@ with st.expander("Graphs between quantities (optional)"):
     st.pyplot(fig2, use_container_width=True)
     plt.close(fig2)
 
-    # 3. Pressure against temperature at constant volume (the isochore)
+    # 3. Pressure against temperature at constant volume
     T_grid = np.linspace(100.0, 1000.0, 400)
     V_fixed = (V_min + V_max) / 2.0
     Pt_vdw = p_vdw(V_fixed, n_mol, T_grid, a, b) / 1e5
