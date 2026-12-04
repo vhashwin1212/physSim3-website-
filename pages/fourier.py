@@ -21,6 +21,7 @@ C_TARGET = "#0F172A"
 C_PARTIAL = "#DC2626"
 C_BAR = "#2563EB"
 C_PHASE = "#EA580C"
+C_IM = "#7C3AED"
 
 LEVELS = {
     "Essential": ("🔴", "#DC2626"),
@@ -47,28 +48,29 @@ HELP_LO = ("Lower level of the waveform (the low value). The mean value is the m
 
 PAGE_CSS = """
 <style>
-.block-container {padding-top: 1.5rem; padding-bottom: 2rem;}
-.res-card {background:#F8FAFC; border-radius:12px; padding:14px 16px;
+.block-container {padding-top: 2rem; padding-bottom: 3rem;}
+.res-card {background:#F8FAFC; border-radius:12px; padding:18px 20px;
            box-shadow:0 1px 6px rgba(15,23,42,0.06); border:1px solid #E2E8F0;
-           overflow-x:auto;}
+           overflow-x:auto; margin-top:10px; margin-bottom:10px;}
 .res-table {width:100%; border-collapse:collapse; font-size:1.05rem;}
-.res-table th {background:#1E293B; color:white; text-align:left; padding:10px 12px;
+.res-table th {background:#1E293B; color:white; text-align:left; padding:12px 14px;
                font-size:1rem; white-space:nowrap;}
 .res-table th.num {text-align:right;}
-.res-table td {padding:9px 12px; border-bottom:1px solid #E2E8F0; color:#1E293B;}
+.res-table td {padding:11px 14px; border-bottom:1px solid #E2E8F0; color:#1E293B;}
 .res-table td.num {text-align:right; font-variant-numeric:tabular-nums; font-weight:600;}
 .res-table tr.key td {background:#EFF6FF; font-weight:700; color:#1E40AF;}
 .sec-head {background:#FFFFFF; border:1px solid #E2E8F0; border-radius:8px;
-           padding:6px 10px; margin-top:8px; margin-bottom:2px;
+           padding:8px 12px; margin-top:18px; margin-bottom:6px;
            box-shadow:0 1px 3px rgba(15,23,42,0.05);}
 .sec-title {font-weight:700; font-size:1.0rem; color:#1E293B;}
-.sec-brief {font-size:0.9rem; color:#475569; margin-top:2px; line-height:1.35;}
+.sec-brief {font-size:0.9rem; color:#475569; margin-top:4px; line-height:1.5;}
 .sec-tag {display:inline-block; color:white; padding:1px 8px; border-radius:999px;
           font-size:0.72rem; font-weight:700; margin-left:6px; vertical-align:middle;}
-div[data-testid="stExpander"] {margin-top:-4px;}
+div[data-testid="stExpander"] {margin-top:-4px; margin-bottom:10px;}
+div[data-testid="stVerticalBlock"] > div {gap:0.9rem;}
 @media (max-width: 640px) {
   .res-table {font-size:0.92rem;}
-  .res-table th, .res-table td {padding:7px 8px;}
+  .res-table th, .res-table td {padding:8px 9px;}
   .sec-title {font-size:0.95rem;}
   .sec-brief {font-size:0.85rem;}
 }
@@ -189,6 +191,17 @@ def fourier_coeffs(shape, T, N, A_high, A_low, segs):
     return w0, a0, a_n, b_n
 
 
+@st.cache_data(show_spinner=False)
+def complex_coeffs(shape, T, N, A_high, A_low, segs):
+    """Complex coefficients c_n = (a_n - i b_n)/2 for n = -N..N, from the same samples."""
+    w0 = 2 * np.pi / T
+    ts = np.linspace(0, T, M_SAMPLES, endpoint=False)
+    fs = target(ts, shape, T, A_high, A_low, segs)
+    ns = np.arange(-N, N + 1)
+    c = np.array([np.mean(fs * np.exp(-1j * k * w0 * ts)) for k in ns])
+    return ns, c
+
+
 # ----------------------------------------------------------------
 # Page header
 # ----------------------------------------------------------------
@@ -286,6 +299,7 @@ if errors:
     st.stop()
 
 w0, a0, a_n, b_n = fourier_coeffs(shape, T, N, A_high, A_low, segs)
+ns_c, c_c_vals = complex_coeffs(shape, T, N, A_high, A_low, segs)
 
 t = np.linspace(0, 2 * T, 2000)       # show two periods
 t_one = t % T
@@ -436,6 +450,46 @@ with section("3. Coefficient table", "Supporting",
     else:
         off_msg("Coefficient table")
 
+# ---- 4 (new) ------------------------------------------------------
+with section("4. Complex-exponential form", "Advanced",
+             "Writes the same series as a sum of complex exponentials e^(inω₀t), with complex "
+             "coefficients cₙ for negative and positive n.", expanded=False):
+    st.markdown(
+        "The real form uses cosines and sines. The complex form combines them into one sum over "
+        "positive and negative harmonics. Each coefficient cₙ is a complex number, and its "
+        "magnitude |cₙ| is half the amplitude of the matching real harmonic. For n ≥ 1, "
+        "c₋ₙ is the complex conjugate of cₙ, so the sum is real.")
+    st.latex(r"f(t) = \sum_{n=-\infty}^{\infty} c_n\,e^{\,i n\omega_0 t}")
+    st.latex(r"c_n = \frac{1}{T}\int_0^T f(t)\,e^{-i n\omega_0 t}\,dt, \qquad c_n = \frac{a_n - i\,b_n}{2}")
+    st.latex(r"|c_n| = \frac{C_n}{2}, \qquad \arg c_n = -\varphi_n, \qquad c_{-n} = c_n^{*}")
+    if show_table:
+        pass
+    complex_rows = []
+    for nn, cc in zip(ns_c, c_c_vals):
+        if nn < 0:
+            continue
+        if nn == 0:
+            complex_rows.append((f"n = {int(nn)}",
+                                 [f"{cc.real:+.4f}{cc.imag:+.4f}i", f"{abs(cc):.4f}",
+                                  "—"], False))
+        else:
+            complex_rows.append((f"n = {int(nn)}",
+                                 [f"{cc.real:+.4f}{cc.imag:+.4f}i", f"{abs(cc):.4f}",
+                                  f"{np.degrees(np.angle(cc)):+.2f}"],
+                                 bool(nn == largest_n)))
+    st.markdown(results_table(["Harmonic", "cₙ (complex)", "|cₙ|", "arg cₙ (deg)"],
+                              complex_rows), unsafe_allow_html=True)
+    st.caption("Check: |cₙ| equals Cₙ/2 for each n ≥ 1, and arg cₙ equals −φₙ. The c₀ "
+               "term is a₀/2, which is real.")
+    with st.container(border=True):
+        fig4, ax4 = plt.subplots(figsize=(10, 4.4), dpi=120)
+        ax4.bar(ns_c, np.abs(c_c_vals), color=C_VDW_IM if False else C_IM, width=0.7)
+        ax4.set_xticks(ns_c if N <= 12 else ns_c[::4])
+        style_ax(ax4, "Harmonic index n (negative and positive)", "|cₙ|",
+                 "Magnitude of the complex coefficients |cₙ|")
+        fig4.tight_layout()
+        show(fig4)
+
 # ----------------------------------------------------------------
 # Equations, collapsed by default
 # ----------------------------------------------------------------
@@ -466,7 +520,11 @@ with section("Full equation list", "Optional",
         "This is why the amplitude bars stay the same when you shift a wave."
     )
 
-    st.markdown("**5. Full equation with your values (up to N harmonics)**")
+    st.markdown("**5. Complex-exponential form**")
+    st.latex(r"f(t) = \sum_{n=-\infty}^{\infty} c_n\,e^{\,i n\omega_0 t}, \qquad c_n = \frac{a_n - i b_n}{2}")
+    st.latex(r"|c_n| = \frac{C_n}{2}, \qquad c_{-n} = c_n^{*}")
+
+    st.markdown("**6. Full equation with your values (up to N harmonics)**")
     terms1 = []
     for n in range(1, N + 1):
         if abs(a_n[n]) < 5e-4 and abs(b_n[n]) < 5e-4:
@@ -480,7 +538,7 @@ with section("Full equation list", "Optional",
     if not terms1:
         st.caption("All harmonics are zero, so only the mean value remains.")
 
-    st.markdown("**6. Waveform definitions**")
+    st.markdown("**7. Waveform definitions**")
     st.markdown(
         "Levels run from the lower level to the upper level, with $x = t/T$:\n"
         "- **Square wave:** upper level for $x < 0.5$, lower level otherwise.\n"
