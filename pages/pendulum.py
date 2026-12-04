@@ -126,7 +126,7 @@ for ax, (tm, lab) in zip(axes.flatten(), moments):
     th_m, om_m = state_at(tm)
     draw_pendulum(ax, th_m, om_m, f"{lab} = {tm:.2f} s")
 fig_d.tight_layout()
-st.pyplot(fig_d, use_container_width=True)
+st.pyplot(fig_d, width="stretch")
 plt.close(fig_d)
 
 if period is None:
