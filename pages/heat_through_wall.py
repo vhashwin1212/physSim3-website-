@@ -160,7 +160,7 @@ with st.form("heat_form"):
                                  max_value=300.0, value=20.0, step=0.01, key="h_tc")
 
     submitted = st.form_submit_button("▶ Simulate", type="primary",
-                                      use_container_width=True)
+                                      width="stretch")
 
 # ------------------------------------------------------------------
 # Physics (unchanged)
@@ -203,14 +203,14 @@ with st.container(border=True):
     fig, ax = plt.subplots(figsize=(10, 4.2), dpi=120)
     draw_wall(ax, L, T_hot, T_cold, q)
     fig.tight_layout()
-    st.pyplot(fig, use_container_width=True)
+    st.pyplot(fig, width="stretch")
     plt.close(fig)
 
 with st.container(border=True):
     fig, ax = plt.subplots(figsize=(9, 4.2), dpi=120)
     draw_profile(ax, L, T_hot, T_cold)
     fig.tight_layout()
-    st.pyplot(fig, use_container_width=True)
+    st.pyplot(fig, width="stretch")
     plt.close(fig)
 
 # ------------------------------------------------------------------
