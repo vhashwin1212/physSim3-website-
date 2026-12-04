@@ -553,7 +553,7 @@ with st.form("proj_form"):
                              horizontal=True, key="p_step")
 
     submitted = st.form_submit_button("▶ Simulate", type="primary",
-                                      use_container_width=True)
+                                      width="stretch")
 
 if submitted or "proj_run" not in st.session_state:
     st.session_state["proj_run"] = dict(
@@ -633,7 +633,7 @@ if p["show_w"] or p["show_nw"]:
 if p["show_w"]:
     fig = plot_trajectories(res_w, f"With wind (w = {p['w']:g} m/s)",
                             p["v0"], p["angle"], g, p["e"], p["k"], p["c_q"], p["w"])
-    st.pyplot(fig, use_container_width=True)
+    st.pyplot(fig, width="stretch")
     plt.close(fig)
 
 if p["show_nw"]:
@@ -641,7 +641,7 @@ if p["show_nw"]:
                         p["k"], p["c_q"], 0.0)
     fig = plot_trajectories(res_nw, "Without wind (w = 0 m/s)",
                             p["v0"], p["angle"], g, p["e"], p["k"], p["c_q"], 0.0)
-    st.pyplot(fig, use_container_width=True)
+    st.pyplot(fig, width="stretch")
     plt.close(fig)
 
 # ------------------------------------------------------------------
@@ -656,7 +656,7 @@ if p["show_scan"]:
                 if quad_on else None)
 
     fig = plot_critical(basic, quad, p["v0"], p["w"], p["k"], p["c_q"])
-    st.pyplot(fig, use_container_width=True)
+    st.pyplot(fig, width="stretch")
     plt.close(fig)
 
     def comp(ang, speed):
@@ -713,4 +713,4 @@ with st.expander("Show the equations (optional)"):
     st.latex(r"H = \frac{v_{y0}^2}{2g}, \qquad R = \frac{v_0^2 \sin 2\theta}{g}")
     st.latex(r"\dot v_x = -k(v_x - w), \qquad \dot v_y = -g - k\,v_y \quad \text{(linear drag)}")
     st.latex(r"\dot{\vec v} = -c\,|\vec v - \vec w|\,(\vec v - \vec w) - g\,\hat y \quad \text{(quadratic drag)}")
-    st.latex(r"v_{\text{after}} = -e\,v_{\text{before}} \quad \text{(vertical, at each bounce)}")
+    st.latex(r"v_{\text{after}} = -e\,v_{\text{before}} \quad \text{(vertical, at each bounce)}"
