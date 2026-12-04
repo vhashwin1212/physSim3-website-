@@ -155,7 +155,7 @@ with st.form("fourier_form"):
                 segs.append((s_start, s_end, s_val))
 
     submitted = st.form_submit_button("▶ Simulate", type="primary",
-                                      use_container_width=True)
+                                      width="stretch")
 
 # ------------------------------------------------------------------
 # Computation
@@ -210,7 +210,7 @@ with st.container(border=True):
         ax1.spines[side].set_visible(False)
     ax1.legend(fontsize=9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
     fig1.tight_layout()
-    st.pyplot(fig1, use_container_width=True)
+    st.pyplot(fig1, width="stretch")
     plt.close(fig1)
 
 # ------------------------------------------------------------------
@@ -233,7 +233,7 @@ with s_left:
         for side in ("top", "right"):
             ax2.spines[side].set_visible(False)
         fig2.tight_layout()
-        st.pyplot(fig2, use_container_width=True)
+        st.pyplot(fig2, width="stretch")
         plt.close(fig2)
 with s_right:
     with st.container(border=True):
@@ -248,7 +248,7 @@ with s_right:
         for side in ("top", "right"):
             ax3.spines[side].set_visible(False)
         fig3.tight_layout()
-        st.pyplot(fig3, use_container_width=True)
+        st.pyplot(fig3, width="stretch")
         plt.close(fig3)
 
 # ------------------------------------------------------------------
