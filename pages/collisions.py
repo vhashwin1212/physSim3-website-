@@ -522,7 +522,7 @@ with st.form("col_inputs_form"):
             shown,
             column_config=column_config,
             num_rows="fixed",
-            use_container_width=True,
+            width="stretch",
             key=f"col_editor_{int(is2d)}_{n}_{st.session_state['col_ver']}",
         )
 
@@ -547,7 +547,7 @@ with st.form("col_inputs_form"):
             use_walls, wall_half, e_wall = False, None, 1.0
 
     run_clicked = st.form_submit_button("▶ Simulate", type="primary",
-                                        use_container_width=True)
+                                        width="stretch")
 
 force_run = st.session_state.pop("col_force_run", False)
 stale_cache = (
@@ -657,7 +657,7 @@ if sim is not None:
     if com_frame:
         trajs_com = sim["P"] - sim["v_com"][None, None, :] * sim["T"][:, None, None]
         evs_com = [
-            dict(**ev, point=ev["point"] - sim["v_com"] * ev["t"])
+            {**ev, "point": np.asarray(ev["point"]) - sim["v_com"] * ev["t"]}
             for ev in sim["events"]
         ]
     else:
@@ -681,7 +681,7 @@ if sim is not None:
         draw_scene(ax, P_pan, V_pan, m, r, is2d, title_pan, lim, s, rd,
                    trajectories=tr_pan, events=ev_pan, walls=walls)
         fig.tight_layout()
-        st.pyplot(fig, use_container_width=True)
+        st.pyplot(fig, width="stretch")
         plt.close(fig)
 else:
     st.info("No simulation to draw. See the message above.")
@@ -863,7 +863,7 @@ if sim is not None:
                       fontweight="bold", color=C_HEAD)
         ax2.legend(fontsize=8, frameon=True, facecolor="white", edgecolor="#CBD5E1")
         fig.tight_layout()
-        st.pyplot(fig, use_container_width=True)
+        st.pyplot(fig, width="stretch")
         plt.close(fig)
 
 # ------------------------------------------------------------------
