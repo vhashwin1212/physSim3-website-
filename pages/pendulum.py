@@ -84,7 +84,7 @@ st.markdown(PAGE_CSS, unsafe_allow_html=True)
 # Helpers (same look as the van der Waals page)
 # ----------------------------------------------------------------
 def section(title, level, desc, expanded=False):
-    """Visible header card (title, importance badge, brief) followed by a closed expander."""
+    """Visible header card (title, importance badge, brief) followed by an expander."""
     icon, col = LEVELS[level]
     st.markdown(
         f"<div class='sec-head' style='border-left:6px solid {col};'>"
@@ -238,11 +238,11 @@ st.markdown(
     "🔵 Core · 🟢 Supporting · 🟣 Advanced · ⚪ Optional.")
 
 # ----------------------------------------------------------------
-# INPUT SECTIONS
+# INPUT SECTIONS (open by default)
 # ----------------------------------------------------------------
 with section("Pendulum properties", "Input",
              "Set the string length and the local gravity, as a multiple of Earth's g.",
-             expanded=False):
+             expanded=True):
     p1, p2 = st.columns(2)
     with p1:
         L = synced_input("Length L (m)", "pen_L", 0.1, 5.0, 1.0, 0.05, "%.2f", HELP_L)
@@ -252,7 +252,7 @@ with section("Pendulum properties", "Input",
 
 with section("Starting conditions and damping", "Input",
              "Choose how far the bob is pulled back at the start, and how much friction "
-             "or air resistance slows it.", expanded=False):
+             "or air resistance slows it.", expanded=True):
     d1, d2 = st.columns(2)
     with d1:
         theta0 = synced_input("Starting angle (degrees)", "pen_th", 1.0, 90.0, 20.0, 1.0,
@@ -262,13 +262,13 @@ with section("Starting conditions and damping", "Input",
 
 with section("Simulation time", "Input",
              "How long the simulation runs. Use at least two periods to measure the period.",
-             expanded=False):
+             expanded=True):
     t_end = synced_input("Time to simulate (s)", "pen_tend", 5.0, 60.0, 20.0, 1.0, "%.1f",
                          HELP_TEND)
 
 with section("Plot settings", "Input",
              "Choose which plots and tables are drawn, then press Apply plot settings.",
-             expanded=False):
+             expanded=True):
     with st.form("plots_form"):
         c_a, c_b, c_c, c_d = st.columns(4)
         show_moments = c_a.checkbox("Four-moment diagrams", value=True, key="pl_moments",
