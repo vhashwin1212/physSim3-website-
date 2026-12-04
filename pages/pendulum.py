@@ -61,18 +61,19 @@ PAGE_CSS = """
 .res-table td {padding:9px 12px; border-bottom:1px solid #E2E8F0; color:#1E293B;}
 .res-table td.num {text-align:right; font-variant-numeric:tabular-nums; font-weight:600;}
 .res-table tr.key td {background:#EFF6FF; font-weight:700; color:#1E40AF;}
-.sec-head {background:#FFFFFF; border:1px solid #E2E8F0; border-radius:10px;
-           padding:10px 14px; margin-top:12px; margin-bottom:4px;
-           box-shadow:0 1px 4px rgba(15,23,42,0.05);}
-.sec-title {font-weight:800; font-size:1.2rem; color:#1E293B;}
-.sec-brief {font-size:1.02rem; color:#475569; margin-top:3px; line-height:1.45;}
-.sec-tag {display:inline-block; color:white; padding:2px 10px; border-radius:999px;
-          font-size:0.8rem; font-weight:700; margin-left:8px; vertical-align:middle;}
+.sec-head {background:#FFFFFF; border:1px solid #E2E8F0; border-radius:8px;
+           padding:6px 10px; margin-top:8px; margin-bottom:2px;
+           box-shadow:0 1px 3px rgba(15,23,42,0.05);}
+.sec-title {font-weight:700; font-size:1.0rem; color:#1E293B;}
+.sec-brief {font-size:0.9rem; color:#475569; margin-top:2px; line-height:1.35;}
+.sec-tag {display:inline-block; color:white; padding:1px 8px; border-radius:999px;
+          font-size:0.72rem; font-weight:700; margin-left:6px; vertical-align:middle;}
+div[data-testid="stExpander"] {margin-top:-4px;}
 @media (max-width: 640px) {
   .res-table {font-size:0.92rem;}
   .res-table th, .res-table td {padding:7px 8px;}
-  .sec-title {font-size:1.05rem;}
-  .sec-brief {font-size:0.95rem;}
+  .sec-title {font-size:0.95rem;}
+  .sec-brief {font-size:0.85rem;}
 }
 </style>
 """
