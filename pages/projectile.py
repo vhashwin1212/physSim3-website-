@@ -713,4 +713,4 @@ with st.expander("Show the equations (optional)"):
     st.latex(r"H = \frac{v_{y0}^2}{2g}, \qquad R = \frac{v_0^2 \sin 2\theta}{g}")
     st.latex(r"\dot v_x = -k(v_x - w), \qquad \dot v_y = -g - k\,v_y \quad \text{(linear drag)}")
     st.latex(r"\dot{\vec v} = -c\,|\vec v - \vec w|\,(\vec v - \vec w) - g\,\hat y \quad \text{(quadratic drag)}")
-    st.latex(r"v_{\text{after}} = -e\,v_{\text{before}} \quad \text{(vertical, at each bounce)}"
+    st.latex(r"v_{\text{after}} = -e\,v_{\text{before}} \quad \text{(vertical, at each bounce)}")
