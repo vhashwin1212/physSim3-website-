@@ -1,8 +1,15 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import streamlit as st
 from matplotlib.patches import Circle, Rectangle
+from lib.ui import (apply_css, check_mark, off_msg, results_table, section, show,
+                    synced_input, C_HEAD, C_PANEL)
 
 st.set_page_config(page_title="Collisions: 1D & 2D Simulator", layout="wide")
 
@@ -19,45 +26,12 @@ plt.rcParams.update({
 
 BALL_COLORS = ["#2563EB", "#EA580C", "#16A34A", "#9333EA", "#0891B2", "#DB2777"]
 C_IMPACT = "#DC2626"
-C_HEAD = "#1E293B"
-C_PANEL = "#F8FAFC"
 MAX_BALLS = 6
 MAX_EVENTS = 5000
 SIMULTANEOUS_TOL = 1e-9
 
 f2 = lambda v: f"{v:.2f}"
-PAGE_CSS = """
-<style>
-.block-container {padding-top: 1.5rem; padding-bottom: 2rem;}
-.res-card {background:#F8FAFC; border-radius:12px; padding:14px 16px;
-           box-shadow:0 1px 6px rgba(15,23,42,0.06); border:1px solid #E2E8F0;
-           overflow-x:auto;}
-.res-table {width:100%; border-collapse:collapse; font-size:1.02rem;}
-.res-table th {background:#1E293B; color:white; text-align:left; padding:10px 12px;
-               font-size:0.98rem; white-space:nowrap;}
-.res-table th.num {text-align:right;}
-.res-table td {padding:9px 12px; border-bottom:1px solid #E2E8F0; color:#1E293B;}
-.res-table td.num {text-align:right; font-variant-numeric:tabular-nums; font-weight:600;
-                   white-space:nowrap;}
-.res-table tr.key td {background:#FEF2F2; font-weight:700; color:#991B1B;}
-.sec-head {background:#FFFFFF; border:1px solid #E2E8F0; border-radius:8px;
-           padding:6px 10px; margin-top:8px; margin-bottom:2px;
-           box-shadow:0 1px 3px rgba(15,23,42,0.05);}
-.sec-title {font-weight:700; font-size:1.0rem; color:#1E293B;}
-.sec-brief {font-size:0.9rem; color:#475569; margin-top:2px; line-height:1.35;}
-.sec-tag {display:inline-block; color:white; padding:1px 8px; border-radius:999px;
-          font-size:0.72rem; font-weight:700; margin-left:6px; vertical-align:middle;}
-div[data-testid="stExpander"] {margin-top:-4px;}
-@media (max-width: 640px) {
-  .res-table {font-size:0.9rem;}
-  .res-table th, .res-table td {padding:7px 8px;}
-  .res-table td.num {white-space:normal;}
-  .sec-title {font-size:0.95rem;}
-  .sec-brief {font-size:0.85rem;}
-}
-</style>
-"""
-st.markdown(PAGE_CSS, unsafe_allow_html=True)
+apply_css()
 
 COL_M, COL_R = "Mass (kg)", "Radius (m)"
 COL_X, COL_Y = "Position x (m)", "Position y (m)"
@@ -128,8 +102,10 @@ def apply_preset(key, presets):
         return
 
     st.session_state["col_n"] = p["n"]
-    st.session_state["col_e"] = p["e"]
-    st.session_state["col_t_end"] = p["t_end"]
+    st.session_state["col_e_num"] = p["e"]
+    st.session_state["col_e_sl"] = p["e"]
+    st.session_state["col_t_end_num"] = p["t_end"]
+    st.session_state["col_t_end_sl"] = p["t_end"]
 
     if "walls" in p:
         st.session_state["col_use_walls"] = p["walls"]
@@ -197,12 +173,14 @@ def randomize_table(n, is2d, wall_half):
 
 def reset_state():
     """Restore defaults. Runs as an on_click callback, i.e. before the
-    widgets with keys col_n / col_e / col_t_end / col_use_walls are
-    instantiated, so writing to their session-state keys is allowed."""
+    widgets whose keys are written below are instantiated, so writing to
+    their session-state keys is allowed."""
     st.session_state["col_table"] = default_table()
     st.session_state["col_n"] = 2
-    st.session_state["col_e"] = 0.8
-    st.session_state["col_t_end"] = 10.0
+    st.session_state["col_e_num"] = 0.8
+    st.session_state["col_e_sl"] = 0.8
+    st.session_state["col_t_end_num"] = 10.0
+    st.session_state["col_t_end_sl"] = 10.0
     st.session_state["col_use_walls"] = False
     st.session_state["col_ver"] = st.session_state.get("col_ver", 0) + 1
     st.session_state["col_force_run"] = True
@@ -211,11 +189,15 @@ def reset_state():
 st.session_state.setdefault("col_table", default_table())
 st.session_state.setdefault("col_ver", 0)
 st.session_state.setdefault("col_n", 2)
-st.session_state.setdefault("col_e", 0.8)
-st.session_state.setdefault("col_t_end", 10.0)
+st.session_state.setdefault("col_e_num", 0.8)
+st.session_state.setdefault("col_e_sl", 0.8)
+st.session_state.setdefault("col_t_end_num", 10.0)
+st.session_state.setdefault("col_t_end_sl", 10.0)
 st.session_state.setdefault("col_use_walls", False)
-st.session_state.setdefault("col_wall_half", 8.0)
-st.session_state.setdefault("col_e_wall", 1.0)
+st.session_state.setdefault("col_wall_half_num", 8.0)
+st.session_state.setdefault("col_wall_half_sl", 8.0)
+st.session_state.setdefault("col_e_wall_num", 1.0)
+st.session_state.setdefault("col_e_wall_sl", 1.0)
 st.session_state.setdefault("col_vector_scale", 1.0)
 
 
@@ -327,8 +309,12 @@ def simulate(m, r, P0, V0, e, t_end, walls=None, e_wall=1.0):
                 j = target
 
                 if D == 1:
-                    d_pre = pos[j] - pos[i]
-                    n_hat = np.array([1.0 if d_pre[0] > 0 else -1.0])
+                    # Normal along the approach direction. Using the position
+                    # difference is unreliable when the balls meet exactly (the
+                    # float difference can be zero or the wrong sign, which made
+                    # head-on collisions get skipped). Approaching balls always
+                    # have vel[i] > vel[j] along the line, by the candidate filter.
+                    n_hat = np.array([1.0 if vel[i, 0] > vel[j, 0] else -1.0])
                     pt = (pos[i] + pos[j]) / 2.0
                 else:
                     d_c = pos[j] - pos[i]
@@ -381,7 +367,8 @@ def simulate(m, r, P0, V0, e, t_end, walls=None, e_wall=1.0):
 
             else:
                 ax_idx, sign = target
-                vel[i, ax_idx] = -e_wall * vel[i, ax_idx]
+                v_ax = vel[i, ax_idx]
+                vel[i, ax_idx] = -e_wall * v_ax
 
                 pos[i, ax_idx] -= sign * 1e-9
 
@@ -394,6 +381,12 @@ def simulate(m, r, P0, V0, e, t_end, walls=None, e_wall=1.0):
                     else ("Top" if sign > 0 else "Bottom")
                 )
 
+                wall_imp = np.zeros(D)
+                wall_imp[ax_idx] = m[i] * (-e_wall * v_ax - v_ax)
+                wall_ke_loss = (
+                    0.5 * m[i] * v_ax**2 - 0.5 * m[i] * (e_wall * v_ax)**2
+                )
+
                 events.append(dict(
                     t=t_now,
                     kind="wall",
@@ -402,8 +395,8 @@ def simulate(m, r, P0, V0, e, t_end, walls=None, e_wall=1.0):
                     label=f"Ball {i + 1} & {wall_name} wall",
                     point=pt,
                     e=e_wall,
-                    impulse=np.zeros(D),
-                    energy_lost=0.0,
+                    impulse=wall_imp,
+                    energy_lost=wall_ke_loss,
                 ))
 
         T.append(t_now)
@@ -484,63 +477,6 @@ def ke_series(T, ke_int):
         ys += [ke_int[k], ke_int[k]]
 
     return xs, ys
-
-
-def results_table(headers, rows):
-    head = "".join(
-        f"<th>{h}</th>" if i == 0 else f"<th class='num'>{h}</th>"
-        for i, h in enumerate(headers)
-    )
-
-    body = ""
-
-    for label, cells, key in rows:
-        cls = " class='key'" if key else ""
-        tds = f"<td>{label}</td>" + "".join(
-            f"<td class='num'>{c}</td>" for c in cells
-        )
-        body += f"<tr{cls}>{tds}</tr>"
-
-    return (
-        "<div class='res-card'><table class='res-table'><thead><tr>"
-        + head
-        + "</tr></thead><tbody>"
-        + body
-        + "</tbody></table></div>"
-    )
-
-
-LEVELS = {
-    "Essential": ("🔴", "#DC2626"),
-    "Important": ("🟠", "#EA580C"),
-    "Core": ("🔵", "#2563EB"),
-    "Supporting": ("🟢", "#16A34A"),
-    "Advanced": ("🟣", "#7C3AED"),
-    "Optional": ("⚪", "#64748B"),
-    "Input": ("🟡", "#CA8A04"),
-}
-
-
-def section(title, level, desc, expanded=False):
-    """Visible header card (title, importance badge, brief) followed by an expander."""
-    icon, col = LEVELS[level]
-    st.markdown(
-        f"<div class='sec-head' style='border-left:6px solid {col};'>"
-        f"<div class='sec-title'>{icon} {title}"
-        f"<span class='sec-tag' style='background:{col};'>{level}</span></div>"
-        f"<div class='sec-brief'>{desc}</div></div>",
-        unsafe_allow_html=True)
-    return st.expander(f"Open: {title}", expanded=expanded)
-
-
-def show(fig):
-    st.pyplot(fig, width="stretch")
-    plt.close(fig)
-
-
-def off_msg(name):
-    st.info(f"'{name}' is turned off in Plot settings. Tick it there and press "
-            f"Apply plot settings to show this plot.")
 
 
 def make_geometry(P_list, V_list, m, r, is2d, walls=None):
@@ -802,7 +738,7 @@ st.caption(
 )
 st.markdown(
     "**How to use this page:** pick the setup in **Setup**, edit the ball table and press "
-    "**Simulate** in **Ball inputs and collision settings**, then read **Result status** and "
+    "**Simulate** in **Ball inputs**, then read **Result status** and "
     "the numbered analysis sections below. Each section has a short brief and opens when you "
     "click it. Colours: 🟡 Input · 🔴 Essential · 🟠 Important · 🔵 Core · 🟢 Supporting · "
     "⚪ Optional."
@@ -857,7 +793,7 @@ with section("Setup", "Input",
         randomize_table(
             int(st.session_state["col_n"]),
             is2d,
-            st.session_state.get("col_wall_half", 8.0),
+            st.session_state.get("col_wall_half_num", 8.0),
         )
         st.rerun()
 
@@ -913,77 +849,68 @@ column_config = {
     ),
 }
 
-with section("Ball inputs and collision settings", "Input",
-             "Edit one row per ball, set the restitution e and the time to simulate, and "
-             "in 2D add a square box with its own restitution. Nothing is recalculated "
-             "until you press Simulate.",
+HELP_E = ("Restitution e of every ball-ball collision: how much of the normal closing "
+          "speed survives. 1 = perfectly elastic (no kinetic energy lost), 0 = the balls "
+          "stick together. Used the next time you press Simulate.")
+HELP_TEND = ("How long to simulate, in seconds. Make it long enough for the balls to "
+             "actually meet.")
+HELP_WALL = ("Half-width of the square arena. Balls bounce off the four walls.")
+HELP_EWALL = ("Restitution of the walls: 1 = bounces off the box with no energy lost, "
+              "below 1 = each wall hit also removes some energy.")
+
+with section("Ball inputs", "Input",
+             "Edit one row per ball. Nothing is recalculated until you press Simulate.",
              expanded=True), st.form("col_inputs_form"):
-    with st.container(border=True):
-        st.markdown("**Ball inputs**")
-        st.caption("One row per ball. Edit the cells, then press Simulate.")
+    st.caption("One row per ball. Edit the cells, then press Simulate.")
 
-        edited = st.data_editor(
-            shown,
-            column_config=column_config,
-            num_rows="fixed",
-            width="stretch",
-            key=(
-                f"col_editor_{int(is2d)}_{n}_"
-                f"{st.session_state['col_ver']}"
-            ),
-        )
-
-    with st.container(border=True):
-        st.markdown("**Collision settings**")
-        s1, s2 = st.columns(2)
-
-        e = s1.number_input(
-            "Restitution e (0 = sticks, 1 = elastic)",
-            min_value=0.0,
-            max_value=1.0,
-            step=0.01,
-            key="col_e",
-        )
-        t_end = s2.number_input(
-            "Time to simulate (s)",
-            min_value=1.0,
-            max_value=30.0,
-            step=0.5,
-            key="col_t_end",
-        )
-
-        if is2d:
-            use_walls = st.checkbox(
-                "Enclose balls in a square box",
-                key="col_use_walls",
-            )
-
-            if use_walls:
-                w1, w2 = st.columns(2)
-                wall_half = w1.number_input(
-                    "Box half-width L (m)",
-                    min_value=2.0,
-                    max_value=20.0,
-                    step=0.5,
-                    key="col_wall_half",
-                )
-                e_wall = w2.number_input(
-                    "Wall restitution e_wall",
-                    min_value=0.0,
-                    max_value=1.0,
-                    step=0.05,
-                    key="col_e_wall",
-                )
-            else:
-                wall_half, e_wall = None, 1.0
-        else:
-            use_walls, wall_half, e_wall = False, None, 1.0
+    edited = st.data_editor(
+        shown,
+        column_config=column_config,
+        num_rows="fixed",
+        width="stretch",
+        key=(
+            f"col_editor_{int(is2d)}_{n}_"
+            f"{st.session_state['col_ver']}"
+        ),
+    )
 
     run_clicked = st.form_submit_button(
         "▶ Simulate",
         type="primary",
         width="stretch",
     )
+
+with section("Collision settings", "Input",
+             "Set the restitution e and the time to simulate, and in 2D enclose the balls "
+             "in a square box with its own restitution. These values are used the next "
+             "time you press Simulate.",
+             expanded=True):
+    s1, s2 = st.columns(2)
+    with s1:
+        e = synced_input("Restitution e (0 = sticks, 1 = elastic)", "col_e",
+                         0.0, 1.0, 0.8, 0.01, "%.2f", HELP_E)
+    with s2:
+        t_end = synced_input("Time to simulate (s)", "col_t_end",
+                             1.0, 30.0, 10.0, 0.5, "%.1f", HELP_TEND)
+
+    if is2d:
+        use_walls = st.checkbox(
+            "Enclose balls in a square box",
+            key="col_use_walls",
+        )
+
+        if use_walls:
+            w1, w2 = st.columns(2)
+            with w1:
+                wall_half = synced_input("Box half-width L (m)", "col_wall_half",
+                                         2.0, 20.0, 8.0, 0.5, "%.1f", HELP_WALL)
+            with w2:
+                e_wall = synced_input("Wall restitution e_wall", "col_e_wall",
+                                      0.0, 1.0, 1.0, 0.05, "%.2f", HELP_EWALL)
+        else:
+            wall_half, e_wall = None, 1.0
+    else:
+        use_walls, wall_half, e_wall = False, None, 1.0
 
 
 with section("Plot settings", "Input",
@@ -1127,6 +1054,57 @@ if sim is not None:
             f"t = {t_end:.2f} s"
             + (f" · box ±{walls:.1f} m" if walls else "")
         )
+
+    with section("Conservation checks", "Core",
+                 "The event log keeps its own books: every collision records the momentum "
+                 "impulse it applied and the kinetic energy it removed. Adding those up "
+                 "must reproduce the total change between the first and last frame.",
+                 expanded=False):
+        D_dim = 2 if is2d else 1
+        imp_sum = np.zeros(D_dim)
+        for ev_ in sim["events"]:
+            imp_sum = imp_sum + np.asarray(ev_["impulse"], dtype=float)
+        dP_vec = np.asarray(sim["PF_tot"], dtype=float) - np.asarray(
+            sim["P0_tot"], dtype=float)
+        imp_err = float(np.linalg.norm(dP_vec - imp_sum))
+        p_scale = max(float(np.sum(m * np.linalg.norm(V0, axis=1))), 1e-9)
+        ke_loss = sim["KE0"] - sim["KEF"]
+        ke_books = float(sum(ev_["energy_lost"] for ev_ in sim["events"]))
+        ke_err = abs(ke_loss - ke_books)
+        ke_rel = 100 * ke_err / max(sim["KE0"], 1e-9)
+
+        rows_chk = [
+            ("Event-log balance: |ΔP − Σ collision impulses|",
+             ["0 (exact)", f"{imp_err:.2e}",
+              check_mark(imp_err <= 1e-6 * p_scale)],
+             True),
+            ("Event-log balance: |ΔKE − Σ collision losses|",
+             ["0 (exact)", f"{ke_err:.2e} J", check_mark(ke_rel < 0.01)],
+             False),
+        ]
+        if walls is None:
+            rows_chk.insert(0, (
+                "Momentum conservation (no walls): |P_end − P_start|",
+                ["0", f"{float(np.linalg.norm(dP_vec)):.2e}",
+                 check_mark(float(np.linalg.norm(dP_vec)) <= 1e-6 * p_scale)],
+                False))
+            if abs(e - 1.0) < 1e-9:
+                ke_drop_pct = 100 * (sim["KE0"] - sim["KEF"]) / max(sim["KE0"], 1e-9)
+                rows_chk.append((
+                    "Elastic run (e = 1, no walls): kinetic energy kept",
+                    ["100 %", f"{100 - ke_drop_pct:.4f} %",
+                     check_mark(abs(ke_drop_pct) < 0.5)],
+                    False))
+        st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"],
+                                  rows_chk), unsafe_allow_html=True)
+        if walls is not None:
+            st.caption("The arena walls exert external impulses, so total momentum changes "
+                       "by design. The balance rows still pass because the log records each "
+                       "wall impulse and wall energy loss too.")
+        if e < 1.0:
+            st.caption(f"e = {e:.2f} < 1, so every ball-ball collision removes some "
+                       "kinetic energy; the balance rows confirm the books match the "
+                       "net loss between the first and last frame.")
 
 st.divider()
 st.markdown("## Analysis sections")

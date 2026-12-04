@@ -1,6 +1,13 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import numpy as np
 import matplotlib.pyplot as plt
 import streamlit as st
+from lib.ui import (apply_css, check_mark, fmt, off_msg, results_table, section,
+                    show, style_ax, synced_input, trap)
 
 st.set_page_config(page_title="Fourier series", layout="wide")
 
@@ -15,23 +22,11 @@ plt.rcParams.update({
     "ytick.labelsize": 11,
 })
 
-C_HEAD = "#1E293B"
-C_PANEL = "#F8FAFC"
 C_TARGET = "#0F172A"
 C_PARTIAL = "#DC2626"
 C_BAR = "#2563EB"
 C_PHASE = "#EA580C"
 C_IM = "#7C3AED"
-
-LEVELS = {
-    "Essential": ("🔴", "#DC2626"),
-    "Important": ("🟠", "#EA580C"),
-    "Core": ("🔵", "#2563EB"),
-    "Supporting": ("🟢", "#16A34A"),
-    "Advanced": ("🟣", "#7C3AED"),
-    "Optional": ("⚪", "#64748B"),
-    "Input": ("🟡", "#CA8A04"),
-}
 
 SHAPES = ["Square wave", "Sawtooth", "Triangle wave", "Custom segments"]
 DEFAULT_SEGS = [(0.0, 1.0, 1.0), (1.0, 2.0, -1.0)]
@@ -46,116 +41,7 @@ HELP_HI = ("Upper level of the waveform (the high value). For a custom waveform 
 HELP_LO = ("Lower level of the waveform (the low value). The mean value is the midpoint of the "
            "two levels for square, sawtooth and triangle waves.")
 
-PAGE_CSS = """
-<style>
-.block-container {padding-top: 2rem; padding-bottom: 3rem;}
-.res-card {background:#F8FAFC; border-radius:12px; padding:18px 20px;
-           box-shadow:0 1px 6px rgba(15,23,42,0.06); border:1px solid #E2E8F0;
-           overflow-x:auto; margin-top:10px; margin-bottom:10px;}
-.res-table {width:100%; border-collapse:collapse; font-size:1.05rem;}
-.res-table th {background:#1E293B; color:white; text-align:left; padding:12px 14px;
-               font-size:1rem; white-space:nowrap;}
-.res-table th.num {text-align:right;}
-.res-table td {padding:11px 14px; border-bottom:1px solid #E2E8F0; color:#1E293B;}
-.res-table td.num {text-align:right; font-variant-numeric:tabular-nums; font-weight:600;}
-.res-table tr.key td {background:#EFF6FF; font-weight:700; color:#1E40AF;}
-.sec-head {background:#FFFFFF; border:1px solid #E2E8F0; border-radius:8px;
-           padding:8px 12px; margin-top:18px; margin-bottom:6px;
-           box-shadow:0 1px 3px rgba(15,23,42,0.05);}
-.sec-title {font-weight:700; font-size:1.0rem; color:#1E293B;}
-.sec-brief {font-size:0.9rem; color:#475569; margin-top:4px; line-height:1.5;}
-.sec-tag {display:inline-block; color:white; padding:1px 8px; border-radius:999px;
-          font-size:0.72rem; font-weight:700; margin-left:6px; vertical-align:middle;}
-div[data-testid="stExpander"] {margin-top:-4px; margin-bottom:10px;}
-div[data-testid="stVerticalBlock"] > div {gap:0.9rem;}
-@media (max-width: 640px) {
-  .res-table {font-size:0.92rem;}
-  .res-table th, .res-table td {padding:8px 9px;}
-  .sec-title {font-size:0.95rem;}
-  .sec-brief {font-size:0.85rem;}
-}
-</style>
-"""
-st.markdown(PAGE_CSS, unsafe_allow_html=True)
-
-
-# ----------------------------------------------------------------
-# Helpers (same look as the other pages)
-# ----------------------------------------------------------------
-def section(title, level, desc, expanded=False):
-    """Visible header card (title, importance badge, brief) followed by an expander."""
-    icon, col = LEVELS[level]
-    st.markdown(
-        f"<div class='sec-head' style='border-left:6px solid {col};'>"
-        f"<div class='sec-title'>{icon} {title}"
-        f"<span class='sec-tag' style='background:{col};'>{level}</span></div>"
-        f"<div class='sec-brief'>{desc}</div></div>",
-        unsafe_allow_html=True)
-    return st.expander(f"Open: {title}", expanded=expanded)
-
-
-def results_table(headers, rows):
-    """Styled HTML table in a scrollable card. Rows are (label, [cells], is_key)."""
-    head = "".join(
-        f"<th>{h}</th>" if i == 0 else f"<th class='num'>{h}</th>"
-        for i, h in enumerate(headers))
-    body = ""
-    for label, cells, key in rows:
-        cls = " class='key'" if key else ""
-        tds = f"<td>{label}</td>" + "".join(f"<td class='num'>{c}</td>" for c in cells)
-        body += f"<tr{cls}>{tds}</tr>"
-    return ("<div class='res-card'><table class='res-table'><thead><tr>"
-            + head + "</tr></thead><tbody>" + body + "</tbody></table></div>")
-
-
-def style_ax(ax, xlabel, ylabel, title=None):
-    ax.set_facecolor(C_PANEL)
-    ax.set_xlabel(xlabel, fontsize=12)
-    ax.set_ylabel(ylabel, fontsize=12)
-    if title:
-        ax.set_title(title, fontsize=13, fontweight="bold", color=C_HEAD)
-    ax.grid(True, linestyle="--", linewidth=0.5, color="#CBD5E1", alpha=0.8)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-
-
-def show(fig):
-    st.pyplot(fig, use_container_width=True)
-    plt.close(fig)
-
-
-def off_msg(name):
-    st.info(f"'{name}' is turned off in Plot settings. Tick it there and press "
-            f"Apply plot settings to show this plot.")
-
-
-def fmt(v, nd=3):
-    if v is None or not np.isfinite(v):
-        return "—"
-    return f"{v:.{nd}f}"
-
-
-def synced_input(label, key, lo, hi, default, step, fmt_str, help_text):
-    """A number box and a slider that always show the same value."""
-    num_key, sl_key = f"{key}_num", f"{key}_sl"
-    if num_key not in st.session_state:
-        st.session_state[num_key] = default
-        st.session_state[sl_key] = default
-
-    def from_num():
-        st.session_state[sl_key] = st.session_state[num_key]
-
-    def from_sl():
-        st.session_state[num_key] = st.session_state[sl_key]
-
-    b1, b2 = st.columns([1, 2])
-    b1.number_input(label, min_value=float(lo), max_value=float(hi), step=float(step),
-                    format=fmt_str, key=num_key, on_change=from_num, help=help_text)
-    b2.slider(label, min_value=float(lo), max_value=float(hi), step=float(step),
-              format=fmt_str, key=sl_key, on_change=from_sl,
-              label_visibility="collapsed", help=help_text)
-    return float(st.session_state[num_key])
-
+apply_css()
 
 # ----------------------------------------------------------------
 # Physics
@@ -279,7 +165,7 @@ with section("Plot settings", "Input",
                                  help="Amplitude and phase of each harmonic.")
         show_table = c_c.checkbox("Coefficient table", value=True, key="pl_table",
                                   help="The numerical values of a_n, b_n, C_n and φ_n.")
-        st.form_submit_button("Apply plot settings", type="primary", use_container_width=True)
+        st.form_submit_button("Apply plot settings", type="primary", width="stretch")
 
 # ----------------------------------------------------------------
 # Validation of impossible inputs
@@ -451,7 +337,52 @@ with section("3. Coefficient table", "Supporting",
         off_msg("Coefficient table")
 
 # ---- 4 (new) ------------------------------------------------------
-with section("4. Complex-exponential form", "Advanced",
+with section("4. Convergence check", "Core",
+             "An independent accuracy check: it rebuilds the partial sum for several "
+             "truncation orders and measures how far each one strays from the exact "
+             "waveform, so you can see the error fall as N grows.", expanded=False):
+    st.markdown(
+        "For a range of truncation orders the page recomputes the Fourier coefficients and "
+        "measures the distance between the partial sum and the exact waveform over one "
+        "period. For waveforms with sharp jumps the largest error settles at the Gibbs "
+        "overshoot (about 9 % of each jump) near the edges, but the average error keeps "
+        "falling roughly like 1/N. For smooth waveforms (triangle) the fall is faster, "
+        "roughly like 1/N\u00b2.")
+    Ns_chk = sorted({min(N, n) for n in (1, 2, 4, 8, 16, 32)} | {N})
+    f_exact_chk = target(t_one, shape, T, A_high, A_low, segs)
+    conv_rows = []
+    conv_means = []
+    for n_chk in Ns_chk:
+        _, a0_c, a_c, b_c = fourier_coeffs(shape, T, n_chk, A_high, A_low, segs)
+        p_chk = np.full_like(t, a0_c / 2)
+        for k in range(1, n_chk + 1):
+            p_chk += a_c[k] * np.cos(k * w0 * t) + b_c[k] * np.sin(k * w0 * t)
+        err_chk = np.abs(p_chk - f_exact_chk)
+        conv_means.append(float(np.mean(err_chk)))
+        conv_rows.append((f"N = {n_chk}",
+                          [f"{float(np.mean(err_chk)):.4f}", f"{float(np.max(err_chk)):.4f}"],
+                          bool(n_chk == N)))
+    monoton_falls = all(conv_means[i + 1] < conv_means[i]
+                        for i in range(len(conv_means) - 1))
+    st.markdown(results_table(
+        ["Truncation order", "Mean |error|", "Max |error|"],
+        conv_rows), unsafe_allow_html=True)
+    st.markdown(results_table(["Check", "Result", "Verdict"], [
+        ("Mean |error| falls as N grows (up to the current N = %d)" % N,
+         [f"{conv_means[0]:.4f} → {conv_means[-1]:.4f}", "",
+          check_mark(conv_means[-1] < conv_means[0] and monoton_falls)],
+         True),
+    ]), unsafe_allow_html=True)
+    if not monoton_falls:
+        st.caption("The mean error is not strictly monotonic between every pair of orders "
+                   "(normal for coarse grids and jump discontinuities), but it ends well "
+                   "below where it starts.")
+    rate = ("about 1/N (waveform has jumps)" if is_discontinuous
+            else "about 1/N² (smooth waveform)")
+    st.caption(f"Expected decay of the mean error for this waveform: {rate}.")
+
+# ---- 5 ------------------------------------------------------------
+with section("5. Complex-exponential form", "Advanced",
              "Writes the same series as a sum of complex exponentials e^(inω₀t), with complex "
              "coefficients cₙ for negative and positive n.", expanded=False):
     st.markdown(

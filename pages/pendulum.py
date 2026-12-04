@@ -1,6 +1,13 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import numpy as np
 import matplotlib.pyplot as plt
 import streamlit as st
+from lib.ui import (apply_css, check_mark, fmt, off_msg, results_table, section,
+                    show, style_ax, synced_input, trap)
 
 st.set_page_config(page_title="Pendulum simulator", layout="wide")
 
@@ -15,8 +22,6 @@ plt.rcParams.update({
     "ytick.labelsize": 11,
 })
 
-C_HEAD = "#1E293B"
-C_PANEL = "#F8FAFC"
 C_USER = "#111827"
 C_GREEN = "#16A34A"
 C_ORANGE = "#EA580C"
@@ -26,16 +31,6 @@ C_IDEAL = "#64748B"
 
 DT = 0.001      # RK4 time step (s)
 G_EARTH = 9.81  # m/s²
-
-LEVELS = {
-    "Essential": ("🔴", "#DC2626"),
-    "Important": ("🟠", "#EA580C"),
-    "Core": ("🔵", "#2563EB"),
-    "Supporting": ("🟢", "#16A34A"),
-    "Advanced": ("🟣", "#7C3AED"),
-    "Optional": ("⚪", "#64748B"),
-    "Input": ("🟡", "#CA8A04"),
-}
 
 HELP_L = ("String length L. A longer string gives a longer period: T₀ = 2π√(L/g). "
           "Units: metres.")
@@ -48,113 +43,7 @@ HELP_B = ("Damping coefficient b (1/s) in θ'' = −(g/L) sin θ − b θ'. Larg
 HELP_TEND = ("How long to simulate, in seconds. Make it at least two periods so the period "
              "can be measured.")
 
-PAGE_CSS = """
-<style>
-.block-container {padding-top: 1.5rem; padding-bottom: 2rem;}
-.res-card {background:#F8FAFC; border-radius:12px; padding:14px 16px;
-           box-shadow:0 1px 6px rgba(15,23,42,0.06); border:1px solid #E2E8F0;
-           overflow-x:auto;}
-.res-table {width:100%; border-collapse:collapse; font-size:1.05rem;}
-.res-table th {background:#1E293B; color:white; text-align:left; padding:10px 12px;
-               font-size:1rem; white-space:nowrap;}
-.res-table th.num {text-align:right;}
-.res-table td {padding:9px 12px; border-bottom:1px solid #E2E8F0; color:#1E293B;}
-.res-table td.num {text-align:right; font-variant-numeric:tabular-nums; font-weight:600;}
-.res-table tr.key td {background:#EFF6FF; font-weight:700; color:#1E40AF;}
-.sec-head {background:#FFFFFF; border:1px solid #E2E8F0; border-radius:8px;
-           padding:6px 10px; margin-top:8px; margin-bottom:2px;
-           box-shadow:0 1px 3px rgba(15,23,42,0.05);}
-.sec-title {font-weight:700; font-size:1.0rem; color:#1E293B;}
-.sec-brief {font-size:0.9rem; color:#475569; margin-top:2px; line-height:1.35;}
-.sec-tag {display:inline-block; color:white; padding:1px 8px; border-radius:999px;
-          font-size:0.72rem; font-weight:700; margin-left:6px; vertical-align:middle;}
-div[data-testid="stExpander"] {margin-top:-4px;}
-@media (max-width: 640px) {
-  .res-table {font-size:0.92rem;}
-  .res-table th, .res-table td {padding:7px 8px;}
-  .sec-title {font-size:0.95rem;}
-  .sec-brief {font-size:0.85rem;}
-}
-</style>
-"""
-st.markdown(PAGE_CSS, unsafe_allow_html=True)
-
-
-# ----------------------------------------------------------------
-# Helpers (same look as the van der Waals page)
-# ----------------------------------------------------------------
-def section(title, level, desc, expanded=False):
-    """Visible header card (title, importance badge, brief) followed by an expander."""
-    icon, col = LEVELS[level]
-    st.markdown(
-        f"<div class='sec-head' style='border-left:6px solid {col};'>"
-        f"<div class='sec-title'>{icon} {title}"
-        f"<span class='sec-tag' style='background:{col};'>{level}</span></div>"
-        f"<div class='sec-brief'>{desc}</div></div>",
-        unsafe_allow_html=True)
-    return st.expander(f"Open: {title}", expanded=expanded)
-
-
-def results_table(headers, rows):
-    head = "".join(
-        f"<th>{h}</th>" if i == 0 else f"<th class='num'>{h}</th>"
-        for i, h in enumerate(headers))
-    body = ""
-    for label, cells, key in rows:
-        cls = " class='key'" if key else ""
-        tds = f"<td>{label}</td>" + "".join(f"<td class='num'>{c}</td>" for c in cells)
-        body += f"<tr{cls}>{tds}</tr>"
-    return ("<div class='res-card'><table class='res-table'><thead><tr>"
-            + head + "</tr></thead><tbody>" + body + "</tbody></table></div>")
-
-
-def style_ax(ax, xlabel, ylabel, title=None):
-    ax.set_facecolor(C_PANEL)
-    ax.set_xlabel(xlabel, fontsize=12)
-    ax.set_ylabel(ylabel, fontsize=12)
-    if title:
-        ax.set_title(title, fontsize=13, fontweight="bold", color=C_HEAD)
-    ax.grid(True, linestyle="--", linewidth=0.5, color="#CBD5E1", alpha=0.8)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-
-
-def show(fig):
-    st.pyplot(fig, use_container_width=True)
-    plt.close(fig)
-
-
-def off_msg(name):
-    st.info(f"'{name}' is turned off in Plot settings. Tick it there and press "
-            f"Apply plot settings to show this plot.")
-
-
-def fmt(v, nd=3):
-    if v is None or not np.isfinite(v):
-        return "—"
-    return f"{v:.{nd}f}"
-
-
-def synced_input(label, key, lo, hi, default, step, fmt_str, help_text):
-    """A number box and a slider that always show the same value."""
-    num_key, sl_key = f"{key}_num", f"{key}_sl"
-    if num_key not in st.session_state:
-        st.session_state[num_key] = default
-        st.session_state[sl_key] = default
-
-    def from_num():
-        st.session_state[sl_key] = st.session_state[num_key]
-
-    def from_sl():
-        st.session_state[num_key] = st.session_state[sl_key]
-
-    b1, b2 = st.columns([1, 2])
-    b1.number_input(label, min_value=float(lo), max_value=float(hi), step=float(step),
-                    format=fmt_str, key=num_key, on_change=from_num, help=help_text)
-    b2.slider(label, min_value=float(lo), max_value=float(hi), step=float(step),
-              format=fmt_str, key=sl_key, on_change=from_sl,
-              label_visibility="collapsed", help=help_text)
-    return float(st.session_state[num_key])
+apply_css()
 
 
 @st.cache_data(show_spinner=False)
@@ -279,7 +168,7 @@ with section("Plot settings", "Input",
                                    help="Angle and energy against time.")
         show_curve = c_d.checkbox("Period against amplitude", value=True, key="pl_curve",
                                   help="How the period grows with the starting angle.")
-        st.form_submit_button("Apply plot settings", type="primary", use_container_width=True)
+        st.form_submit_button("Apply plot settings", type="primary", width="stretch")
 
 # ----------------------------------------------------------------
 # Validation of impossible inputs
@@ -390,6 +279,54 @@ with section("Summary values", "Essential",
               help="Negative means energy was lost to damping.")
     j4.metric("Energy drift, undamped (%)", fmt(drift_pct, 3) if damping == 0 else "not used",
               help="Spread of the total energy over the run, for a check of the solver.")
+
+# ----------------------------------------------------------------
+# Conservation / accuracy checks (independent of the sections above)
+# ----------------------------------------------------------------
+E_end = float(E_tot[-1])
+E_diss = trap(damping * v**2, t) if damping > 0 else 0.0      # energy removed by damping
+diss_err_pct = (100 * abs((E_tot[0] - E_end) - E_diss) / E_tot[0]) if damping > 0 else None
+T_series = T_small * (1 + th0**2 / 16 + 11 * th0**4 / 3072)
+period_err_pct = (100 * abs(period - T_series) / T_series) if period is not None else None
+
+with section("Conservation and accuracy checks", "Core",
+             "Independent checks of the solver. With damping off, total energy must stay "
+             "flat; with damping on, the lost energy must equal the work done by friction; "
+             "and the measured period must match the analytic series value.", expanded=False):
+    rows_chk = [
+        ("Energy conservation, undamped run (drift of E_total)",
+         ["0.000 %", f"{drift_pct:.4f} %" if damping == 0 else "not used",
+          f"{drift_pct:.4f} %" if damping == 0 else "—",
+          check_mark(drift_pct < 0.5) if damping == 0 else "n/a"],
+         True),
+    ]
+    if damping > 0:
+        rows_chk.append(
+            ("Damping work–energy balance: E lost vs ∫b·v² dt",
+             ["E₀ − E_end", fmt(E_tot[0] - E_end, 3) + " J/kg",
+              f"{diss_err_pct:.4f} % of E₀",
+              check_mark(diss_err_pct < 1.0)],
+             False))
+    rows_chk.append(
+        ("Measured period vs analytic series T₀(1 + θ₀²/16 + 11θ₀⁴/3072)",
+         [fmt(T_series, 4) + " s",
+          fmt(period, 4) + " s" if period is not None else "—",
+          f"{period_err_pct:.3f} %" if period_err_pct is not None else "—",
+          check_mark(period_err_pct is not None and period_err_pct < 1.0)],
+         False))
+    st.markdown(results_table(["Check", "Expected", "Measured", "Error", "Verdict"],
+                              rows_chk), unsafe_allow_html=True)
+    if damping == 0:
+        st.caption("With b = 0 no energy should be removed, so the first row is the "
+                   "solver check: the RK4 run must keep the total energy flat to within "
+                   "its truncation error.")
+    else:
+        st.caption(f"The damping removes energy at the rate b·v² per kg. The run lost "
+                   f"{E_tot[0] - E_end:.3f} J/kg and the integral accounts for all but "
+                   f"{diss_err_pct:.4f} % of the initial energy.")
+    if period_err_pct is not None:
+        st.caption("The series is truncated, so it is itself slightly below the exact "
+                   "period at large angles; agreement within 1 % confirms the integration.")
 
 # ----------------------------------------------------------------
 # ANALYSIS SECTIONS

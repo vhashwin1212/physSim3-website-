@@ -1,10 +1,17 @@
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import math
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 from matplotlib.patches import Rectangle, Circle
+from lib.ui import (apply_css, check_mark, fmt, off_msg, results_table, section,
+                    show, style_ax, synced_input, trap, C_HEAD, C_PANEL)
 
 st.set_page_config(page_title="Van der Waals gas", layout="wide")
 
@@ -14,8 +21,6 @@ RJ = 8.314            # J/(mol·K)
 BAR_L_TO_J = 100.0    # 1 L·bar = 100 J
 ZC = 3.0 / 8.0
 
-C_HEAD = "#1E293B"
-C_PANEL = "#F8FAFC"
 C_VDW = "#2563EB"
 C_IDEAL = "#64748B"
 C_CRIT = "#DC2626"
@@ -27,16 +32,6 @@ C_ORANGE = "#EA580C"
 ISO_COLORS = plt.cm.viridis(np.linspace(0.05, 0.95, 8))
 
 # Section importance levels: (marker, badge colour)
-LEVELS = {
-    "Essential": ("🔴", "#DC2626"),
-    "Important": ("🟠", "#EA580C"),
-    "Core": ("🔵", "#2563EB"),
-    "Supporting": ("🟢", "#16A34A"),
-    "Advanced": ("🟣", "#7C3AED"),
-    "Optional": ("⚪", "#64748B"),
-    "Input": ("🟡", "#CA8A04"),
-}
-
 # Literature constants: a [bar·L²/mol²], b [L/mol], molar mass [g/mol]
 GASES = {
     "Custom (use the boxes)": None,
@@ -79,90 +74,11 @@ HELP_Q = ("Vapour quality x = (V_m − V_l)/(V_g − V_l): the mole fraction of 
 HELP_INV = ("Inversion temperature T_inv = 2a/(Rb). Below it a gas cools when throttled "
             "(Joule–Thomson effect); above it the gas warms.")
 
-PAGE_CSS = """
-<style>
-.block-container {padding-top: 1.5rem; padding-bottom: 2rem;}
-.res-card {background:#F8FAFC; border-radius:12px; padding:14px 16px;
-           box-shadow:0 1px 6px rgba(15,23,42,0.06); border:1px solid #E2E8F0;
-           overflow-x:auto;}
-.res-table {width:100%; border-collapse:collapse; font-size:1.02rem;}
-.res-table th {background:HEAD; color:white; text-align:left; padding:10px 12px;
-               font-size:0.98rem; white-space:nowrap;}
-.res-table th.num {text-align:right;}
-.res-table td {padding:9px 12px; border-bottom:1px solid #E2E8F0; color:#1E293B;}
-.res-table td.num {text-align:right; font-variant-numeric:tabular-nums; font-weight:600;}
-.res-table tr.key td {background:#EFF6FF; font-weight:700; color:#1E40AF;}
-@media (max-width: 640px) {
-  .res-table {font-size:0.9rem;}
-  .res-table th, .res-table td {padding:7px 8px;}
-}
-</style>
-""".replace("HEAD", C_HEAD)
-st.markdown(PAGE_CSS, unsafe_allow_html=True)
-
+apply_css()
 
 # ----------------------------------------------------------------
 # Helpers
 # ----------------------------------------------------------------
-def section(title, level, desc, expanded=False):
-    """A top-level expander with a coloured marker, an importance badge and a short
-    description placed directly below the section name. Closed by default."""
-    icon, col = LEVELS[level]
-    exp = st.expander(f"{icon} {title}", expanded=expanded)
-    exp.markdown(
-        f"<span style='background:{col};color:white;padding:3px 12px;border-radius:999px;"
-        f"font-size:0.8rem;font-weight:700'>{level} section</span>",
-        unsafe_allow_html=True)
-    exp.markdown(f"*{desc}*")
-    return exp
-
-
-def results_table(headers, rows):
-    head = "".join(
-        f"<th>{h}</th>" if i == 0 else f"<th class='num'>{h}</th>"
-        for i, h in enumerate(headers))
-    body = ""
-    for label, cells, key in rows:
-        cls = " class='key'" if key else ""
-        tds = f"<td>{label}</td>" + "".join(f"<td class='num'>{c}</td>" for c in cells)
-        body += f"<tr{cls}>{tds}</tr>"
-    return ("<div class='res-card'><table class='res-table'><thead><tr>"
-            + head + "</tr></thead><tbody>" + body + "</tbody></table></div>")
-
-
-def fmt(v, nd=2):
-    if v is None or not np.isfinite(v):
-        return "—"
-    return f"{v:.{nd}f}"
-
-
-def style_ax(ax, xlabel, ylabel, title=None):
-    ax.set_facecolor(C_PANEL)
-    ax.set_xlabel(xlabel, fontsize=11)
-    ax.set_ylabel(ylabel, fontsize=11)
-    if title:
-        ax.set_title(title, fontsize=12, fontweight="bold", color=C_HEAD)
-    ax.grid(True, linestyle="--", linewidth=0.5, color="#CBD5E1", alpha=0.8)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-
-
-def show(fig):
-    st.pyplot(fig, width="stretch")
-    plt.close(fig)
-
-
-def off_msg(name):
-    st.info(f"'{name}' is turned off in Plot settings. Tick it there and press "
-            f"Apply plot settings to show this plot.")
-
-
-def trap(y, x):
-    y = np.asarray(y, dtype=float)
-    x = np.asarray(x, dtype=float)
-    return float(np.sum(0.5 * (y[1:] + y[:-1]) * np.diff(x)))
-
-
 def crit(a, b):
     """Critical constants: T_c [K], P_c [bar], V_c [L/mol]."""
     return 8.0 * a / (27.0 * R * b), a / (27.0 * b * b), 3.0 * b
@@ -347,27 +263,6 @@ def eos_Z(model, P, T, a, b, omega):
 # ----------------------------------------------------------------
 # Inputs
 # ----------------------------------------------------------------
-def synced_input(label, key, lo, hi, default, step, fmt_str, help_text):
-    num_key, sl_key = f"{key}_num", f"{key}_sl"
-    if num_key not in st.session_state:
-        st.session_state[num_key] = default
-        st.session_state[sl_key] = default
-
-    def from_num():
-        st.session_state[sl_key] = st.session_state[num_key]
-
-    def from_sl():
-        st.session_state[num_key] = st.session_state[sl_key]
-
-    b1, b2 = st.columns([1, 2])
-    b1.number_input(label, min_value=float(lo), max_value=float(hi), step=float(step),
-                    format=fmt_str, key=num_key, on_change=from_num, help=help_text)
-    b2.slider(label, min_value=float(lo), max_value=float(hi), step=float(step),
-              format=fmt_str, key=sl_key, on_change=from_sl,
-              label_visibility="collapsed", help=help_text)
-    return float(st.session_state[num_key])
-
-
 def apply_gas():
     vals = GASES[st.session_state["vdw_gas"]]
     if vals is None:
