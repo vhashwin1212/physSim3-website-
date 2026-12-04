@@ -1,9 +1,19 @@
 import numpy as np
-import pandas as pd
 import matplotlib.pyplot as plt
 import streamlit as st
 
 st.set_page_config(page_title="Fourier series", layout="wide")
+
+# Larger, clearer plot text for first-time users
+plt.rcParams.update({
+    "font.size": 12,
+    "axes.titlesize": 13,
+    "axes.titleweight": "bold",
+    "axes.labelsize": 12,
+    "legend.fontsize": 10,
+    "xtick.labelsize": 11,
+    "ytick.labelsize": 11,
+})
 
 C_HEAD = "#1E293B"
 C_PANEL = "#F8FAFC"
@@ -12,30 +22,74 @@ C_PARTIAL = "#DC2626"
 C_BAR = "#2563EB"
 C_PHASE = "#EA580C"
 
+LEVELS = {
+    "Essential": ("🔴", "#DC2626"),
+    "Important": ("🟠", "#EA580C"),
+    "Core": ("🔵", "#2563EB"),
+    "Supporting": ("🟢", "#16A34A"),
+    "Advanced": ("🟣", "#7C3AED"),
+    "Optional": ("⚪", "#64748B"),
+    "Input": ("🟡", "#CA8A04"),
+}
+
+SHAPES = ["Square wave", "Sawtooth", "Triangle wave", "Custom segments"]
+DEFAULT_SEGS = [(0.0, 1.0, 1.0), (1.0, 2.0, -1.0)]
+M_SAMPLES = 4000
+
+HELP_N = ("Number of harmonics added to the sum. More harmonics give a closer match to the "
+          "waveform. Range 1 to 50.")
+HELP_T = ("Period of the waveform in seconds. The fundamental frequency is f₀ = 1/T and "
+          "ω₀ = 2π/T.")
+HELP_HI = ("Upper level of the waveform (the high value). For a custom waveform this box is "
+           "not used.")
+HELP_LO = ("Lower level of the waveform (the low value). The mean value is the midpoint of the "
+           "two levels for square, sawtooth and triangle waves.")
+
 PAGE_CSS = """
 <style>
 .block-container {padding-top: 1.5rem; padding-bottom: 2rem;}
 .res-card {background:#F8FAFC; border-radius:12px; padding:14px 16px;
            box-shadow:0 1px 6px rgba(15,23,42,0.06); border:1px solid #E2E8F0;
            overflow-x:auto;}
-.res-table {width:100%; border-collapse:collapse; font-size:1.02rem;}
-.res-table th {background:HEAD; color:white; text-align:left; padding:10px 12px;
-               font-size:0.98rem; white-space:nowrap;}
+.res-table {width:100%; border-collapse:collapse; font-size:1.05rem;}
+.res-table th {background:#1E293B; color:white; text-align:left; padding:10px 12px;
+               font-size:1rem; white-space:nowrap;}
 .res-table th.num {text-align:right;}
 .res-table td {padding:9px 12px; border-bottom:1px solid #E2E8F0; color:#1E293B;}
-.res-table td.num {text-align:right; font-variant-numeric:tabular-nums; font-weight:600;
-                   white-space:nowrap;}
+.res-table td.num {text-align:right; font-variant-numeric:tabular-nums; font-weight:600;}
 .res-table tr.key td {background:#EFF6FF; font-weight:700; color:#1E40AF;}
+.sec-head {background:#FFFFFF; border:1px solid #E2E8F0; border-radius:8px;
+           padding:6px 10px; margin-top:8px; margin-bottom:2px;
+           box-shadow:0 1px 3px rgba(15,23,42,0.05);}
+.sec-title {font-weight:700; font-size:1.0rem; color:#1E293B;}
+.sec-brief {font-size:0.9rem; color:#475569; margin-top:2px; line-height:1.35;}
+.sec-tag {display:inline-block; color:white; padding:1px 8px; border-radius:999px;
+          font-size:0.72rem; font-weight:700; margin-left:6px; vertical-align:middle;}
+div[data-testid="stExpander"] {margin-top:-4px;}
 @media (max-width: 640px) {
-  .res-table {font-size:0.9rem;}
+  .res-table {font-size:0.92rem;}
   .res-table th, .res-table td {padding:7px 8px;}
+  .sec-title {font-size:0.95rem;}
+  .sec-brief {font-size:0.85rem;}
 }
 </style>
-""".replace("HEAD", C_HEAD)
+"""
 st.markdown(PAGE_CSS, unsafe_allow_html=True)
 
-SHAPES = ["Square wave", "Sawtooth", "Triangle wave", "Custom segments"]
-DEFAULT_SEGS = [(0.0, 1.0, 1.0), (1.0, 2.0, -1.0)]
+
+# ----------------------------------------------------------------
+# Helpers (same look as the other pages)
+# ----------------------------------------------------------------
+def section(title, level, desc, expanded=False):
+    """Visible header card (title, importance badge, brief) followed by an expander."""
+    icon, col = LEVELS[level]
+    st.markdown(
+        f"<div class='sec-head' style='border-left:6px solid {col};'>"
+        f"<div class='sec-title'>{icon} {title}"
+        f"<span class='sec-tag' style='background:{col};'>{level}</span></div>"
+        f"<div class='sec-brief'>{desc}</div></div>",
+        unsafe_allow_html=True)
+    return st.expander(f"Open: {title}", expanded=expanded)
 
 
 def results_table(headers, rows):
@@ -46,17 +100,66 @@ def results_table(headers, rows):
     body = ""
     for label, cells, key in rows:
         cls = " class='key'" if key else ""
-        tds = f"<td>{label}</td>" + "".join(
-            f"<td class='num'>{c}</td>" for c in cells)
+        tds = f"<td>{label}</td>" + "".join(f"<td class='num'>{c}</td>" for c in cells)
         body += f"<tr{cls}>{tds}</tr>"
     return ("<div class='res-card'><table class='res-table'><thead><tr>"
             + head + "</tr></thead><tbody>" + body + "</tbody></table></div>")
 
 
-# ------------------------------------------------------------------
-# Target waveform f(t) for one period tt in [0, T)
-# ------------------------------------------------------------------
+def style_ax(ax, xlabel, ylabel, title=None):
+    ax.set_facecolor(C_PANEL)
+    ax.set_xlabel(xlabel, fontsize=12)
+    ax.set_ylabel(ylabel, fontsize=12)
+    if title:
+        ax.set_title(title, fontsize=13, fontweight="bold", color=C_HEAD)
+    ax.grid(True, linestyle="--", linewidth=0.5, color="#CBD5E1", alpha=0.8)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+
+
+def show(fig):
+    st.pyplot(fig, use_container_width=True)
+    plt.close(fig)
+
+
+def off_msg(name):
+    st.info(f"'{name}' is turned off in Plot settings. Tick it there and press "
+            f"Apply plot settings to show this plot.")
+
+
+def fmt(v, nd=3):
+    if v is None or not np.isfinite(v):
+        return "—"
+    return f"{v:.{nd}f}"
+
+
+def synced_input(label, key, lo, hi, default, step, fmt_str, help_text):
+    """A number box and a slider that always show the same value."""
+    num_key, sl_key = f"{key}_num", f"{key}_sl"
+    if num_key not in st.session_state:
+        st.session_state[num_key] = default
+        st.session_state[sl_key] = default
+
+    def from_num():
+        st.session_state[sl_key] = st.session_state[num_key]
+
+    def from_sl():
+        st.session_state[num_key] = st.session_state[sl_key]
+
+    b1, b2 = st.columns([1, 2])
+    b1.number_input(label, min_value=float(lo), max_value=float(hi), step=float(step),
+                    format=fmt_str, key=num_key, on_change=from_num, help=help_text)
+    b2.slider(label, min_value=float(lo), max_value=float(hi), step=float(step),
+              format=fmt_str, key=sl_key, on_change=from_sl,
+              label_visibility="collapsed", help=help_text)
+    return float(st.session_state[num_key])
+
+
+# ----------------------------------------------------------------
+# Physics
+# ----------------------------------------------------------------
 def target(tt, shape, T, A_high, A_low, segs):
+    """Target waveform f(t) for one period tt in [0, T)."""
     x = tt / T                        # fraction of the period, 0..1
     if shape == "Square wave":
         return A_low + (A_high - A_low) * np.where(x < 0.5, 1.0, 0.0)
@@ -71,13 +174,11 @@ def target(tt, shape, T, A_high, A_low, segs):
     return y
 
 
-# ------------------------------------------------------------------
-# Fourier coefficients a_n, b_n (mean of samples over one period)
-# ------------------------------------------------------------------
+@st.cache_data(show_spinner=False)
 def fourier_coeffs(shape, T, N, A_high, A_low, segs):
+    """Fourier coefficients a_n, b_n (mean of samples over one period)."""
     w0 = 2 * np.pi / T
-    M = 4000
-    ts = np.linspace(0, T, M, endpoint=False)
+    ts = np.linspace(0, T, M_SAMPLES, endpoint=False)
     fs = target(ts, shape, T, A_high, A_low, segs)
     a0 = 2 * np.mean(fs)
     a_n = np.zeros(N + 1)
@@ -88,80 +189,102 @@ def fourier_coeffs(shape, T, N, A_high, A_low, segs):
     return w0, a0, a_n, b_n
 
 
-# ------------------------------------------------------------------
+# ----------------------------------------------------------------
 # Page header
-# ------------------------------------------------------------------
+# ----------------------------------------------------------------
 st.title("Fourier series and harmonic spectrum")
-st.caption("Build a periodic waveform, add its harmonics one by one, and see the "
-           "amplitude and phase of each harmonic.")
+st.caption("Units: period T in s · angular frequency ω₀ in rad/s · levels and f(t) in the "
+           "units you choose (for example volts).")
+st.markdown(
+    "**How to use this page:** choose the waveform in the first box, then set the number of "
+    "harmonics and the period. The results update as you type. Each section below has a short "
+    "brief and opens when you click it. Colours: 🟡 Input · 🔴 Essential · 🟠 Important · "
+    "🔵 Core · 🟢 Supporting · 🟣 Advanced · ⚪ Optional.")
 
-# ------------------------------------------------------------------
-# Waveform choice: outside the form, so the matching inputs appear at once
-# ------------------------------------------------------------------
-with st.container(border=True):
-    st.markdown("**Waveform**")
-    w1, w2 = st.columns([2, 1])
-    shape = w1.selectbox("Periodic function", SHAPES, key="f_shape")
+# ----------------------------------------------------------------
+# INPUT SECTIONS (open by default)
+# ----------------------------------------------------------------
+with section("Waveform", "Input",
+             "Choose the shape of the periodic function. Custom segments let you draw your own "
+             "waveform.", expanded=True):
+    shape = st.selectbox("Periodic function", SHAPES, key="f_shape",
+                         help="Square, sawtooth and triangle waves use two levels. Custom "
+                              "segments use values you enter for each time interval.")
     n_seg = 0
     if shape == "Custom segments":
-        n_seg = int(w2.number_input("Number of segments", min_value=1, max_value=20,
+        n_seg = int(st.number_input("Number of segments", min_value=1, max_value=20,
                                     value=2, step=1, key="f_nseg"))
 
-# ------------------------------------------------------------------
-# Inputs: grouped boxes, submitted together with one Simulate button
-# ------------------------------------------------------------------
-with st.form("fourier_form"):
-    with st.container(border=True):
-        st.markdown("**Harmonics and period**")
-        p1, p2, p3 = st.columns(3)
-        N = int(p1.number_input("Number of harmonics N", min_value=1, max_value=50,
-                                value=5, step=1, key="f_N"))
-        T = p2.number_input("Period T (s)", min_value=0.5, max_value=5.0,
-                            value=2.00, step=0.01, key="f_T")
-        if shape != "Custom segments":
-            A_high = p3.number_input("Upper level", min_value=-10.0, max_value=10.0,
-                                     value=1.00, step=0.01, key="f_hi")
-            A_low = None
-        else:
-            A_high = 1.0
-            A_low = 0.0
-            p3.caption("Custom: set the values in the segment boxes below.")
+with section("Harmonics and period", "Input",
+             "How many harmonics to add, the period, and the two levels of the waveform.",
+             expanded=True):
+    p1, p2 = st.columns(2)
+    with p1:
+        N = int(synced_input("Number of harmonics N", "f_N", 1, 50, 5, 1, "%.0f", HELP_N))
+    with p2:
+        T = synced_input("Period T (s)", "f_T", 0.5, 5.0, 2.00, 0.01, "%.2f", HELP_T)
+    if shape != "Custom segments":
+        l1, l2 = st.columns(2)
+        with l1:
+            A_high = synced_input("Upper level", "f_hi", -10.0, 10.0, 1.00, 0.01, "%.2f",
+                                  HELP_HI)
+        with l2:
+            A_low = synced_input("Lower level", "f_lo", -10.0, 10.0, -1.00, 0.01, "%.2f",
+                                 HELP_LO)
+    else:
+        A_high, A_low = 1.0, 0.0
+        st.info("Custom segments: the values come from the segment boxes below.")
 
-        if shape != "Custom segments":
-            st.caption("Upper and lower levels set the height of the waveform. "
-                       "The lower level is entered below.")
-            A_low = st.number_input("Lower level", min_value=-10.0, max_value=10.0,
-                                    value=-1.00, step=0.01, key="f_lo")
+segs = []
+if shape == "Custom segments":
+    with section("Custom segments", "Input",
+                 "Each segment gives the value of f(t) from its start to its end within one "
+                 "period. Gaps between segments are set to 0.", expanded=True):
+        for i in range(n_seg):
+            d_start, d_end, d_val = (DEFAULT_SEGS[i] if i < len(DEFAULT_SEGS)
+                                     else (0.0, 1.0, 0.0))
+            s1, s2, s3 = st.columns(3)
+            s_start = s1.number_input(f"Segment {i + 1}: start (s)", min_value=0.0,
+                                      max_value=10.0, value=d_start, step=0.01,
+                                      key=f"f_s{i}")
+            s_end = s2.number_input(f"Segment {i + 1}: end (s)", min_value=0.0,
+                                    max_value=10.0, value=d_end, step=0.01,
+                                    key=f"f_e{i}")
+            s_val = s3.number_input(f"Segment {i + 1}: value", min_value=-10.0,
+                                    max_value=10.0, value=d_val, step=0.01,
+                                    key=f"f_v{i}")
+            segs.append((s_start, s_end, s_val))
 
-    segs = []
-    if shape == "Custom segments":
-        with st.container(border=True):
-            st.markdown("**Segments within one period (seconds)**")
-            st.caption("Each segment gives the value of f(t) from its start to its end. "
-                       "Gaps between segments are set to 0.")
-            for i in range(n_seg):
-                d_start, d_end, d_val = (DEFAULT_SEGS[i] if i < len(DEFAULT_SEGS)
-                                         else (0.0, 1.0, 0.0))
-                s1, s2, s3 = st.columns(3)
-                s_start = s1.number_input(f"Segment {i + 1}: start (s)", min_value=0.0,
-                                          max_value=10.0, value=d_start, step=0.01,
-                                          key=f"f_s{i}")
-                s_end = s2.number_input(f"Segment {i + 1}: end (s)", min_value=0.0,
-                                        max_value=10.0, value=d_end, step=0.01,
-                                        key=f"f_e{i}")
-                s_val = s3.number_input(f"Segment {i + 1}: value", min_value=-10.0,
-                                        max_value=10.0, value=d_val, step=0.01,
-                                        key=f"f_v{i}")
-                segs.append((s_start, s_end, s_val))
+with section("Plot settings", "Input",
+             "Choose which plots and tables are drawn, then press Apply plot settings.",
+             expanded=True):
+    with st.form("plots_form"):
+        c_a, c_b, c_c = st.columns(3)
+        show_wave = c_a.checkbox("Waveform and partial sum", value=True, key="pl_wave",
+                                 help="The exact waveform and the sum of the first N harmonics.")
+        show_spec = c_b.checkbox("Harmonic spectrum", value=True, key="pl_spec",
+                                 help="Amplitude and phase of each harmonic.")
+        show_table = c_c.checkbox("Coefficient table", value=True, key="pl_table",
+                                  help="The numerical values of a_n, b_n, C_n and φ_n.")
+        st.form_submit_button("Apply plot settings", type="primary", use_container_width=True)
 
-    submitted = st.form_submit_button("▶ Simulate", type="primary",
-                                      width="stretch")
+# ----------------------------------------------------------------
+# Validation of impossible inputs
+# ----------------------------------------------------------------
+errors = []
+if N < 1:
+    errors.append("Number of harmonics must be at least 1. Enter N = 1 or more.")
+if T <= 0:
+    errors.append("Period T must be above 0 s. Enter T, for example 2 s.")
+for i, (s_st, s_en, _) in enumerate(segs):
+    if s_en <= s_st:
+        errors.append(f"Segment {i + 1}: the end ({s_en:.2f} s) must be later than the start "
+                      f"({s_st:.2f} s).")
+if errors:
+    for msg_ in errors:
+        st.error(msg_)
+    st.stop()
 
-# ------------------------------------------------------------------
-# Computation
-# ------------------------------------------------------------------
-if A_low is None:
-    A_low = 0.0
 w0, a0, a_n, b_n = fourier_coeffs(shape, T, N, A_high, A_low, segs)
 
 t = np.linspace(0, 2 * T, 2000)       # show two periods
@@ -176,102 +299,150 @@ b_v = b_n[1:]
 C = np.sqrt(a_v ** 2 + b_v ** 2)          # amplitude C_n
 phi = np.arctan2(b_v, a_v)                 # phase phi_n (radians)
 phi_deg = np.degrees(phi)
+peak_C = float(C.max()) if C.size else 0.0
+largest_n = int(n_axis[np.argmax(C)]) if C.size else 0
+is_discontinuous = shape in ("Square wave", "Custom segments")
 
-st.caption(f"Last run: {shape}, N = {N}, T = {T:g} s, ω₀ = {w0:.4f} rad/s.")
+# Feasibility warnings for impossible or unreliable cases
+feas = []
+if shape != "Custom segments" and abs(A_high - A_low) < 1e-12:
+    feas.append("The upper and lower levels are equal, so the waveform is constant. Only the "
+                "mean value remains and every harmonic is zero.")
+if shape == "Custom segments":
+    for i, (s_st, s_en, _) in enumerate(segs):
+        if s_en > T:
+            feas.append(f"Segment {i + 1} ends at {s_en:.2f} s, after the period T = {T:.2f} s. "
+                        "The part beyond T is ignored.")
+    for i in range(len(segs)):
+        for j in range(i + 1, len(segs)):
+            a1, b1_, _ = segs[i]
+            a2, b2_, _ = segs[j]
+            if max(a1, a2) < min(b1_, b2_):
+                feas.append(f"Segments {i + 1} and {j + 1} overlap. In the overlap the later "
+                            "segment's value is used.")
+if is_discontinuous and N <= 10:
+    feas.append("This waveform has sharp jumps, and with only a few harmonics the sum is a "
+                "rough match. Gibbs overshoot (about 9 % of each jump) stays near the edges "
+                "however many harmonics you add.")
+if peak_C < 1e-9:
+    feas.append("All harmonic amplitudes are essentially zero, so the waveform has no "
+                "oscillating part.")
 
-# ------------------------------------------------------------------
-# Summary cards
-# ------------------------------------------------------------------
+# ----------------------------------------------------------------
+# RESULT SECTIONS
+# ----------------------------------------------------------------
+with section("Result status", "Essential",
+             "Says which waveform is being analysed and flags any unusual or unreliable inputs.",
+             expanded=False):
+    st.success(f"**{shape}** analysed with N = {N} harmonics and period T = {T:.3f} s.")
+    for msg_ in feas:
+        st.warning("⚠️ " + msg_)
+
+with section("Summary values", "Essential",
+             "The mean value, the fundamental amplitude, the largest harmonic and the "
+             "frequencies at a glance.", expanded=False):
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Mean value a₀/2", fmt(a0 / 2, 3),
+              help="The average of the waveform over one period.")
+    k2.metric("Fundamental C₁", fmt(C[0], 3) if C.size else "—",
+              help="Amplitude of the first harmonic, at frequency 1/T.")
+    k3.metric("Largest harmonic", f"n = {largest_n}" if C.size else "—",
+              help="The harmonic with the largest amplitude Cₙ.")
+    k4.metric("Harmonics used", f"{N}", help="Number of harmonics in the sum.")
+    j1, j2, j3, j4 = st.columns(4)
+    j1.metric("Fundamental ω₀ (rad/s)", fmt(w0, 4), help="ω₀ = 2π/T.")
+    j2.metric("Fundamental f₀ (Hz)", fmt(1.0 / T, 4), help="f₀ = 1/T.")
+    j3.metric("Peak amplitude Cₙ", fmt(peak_C, 4), help="Largest harmonic amplitude.")
+    j4.metric("Shape", shape.replace(" wave", ""), help="The periodic function being analysed.")
+
+# ----------------------------------------------------------------
+# ANALYSIS SECTIONS
+# ----------------------------------------------------------------
 st.divider()
-st.subheader("Summary")
-k1, k2, k3, k4 = st.columns(4)
-k1.metric("Mean value a₀/2", f"{a0 / 2:.3f}")
-k2.metric("Fundamental C₁", f"{C[0]:.3f}")
-k3.metric("Largest harmonic", f"n = {int(n_axis[np.argmax(C)])}")
-k4.metric("Harmonics used", f"{N}")
+st.markdown("## Analysis sections")
+st.caption("Each section has a brief above it and opens separately.")
 
-# ------------------------------------------------------------------
-# Waveform and partial sum
-# ------------------------------------------------------------------
-st.divider()
-st.subheader("Waveform and partial Fourier sum")
-with st.container(border=True):
-    fig1, ax1 = plt.subplots(figsize=(10, 4.4), dpi=120)
-    ax1.set_facecolor(C_PANEL)
-    ax1.plot(t, target(t_one, shape, T, A_high, A_low, segs), color=C_TARGET,
-             lw=2.0, label="Exact function f(t)")
-    ax1.plot(t, partial, color=C_PARTIAL, lw=2.0,
-             label=f"Sum of first {N} harmonics")
-    ax1.axhline(0, color="#94A3B8", lw=0.8)
-    ax1.set_xlabel("Time t (s)", fontsize=11)
-    ax1.set_ylabel("f(t)", fontsize=11)
-    ax1.grid(True, linestyle="--", linewidth=0.5, color="#CBD5E1", alpha=0.8)
-    for side in ("top", "right"):
-        ax1.spines[side].set_visible(False)
-    ax1.legend(fontsize=9, frameon=True, facecolor="white", edgecolor="#CBD5E1")
-    fig1.tight_layout()
-    st.pyplot(fig1, width="stretch")
-    plt.close(fig1)
+# ---- 1 ------------------------------------------------------------
+with section("1. Waveform and partial Fourier sum", "Essential",
+             "The exact waveform f(t) over two periods, drawn together with the sum of the "
+             "first N harmonics.", expanded=False):
+    st.markdown(
+        "The red curve is the sum of the first N harmonics. Adding more harmonics makes it "
+        "follow the exact waveform more closely. Sharp corners and jumps are the last features "
+        "to be matched.")
+    if show_wave:
+        with st.container(border=True):
+            fig1, ax1 = plt.subplots(figsize=(10, 4.8), dpi=120)
+            ax1.plot(t, target(t_one, shape, T, A_high, A_low, segs), color=C_TARGET,
+                     lw=2.2, label="Exact function f(t)")
+            ax1.plot(t, partial, color=C_PARTIAL, lw=2.2,
+                     label=f"Sum of first {N} harmonics")
+            ax1.axhline(0, color="#94A3B8", lw=0.8)
+            style_ax(ax1, "Time t (s)", "f(t) (waveform units)",
+                     "Exact waveform and partial Fourier sum")
+            ax1.legend(frameon=True, facecolor="white", edgecolor="#CBD5E1")
+            fig1.tight_layout()
+            show(fig1)
+    else:
+        off_msg("Waveform and partial sum")
 
-# ------------------------------------------------------------------
-# Spectrum: amplitude and phase, side by side (stacked on phones)
-# ------------------------------------------------------------------
-st.divider()
-st.subheader("Harmonic spectrum")
-xticks = n_axis if N <= 20 else n_axis[::5]
-s_left, s_right = st.columns(2)
-with s_left:
-    with st.container(border=True):
-        fig2, ax2 = plt.subplots(figsize=(6, 4), dpi=120)
-        ax2.set_facecolor(C_PANEL)
-        ax2.bar(n_axis, C, color=C_BAR, width=0.7)
-        ax2.set_title("Amplitude Cₙ", fontsize=12, fontweight="bold", color=C_HEAD)
-        ax2.set_xlabel("Harmonic n (frequency = n / T)", fontsize=10)
-        ax2.set_ylabel("Amplitude Cₙ", fontsize=10)
-        ax2.set_xticks(xticks)
-        ax2.grid(True, axis="y", linestyle="--", linewidth=0.5, color="#CBD5E1", alpha=0.8)
-        for side in ("top", "right"):
-            ax2.spines[side].set_visible(False)
-        fig2.tight_layout()
-        st.pyplot(fig2, width="stretch")
-        plt.close(fig2)
-with s_right:
-    with st.container(border=True):
-        fig3, ax3 = plt.subplots(figsize=(6, 4), dpi=120)
-        ax3.set_facecolor(C_PANEL)
-        ax3.bar(n_axis, phi_deg, color=C_PHASE, width=0.7)
-        ax3.set_title("Phase φₙ", fontsize=12, fontweight="bold", color=C_HEAD)
-        ax3.set_xlabel("Harmonic n", fontsize=10)
-        ax3.set_ylabel("Phase φₙ (degrees)", fontsize=10)
-        ax3.set_xticks(xticks)
-        ax3.grid(True, axis="y", linestyle="--", linewidth=0.5, color="#CBD5E1", alpha=0.8)
-        for side in ("top", "right"):
-            ax3.spines[side].set_visible(False)
-        fig3.tight_layout()
-        st.pyplot(fig3, width="stretch")
-        plt.close(fig3)
+# ---- 2 ------------------------------------------------------------
+with section("2. Harmonic spectrum", "Important",
+             "Bars showing the amplitude Cₙ and the phase φₙ of each harmonic, side by side.",
+             expanded=False):
+    st.markdown(
+        "The amplitude tells you how strong each harmonic is. The phase tells you where it sits "
+        "in time. Shifting the waveform in time changes the phases but not the amplitudes.")
+    if show_spec:
+        xticks = n_axis if N <= 20 else n_axis[::5]
+        s_left, s_right = st.columns(2)
+        with s_left:
+            with st.container(border=True):
+                fig2, ax2 = plt.subplots(figsize=(6, 4.4), dpi=120)
+                ax2.bar(n_axis, C, color=C_BAR, width=0.7)
+                ax2.set_xticks(xticks)
+                style_ax(ax2, "Harmonic n (frequency = n/T)", "Amplitude Cₙ",
+                         "Amplitude Cₙ")
+                fig2.tight_layout()
+                show(fig2)
+        with s_right:
+            with st.container(border=True):
+                fig3, ax3 = plt.subplots(figsize=(6, 4.4), dpi=120)
+                ax3.bar(n_axis, phi_deg, color=C_PHASE, width=0.7)
+                ax3.set_xticks(xticks)
+                style_ax(ax3, "Harmonic n", "Phase φₙ (degrees)", "Phase φₙ")
+                fig3.tight_layout()
+                show(fig3)
+    else:
+        off_msg("Harmonic spectrum")
 
-# ------------------------------------------------------------------
-# Coefficient table, collapsed by default (it gets long for large N)
-# ------------------------------------------------------------------
-st.divider()
-st.subheader("Coefficients")
-with st.expander(f"Coefficient table for n = 1 to {N}"):
-    rows = [
-        (f"n = {int(n)}",
-         [f"{a_v[i]:+.4f}", f"{b_v[i]:+.4f}", f"{C[i]:.4f}", f"{phi_deg[i]:.2f}"],
-         bool(i == int(np.argmax(C))))
-        for i, n in enumerate(n_axis)
-    ]
-    st.markdown(results_table(["Harmonic", "aₙ", "bₙ", "Cₙ (amplitude)", "φₙ (deg)"],
-                              rows), unsafe_allow_html=True)
-    st.caption(f"Mean value a₀/2 = {a0 / 2:+.4f}. The highlighted row is the largest harmonic.")
+# ---- 3 ------------------------------------------------------------
+with section("3. Coefficient table", "Supporting",
+             "The numerical values of aₙ, bₙ, Cₙ and φₙ for every harmonic. The largest harmonic "
+             "is highlighted.", expanded=False):
+    st.markdown(
+        "The table lists the coefficients for each harmonic. It is long for large N, so it sits "
+        "in its own section.")
+    if show_table:
+        rows = [
+            (f"n = {int(n)}",
+             [f"{a_v[i]:+.4f}", f"{b_v[i]:+.4f}", f"{C[i]:.4f}", f"{phi_deg[i]:.2f}"],
+             bool(i == int(np.argmax(C))))
+            for i, n in enumerate(n_axis)
+        ]
+        st.markdown(results_table(["Harmonic", "aₙ", "bₙ", "Cₙ (amplitude)", "φₙ (deg)"],
+                                  rows), unsafe_allow_html=True)
+        st.caption(f"Mean value a₀/2 = {a0 / 2:+.4f}. The highlighted row is the largest harmonic.")
+    else:
+        off_msg("Coefficient table")
 
-# ------------------------------------------------------------------
+# ----------------------------------------------------------------
 # Equations, collapsed by default
-# ------------------------------------------------------------------
+# ----------------------------------------------------------------
 st.divider()
-with st.expander("Show the equations (optional)"):
+with section("Full equation list", "Optional",
+             "Every equation used on this page, with your values substituted, and the waveform "
+             "definitions.", expanded=False):
     st.markdown("**1. Fourier series**")
     st.latex(r"f(t) = \frac{a_0}{2} + \sum_{n=1}^{N}\left[a_n\cos(n\omega_0 t) + b_n\sin(n\omega_0 t)\right]")
 
@@ -282,7 +453,7 @@ with st.expander("Show the equations (optional)"):
     st.latex(r"a_0 = \frac{2}{T}\int_0^T f(t)\,dt, \qquad a_n = \frac{2}{T}\int_0^T f(t)\cos(n\omega_0 t)\,dt")
     st.latex(r"b_n = \frac{2}{T}\int_0^T f(t)\sin(n\omega_0 t)\,dt")
     st.markdown(
-        "The app evaluates these as averages over $M = 4000$ evenly spaced samples of one "
+        f"The app evaluates these as averages over $M = {M_SAMPLES}$ evenly spaced samples of one "
         "period. For evenly spaced samples the integral equals $T$ times the mean, so "
         "$a_n = 2\\,\\text{mean}\\big(f\\cos(n\\omega_0 t)\\big)$ and similarly for $b_n$."
     )
