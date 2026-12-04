@@ -13,6 +13,23 @@ PAGE_CSS = """
        box-shadow: 0 4px 16px rgba(15,23,42,0.15);}
 .hero h1 {color: white; margin: 0 0 6px 0; font-size: 2.1rem; line-height: 1.2;}
 .hero p {color: #E0F2FE; margin: 0; font-size: 1.04rem;}
+.feat {background: linear-gradient(120deg, #0F766E 0%, #134E4A 55%, #1E3A8A 100%);
+       color: white; border-radius: 16px; padding: 22px 28px; margin-bottom: 8px;
+       box-shadow: 0 4px 16px rgba(15,23,42,0.18);}
+.feat .badge {display: inline-block; background: rgba(255,255,255,0.16);
+              border: 1px solid rgba(255,255,255,0.4); padding: 2px 12px;
+              border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+              letter-spacing: 0.6px; color: #CCFBF1;}
+.feat h2 {color: white; margin: 10px 0 6px 0; font-size: 1.65rem; line-height: 1.2;}
+.feat .why {color: #99F6E4; margin: 0 0 10px 0; font-size: 1.0rem;}
+.feat ul {margin: 0; padding-left: 20px; color: #E6FFFA; font-size: 0.97rem;
+          line-height: 1.7; columns: 2; column-gap: 32px;}
+.feat ul li {break-inside: avoid;}
+.feat .meta {margin-top: 12px; font-size: 0.85rem; color: #A5F3FC;}
+@media (max-width: 720px) {
+  .feat ul {columns: 1;}
+  .feat h2 {font-size: 1.3rem;}
+}
 .stat {background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px;
        padding: 12px 14px; text-align: center;}
 .stat .num {font-size: 1.6rem; font-weight: 800; color: #1E293B;}
@@ -61,6 +78,32 @@ for col, num, lbl in [
 ]:
     col.markdown(f"<div class='stat'><div class='num'>{num}</div>"
                  f"<div class='lbl'>{lbl}</div></div>", unsafe_allow_html=True)
+
+# ------------------------------------------------------------------
+# Featured simulation — the deepest simulation on the site
+# ------------------------------------------------------------------
+st.markdown("""
+<div class="feat">
+  <span class="badge">★ FEATURED SIMULATION</span>
+  <h2>🧪 Van der Waals gas — our most in-depth simulation</h2>
+  <p class="why">Why do gases liquefy, and why does a spray can get cold? Twenty-one analysis
+  sections take the ideal-gas law apart and rebuild it as a real gas.</p>
+  <ul>
+    <li>Ideal vs real gas, liquid–vapour transition and the Maxwell equal-area construction</li>
+    <li>P–T phase diagram with triple points and a critical-point explorer</li>
+    <li>Piston experiment, particle-level gas box and the Joule–Thomson effect</li>
+    <li>Carnot and Otto cycles, isothermal work, entropy and heat capacities</li>
+    <li>8 preset gases (CO₂, N₂, O₂, H₂, He, Ar, H₂O, NH₃) or your own a and b</li>
+    <li>Compare with Redlich–Kwong, Peng–Robinson and measured data</li>
+  </ul>
+  <div class="meta">21 analysis sections · every one opens separately with its own brief and equations</div>
+</div>
+""", unsafe_allow_html=True)
+f1, f2, f3 = st.columns([1.5, 1, 1.5])
+with f2:
+    if st.button("Open Van der Waals gas  →", key="open_feat",
+                 width="stretch", type="primary"):
+        st.switch_page("pages/van_der_Waals_gas.py")
 
 # ------------------------------------------------------------------
 # Simulation cards (each opens its page when the button is pressed)
@@ -135,19 +178,6 @@ SIMS = [
             "Equations explained step by step",
         ],
     },
-    {
-        "title": "Van der Waals gas",
-        "sub": "Real gas isotherms, phase change and compressibility",
-        "icon": "🧪",
-        "accent": "#0F766E",
-        "file": "pages/van_der_Waals_gas.py",
-        "points": [
-            "Compare the real gas with the ideal-gas law",
-            "Isotherms, coexistence region and the critical point",
-            "Compression, expansion and Joule–Thomson experiments",
-            "Compressibility factor Z against pressure",
-        ],
-    },
 ]
 
 cols = st.columns(2)
@@ -211,4 +241,3 @@ with t2:
         )
 
 st.caption("Use the sidebar to move between pages at any time.")
-
