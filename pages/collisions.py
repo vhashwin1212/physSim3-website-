@@ -14,6 +14,7 @@ MAX_BALLS = 6
 MAX_EVENTS = 5000
 SIMULTANEOUS_TOL = 1e-9
 
+f2 = lambda v: f"{v:.2f}"
 PAGE_CSS = """
 <style>
 .block-container {padding-top: 1.5rem; padding-bottom: 2rem;}
