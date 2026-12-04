@@ -1,3 +1,4 @@
+
 import math
 import numpy as np
 import matplotlib.pyplot as plt
@@ -147,7 +148,7 @@ def style_ax(ax, xlabel, ylabel, title=None):
 
 
 def show(fig):
-    st.pyplot(fig, use_container_width=True)
+    st.pyplot(fig, width="stretch")
     plt.close(fig)
 
 
@@ -456,7 +457,7 @@ with section("Plot settings", "Input",
                                help="Vapour-pressure curve with the critical and triple points.")
         show_z = c_e.checkbox("Z vs reduced pressure", value=True, key="pl_z",
                               help="Compressibility factor for several reduced temperatures.")
-        st.form_submit_button("Apply plot settings", type="primary", use_container_width=True)
+        st.form_submit_button("Apply plot settings", type="primary", width="stretch")
 
 # ----------------------------------------------------------------
 # Validation
@@ -1527,7 +1528,7 @@ with section("20. Measured data overlay", "Optional",
         "that row.")
     meas_df = pd.DataFrame({"Pressure P (bar)": [20.0, 40.0, 60.0],
                             "Measured molar volume V_m (L/mol)": [np.nan, np.nan, np.nan]})
-    edited_m = st.data_editor(meas_df, num_rows="dynamic", use_container_width=True,
+    edited_m = st.data_editor(meas_df, num_rows="dynamic", width="stretch",
                               key="meas_tbl")
     P_meas = pd.to_numeric(edited_m.iloc[:, 0], errors="coerce").to_numpy(dtype=float)
     V_meas = pd.to_numeric(edited_m.iloc[:, 1], errors="coerce").to_numpy(dtype=float)
