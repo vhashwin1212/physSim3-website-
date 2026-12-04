@@ -54,7 +54,7 @@ st.markdown("""
 # Quick facts about the site
 s1, s2, s3, s4 = st.columns(4)
 for col, num, lbl in [
-    (s1, "5", "simulation pages"),
+    (s1, "6", "simulation pages"),
     (s2, "6", "max balls in collisions"),
     (s3, "3", "drag models in projectiles"),
     (s4, "50", "max harmonics in Fourier"),
@@ -127,12 +127,25 @@ SIMS = [
         "sub": "Steady heat flow through a flat wall",
         "icon": "🧱",
         "accent": "#DC2626",
-        "file": "pages/heat_wall.py",
+        "file": "pages/heat_through_wall.py",
         "points": [
             "Material presets or your own conductivity",
             "Wall drawn to scale with heat-flow arrows",
             "Temperature profile and thermal resistance",
             "Equations explained step by step",
+        ],
+    },
+    {
+        "title": "Van der Waals gas",
+        "sub": "Real gas isotherms, phase change and compressibility",
+        "icon": "🧪",
+        "accent": "#0F766E",
+        "file": "pages/van_der_Waals_gas.py",
+        "points": [
+            "Compare the real gas with the ideal-gas law",
+            "Isotherms, coexistence region and the critical point",
+            "Compression, expansion and Joule–Thomson experiments",
+            "Compressibility factor Z against pressure",
         ],
     },
 ]
@@ -151,7 +164,7 @@ for i, sim in enumerate(SIMS):
 </div>""",
                 unsafe_allow_html=True)
             if st.button(f"Open {sim['title']}  →", key=f"open_{i}",
-                         use_container_width=True, type="primary"):
+                         width="stretch", type="primary"):
                 st.switch_page(sim["file"])
 
 # ------------------------------------------------------------------
@@ -198,3 +211,4 @@ with t2:
         )
 
 st.caption("Use the sidebar to move between pages at any time.")
+
