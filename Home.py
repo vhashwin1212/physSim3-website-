@@ -1,243 +1,235 @@
+"""PhysSim — Physics Simulations Lab home page with visual simulation catalog."""
+
+from __future__ import annotations
+
 import streamlit as st
+from lib.ui import apply_css, badge_html, get_palette, render_footer, theme_toggle
 
-st.set_page_config(page_title="Physics Simulations Lab", layout="wide")
+st.set_page_config(
+    page_title="PhysSim — Physics Simulations Lab",
+    page_icon="〰️",
+    layout="wide",
+)
 
-C_HEAD = "#1E293B"
-C_PANEL = "#F8FAFC"
-
-PAGE_CSS = """
-<style>
-.block-container {padding-top: 1.5rem; padding-bottom: 2rem;}
-.hero {background: linear-gradient(120deg, #1E3A8A 0%, #0F766E 100%);
-       color: white; border-radius: 16px; padding: 26px 30px; margin-bottom: 10px;
-       box-shadow: 0 4px 16px rgba(15,23,42,0.15);}
-.hero h1 {color: white; margin: 0 0 6px 0; font-size: 2.1rem; line-height: 1.2;}
-.hero p {color: #E0F2FE; margin: 0; font-size: 1.04rem;}
-.feat {background: linear-gradient(120deg, #0F766E 0%, #134E4A 55%, #1E3A8A 100%);
-       color: white; border-radius: 16px; padding: 22px 28px; margin-bottom: 8px;
-       box-shadow: 0 4px 16px rgba(15,23,42,0.18);}
-.feat .badge {display: inline-block; background: rgba(255,255,255,0.16);
-              border: 1px solid rgba(255,255,255,0.4); padding: 2px 12px;
-              border-radius: 999px; font-size: 0.76rem; font-weight: 700;
-              letter-spacing: 0.6px; color: #CCFBF1;}
-.feat h2 {color: white; margin: 10px 0 6px 0; font-size: 1.65rem; line-height: 1.2;}
-.feat .why {color: #99F6E4; margin: 0 0 10px 0; font-size: 1.0rem;}
-.feat ul {margin: 0; padding-left: 20px; color: #E6FFFA; font-size: 0.97rem;
-          line-height: 1.7; columns: 2; column-gap: 32px;}
-.feat ul li {break-inside: avoid;}
-.feat .meta {margin-top: 12px; font-size: 0.85rem; color: #A5F3FC;}
-@media (max-width: 720px) {
-  .feat ul {columns: 1;}
-  .feat h2 {font-size: 1.3rem;}
-}
-.stat {background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px;
-       padding: 12px 14px; text-align: center;}
-.stat .num {font-size: 1.6rem; font-weight: 800; color: #1E293B;}
-.stat .lbl {font-size: 0.85rem; color: #64748B;}
-.sim-top {border-left: 6px solid var(--accent); border-radius: 10px;
-          padding: 10px 14px 4px 14px; background: #FFFFFF;}
-.sim-icon {font-size: 1.8rem; line-height: 1;}
-.sim-title {font-weight: 800; font-size: 1.25rem; color: #1E293B; margin-top: 4px;}
-.sim-sub {color: #64748B; font-size: 0.95rem; margin-bottom: 6px;}
-.sim-list {margin: 0 0 6px 0; padding-left: 18px; color: #334155; font-size: 0.95rem;
-           line-height: 1.6;}
-.step {background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px;
-       padding: 14px 16px; height: 100%;}
-.step .n {display: inline-block; width: 28px; height: 28px; line-height: 28px;
-          text-align: center; border-radius: 50%; background: #1E3A8A; color: white;
-          font-weight: 700; margin-bottom: 6px;}
-.step .t {font-weight: 700; color: #1E293B; margin-bottom: 2px;}
-.step .d {color: #475569; font-size: 0.93rem;}
-.h2 {font-size: 1.3rem; font-weight: 800; color: #1E293B; margin: 6px 0 8px 0;}
-@media (max-width: 640px) {
-  .hero h1 {font-size: 1.6rem;}
-  .stat .num {font-size: 1.3rem;}
-}
-</style>
+# ---------------------------------------------------------------------------
+# Brand Monogram & Catalog Metadata
+# ---------------------------------------------------------------------------
+MONOGRAM_SVG = """
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect width="36" height="36" rx="9" fill="#4C8BF5" fill-opacity="0.14" stroke="#4C8BF5" stroke-opacity="0.4" stroke-width="1.2"/>
+  <path d="M6 18C9 10 12 10 15 18C18 26 21 26 24 18C26 12.5 28.5 12.5 30 18" stroke="#4C8BF5" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="24" cy="18" r="2.2" fill="#F59E0B"/>
+</svg>
 """
-st.markdown(PAGE_CSS, unsafe_allow_html=True)
-
-# ------------------------------------------------------------------
-# Hero
-# ------------------------------------------------------------------
-st.markdown("""
-<div class="hero">
-  <h1>Physics Simulations Lab</h1>
-  <p>Interactive simulations for mechanics, waves and heat. Enter values, press
-  <b>Simulate</b>, then read the diagrams, tables and equations.</p>
-</div>
-""", unsafe_allow_html=True)
-
-# Quick facts about the site
-s1, s2, s3, s4 = st.columns(4)
-for col, num, lbl in [
-    (s1, "6", "simulation pages"),
-    (s2, "6", "max balls in collisions"),
-    (s3, "3", "drag models in projectiles"),
-    (s4, "50", "max harmonics in Fourier"),
-]:
-    col.markdown(f"<div class='stat'><div class='num'>{num}</div>"
-                 f"<div class='lbl'>{lbl}</div></div>", unsafe_allow_html=True)
-
-# ------------------------------------------------------------------
-# Featured simulation — the deepest simulation on the site
-# ------------------------------------------------------------------
-st.markdown("""
-<div class="feat">
-  <span class="badge">★ FEATURED SIMULATION</span>
-  <h2>🧪 Van der Waals gas — our most in-depth simulation</h2>
-  <p class="why">Why do gases liquefy, and why does a spray can get cold? Twenty-one analysis
-  sections take the ideal-gas law apart and rebuild it as a real gas.</p>
-  <ul>
-    <li>Ideal vs real gas, liquid–vapour transition and the Maxwell equal-area construction</li>
-    <li>P–T phase diagram with triple points and a critical-point explorer</li>
-    <li>Piston experiment, particle-level gas box and the Joule–Thomson effect</li>
-    <li>Carnot and Otto cycles, isothermal work, entropy and heat capacities</li>
-    <li>8 preset gases (CO₂, N₂, O₂, H₂, He, Ar, H₂O, NH₃) or your own a and b</li>
-    <li>Compare with Redlich–Kwong, Peng–Robinson and measured data</li>
-  </ul>
-  <div class="meta">21 analysis sections · every one opens separately with its own brief and equations</div>
-</div>
-""", unsafe_allow_html=True)
-f1, f2, f3 = st.columns([1.5, 1, 1.5])
-with f2:
-    if st.button("Open Van der Waals gas  →", key="open_feat",
-                 width="stretch", type="primary"):
-        st.switch_page("pages/van_der_Waals_gas.py")
-
-# ------------------------------------------------------------------
-# Simulation cards (each opens its page when the button is pressed)
-# ------------------------------------------------------------------
-st.divider()
-st.markdown("<div class='h2'>Choose a simulation</div>", unsafe_allow_html=True)
-st.caption("Click a card's button to open that simulation.")
 
 SIMS = [
     {
-        "title": "Projectile Lab",
-        "sub": "Bouncing projectile with drag and wind",
-        "icon": "🚀",
-        "accent": "#16A34A",
-        "file": "pages/projectile.py",
-        "points": [
-            "Speed, angle, gravity, restitution, drag and wind",
-            "No drag, linear drag and quadratic drag compared",
-            "Summary cards, results table and trajectory plots",
-            "Optional best-angle scan",
-        ],
-    },
-    {
-        "title": "Collisions: 1D and 2D",
-        "sub": "Two to six balls colliding on a line or in a plane",
-        "icon": "⚪",
-        "accent": "#2563EB",
-        "file": "pages/collisions.py",
-        "points": [
-            "Mass, position and velocity of each ball in one table",
-            "Start, inspect and end diagrams with a time slider",
-            "Optional square walls and centre-of-mass view",
-            "Collision log with CSV download",
-        ],
-    },
-    {
-        "title": "Simple pendulum",
-        "sub": "Swinging pendulum with optional damping",
-        "icon": "🕰️",
-        "accent": "#9333EA",
-        "file": "pages/pendulum.py",
-        "points": [
-            "Length, starting angle, gravity and damping",
-            "Diagrams at 0, T/4, T/2 and 3T/4 with velocity arrows",
-            "Angle and energy over time",
-            "Measured period against the small-angle period",
-        ],
-    },
-    {
-        "title": "Fourier series",
-        "sub": "Build a periodic wave from its harmonics",
+        "title": "Fourier Series",
         "icon": "〰️",
-        "accent": "#EA580C",
+        "topic": "Signals",
+        "difficulty": "Intermediate",
+        "desc": "Build periodic signals from harmonics, animate convergence, and inspect amplitude and phase spectra.",
         "file": "pages/fourier.py",
-        "points": [
-            "Square, sawtooth, triangle, or custom segments",
-            "Add up to 50 harmonics and watch the sum converge",
-            "Amplitude and phase spectrum",
-            "Full equation with your values",
-        ],
+        "featured": True,
     },
     {
-        "title": "Heat through a wall",
-        "sub": "Steady heat flow through a flat wall",
-        "icon": "🧱",
-        "accent": "#DC2626",
+        "title": "Projectile Lab",
+        "icon": "🎯",
+        "topic": "Mechanics",
+        "difficulty": "Beginner",
+        "desc": "Simulate bouncing trajectories under gravity, wind, and linear or quadratic air drag.",
+        "file": "pages/projectile.py",
+        "featured": False,
+    },
+    {
+        "title": "Collisions: 1D & 2D",
+        "icon": "⚛️",
+        "topic": "Mechanics",
+        "difficulty": "Intermediate",
+        "desc": "Track up to six colliding particles with momentum, energy, and centre-of-mass views.",
+        "file": "pages/collisions.py",
+        "featured": False,
+    },
+    {
+        "title": "Simple Pendulum",
+        "icon": "🕰️",
+        "topic": "Mechanics",
+        "difficulty": "Beginner",
+        "desc": "Explore large-angle oscillations, damping, phase snapshots, and energy exchange.",
+        "file": "pages/pendulum.py",
+        "featured": False,
+    },
+    {
+        "title": "Heat Through a Wall",
+        "icon": "🔥",
+        "topic": "Heat",
+        "difficulty": "Beginner",
+        "desc": "Compute steady-state conduction, thermal resistance, and temperature profiles across materials.",
         "file": "pages/heat_through_wall.py",
-        "points": [
-            "Material presets or your own conductivity",
-            "Wall drawn to scale with heat-flow arrows",
-            "Temperature profile and thermal resistance",
-            "Equations explained step by step",
-        ],
+        "featured": False,
+    },
+    {
+        "title": "Van der Waals Gas",
+        "icon": "🧪",
+        "topic": "Gases",
+        "difficulty": "Advanced",
+        "desc": "Compare real-gas isotherms, critical points, and Maxwell constructions across 8 presets.",
+        "file": "pages/van_der_Waals_gas.py",
+        "featured": False,
     },
 ]
 
-cols = st.columns(2)
-for i, sim in enumerate(SIMS):
-    with cols[i % 2]:
-        with st.container(border=True):
-            items = "".join(f"<li>{p}</li>" for p in sim["points"])
-            st.markdown(
-                f"""<div class="sim-top" style="--accent:{sim['accent']};">
-  <div class="sim-icon">{sim['icon']}</div>
-  <div class="sim-title">{sim['title']}</div>
-  <div class="sim-sub">{sim['sub']}</div>
-  <ul class="sim-list">{items}</ul>
-</div>""",
-                unsafe_allow_html=True)
-            if st.button(f"Open {sim['title']}  →", key=f"open_{i}",
-                         width="stretch", type="primary"):
-                st.switch_page(sim["file"])
+DIFFICULTY_LEVEL = {
+    "Beginner": "Supporting",
+    "Intermediate": "Important",
+    "Advanced": "Advanced",
+}
 
-# ------------------------------------------------------------------
-# How to use
-# ------------------------------------------------------------------
-st.divider()
-st.markdown("<div class='h2'>How to use any page</div>", unsafe_allow_html=True)
-steps = [
-    ("Pick a simulation", "Click its card above, or use the sidebar menu."),
-    ("Set the inputs", "Type values in the boxes. Each box takes two decimal places."),
-    ("Press Simulate", "Nothing is recalculated until you press the button."),
-    ("Read the results", "Summary cards, diagrams and tables update together."),
-    ("Open the extras", "Equations, logs and extra graphs are collapsed by default."),
+p = get_palette()
+HOME_CSS = f"""
+<style>
+.ps-brand-row {{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 0.35rem;
+}}
+.ps-brand-name {{
+    font-size: 1.95rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: {p['text']};
+    margin: 0;
+}}
+.ps-hero-sub {{
+    font-size: 1.02rem;
+    color: {p['muted']};
+    max-width: 680px;
+    line-height: 1.5;
+    margin: 0 0 1.25rem 0;
+}}
+.ps-card-title {{
+    font-size: 1.08rem;
+    font-weight: 600;
+    color: {p['text']};
+    margin: 0.15rem 0 0.35rem 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}}
+.ps-card-desc {{
+    font-size: 0.91rem;
+    color: {p['muted']};
+    line-height: 1.45;
+    min-height: 2.75rem;
+    margin: 0 0 0.75rem 0;
+}}
+.ps-card-tags {{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 0.85rem;
+}}
+</style>
+"""
+apply_css(HOME_CSS)
+
+# ---------------------------------------------------------------------------
+# Header & Theme Toggle
+# ---------------------------------------------------------------------------
+top_left, top_right = st.columns([5, 1], vertical_alignment="center")
+with top_left:
+    st.markdown(
+        f"""
+        <div class="ps-brand-row">
+          {MONOGRAM_SVG}
+          <h1 class="ps-brand-name">PhysSim</h1>
+        </div>
+        <p class="ps-hero-sub">
+          Interactive physics simulations for signals, mechanics, heat transfer, and real gases.
+          Adjust parameters, inspect live plots, and verify the underlying equations.
+        </p>
+        """,
+        unsafe_allow_html=True,
+    )
+with top_right:
+    theme_toggle(key="home_theme_toggle")
+
+# ---------------------------------------------------------------------------
+# Filter Bar
+# ---------------------------------------------------------------------------
+topics = ["All", "Signals", "Mechanics", "Heat", "Gases"]
+selected_topic = st.segmented_control(
+    "Filter by topic",
+    options=topics,
+    default="All",
+    label_visibility="collapsed",
+)
+
+filtered_sims = [
+    s for s in SIMS if selected_topic in (None, "All") or s["topic"] == selected_topic
 ]
-step_cols = st.columns(len(steps))
-for idx, (title, desc) in enumerate(steps):
-    with step_cols[idx]:
-        st.markdown(
-            f"<div class='step'><span class='n'>{idx + 1}</span>"
-            f"<div class='t'>{title}</div><div class='d'>{desc}</div></div>",
-            unsafe_allow_html=True)
 
-# ------------------------------------------------------------------
-# Tips and limits
-# ------------------------------------------------------------------
-st.divider()
-t1, t2 = st.columns(2)
-with t1:
-    with st.container(border=True):
-        st.markdown("**Speed tips**")
+st.write("")
+
+# ---------------------------------------------------------------------------
+# Simulation Catalog Grid (3-column card layout)
+# ---------------------------------------------------------------------------
+cols_per_row = 3
+for row_start in range(0, len(filtered_sims), cols_per_row):
+    row_sims = filtered_sims[row_start : row_start + cols_per_row]
+    cols = st.columns(cols_per_row, gap="medium")
+    for col, sim in zip(cols, row_sims):
+        with col:
+            with st.container(border=True):
+                topic_badge = badge_html(sim["topic"], "Core")
+                diff_badge = badge_html(
+                    sim["difficulty"], DIFFICULTY_LEVEL.get(sim["difficulty"], "Input")
+                )
+                st.markdown(
+                    f"""
+                    <div class="ps-card-title">
+                      <span>{sim['icon']}</span>
+                      <span>{sim['title']}</span>
+                    </div>
+                    <p class="ps-card-desc">{sim['desc']}</p>
+                    <div class="ps-card-tags">
+                      {topic_badge}
+                      {diff_badge}
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                if st.button(
+                    "Open simulation",
+                    key=f"open_{sim['file']}",
+                    type="primary" if sim["featured"] else "secondary",
+                    use_container_width=True,
+                ):
+                    st.switch_page(sim["file"])
+
+st.write("")
+
+# ---------------------------------------------------------------------------
+# Compact Reference Guide (collapsed by default to preserve whitespace)
+# ---------------------------------------------------------------------------
+with st.expander("How to use PhysSim & simulation limits", expanded=False):
+    g1, g2, g3 = st.columns(3, gap="medium")
+    with g1:
         st.markdown(
-            "- The first load of a page can take a few seconds.\n"
-            "- The projectile angle scan is the slowest part. Tick it only when needed.\n"
-            "- Press Simulate again after changing any value."
+            "**1. Set inputs**\n\n"
+            "Adjust sliders or type exact numbers in the top control card on any page."
         )
-with t2:
-    with st.container(border=True):
-        st.markdown("**Limits of the models**")
+    with g2:
         st.markdown(
-            "- Balls are rigid, the ground is flat, and friction is ignored except for drag.\n"
-            "- The 1D collision diagram draws balls larger than their true size; the model treats them as points.\n"
-            "- The heat page assumes steady state and constant conductivity.\n"
-            "- Results are for learning and checking hand calculations."
+            "**2. Inspect plots & metrics**\n\n"
+            "Read the primary visualization first, then check key metrics directly below."
+        )
+    with g3:
+        st.markdown(
+            "**3. Explore tabs & equations**\n\n"
+            "Open detailed tables, convergence checks, and step-by-step equations in tabs."
         )
 
-st.caption("Use the sidebar to move between pages at any time.")
+render_footer()
