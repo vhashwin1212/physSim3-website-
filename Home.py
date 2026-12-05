@@ -14,13 +14,13 @@ st.set_page_config(
 # ---------------------------------------------------------------------------
 # Brand Monogram & Catalog Metadata
 # ---------------------------------------------------------------------------
-MONOGRAM_SVG = """
-<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <rect width="36" height="36" rx="9" fill="#4C8BF5" fill-opacity="0.14" stroke="#4C8BF5" stroke-opacity="0.4" stroke-width="1.2"/>
-  <path d="M6 18C9 10 12 10 15 18C18 26 21 26 24 18C26 12.5 28.5 12.5 30 18" stroke="#4C8BF5" stroke-width="2.2" stroke-linecap="round"/>
-  <circle cx="24" cy="18" r="2.2" fill="#F59E0B"/>
-</svg>
-"""
+MONOGRAM_SVG = (
+    '<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+    '<rect width="36" height="36" rx="9" fill="#4C8BF5" fill-opacity="0.14" stroke="#4C8BF5" stroke-opacity="0.4" stroke-width="1.2"/>'
+    '<path d="M6 18C9 10 12 10 15 18C18 26 21 26 24 18C26 12.5 28.5 12.5 30 18" stroke="#4C8BF5" stroke-width="2.2" stroke-linecap="round"/>'
+    '<circle cx="24" cy="18" r="2.2" fill="#F59E0B"/>'
+    '</svg>'
+)
 
 SIMS = [
     {
@@ -141,16 +141,9 @@ apply_css(HOME_CSS)
 top_left, top_right = st.columns([5, 1], vertical_alignment="center")
 with top_left:
     st.markdown(
-        f"""
-        <div class="ps-brand-row">
-          {MONOGRAM_SVG}
-          <h1 class="ps-brand-name">PhysSim</h1>
-        </div>
-        <p class="ps-hero-sub">
-          Interactive physics simulations for signals, mechanics, heat transfer, and real gases.
-          Adjust parameters, inspect live plots, and verify the underlying equations.
-        </p>
-        """,
+        f'<div class="ps-brand-row">{MONOGRAM_SVG}<h1 class="ps-brand-name">PhysSim</h1></div>'
+        '<p class="ps-hero-sub">Interactive physics simulations for signals, mechanics, heat transfer, and real gases. '
+        'Adjust parameters, inspect live plots, and verify the underlying equations.</p>',
         unsafe_allow_html=True,
     )
 with top_right:
@@ -188,17 +181,9 @@ for row_start in range(0, len(filtered_sims), cols_per_row):
                     sim["difficulty"], DIFFICULTY_LEVEL.get(sim["difficulty"], "Input")
                 )
                 st.markdown(
-                    f"""
-                    <div class="ps-card-title">
-                      <span>{sim['icon']}</span>
-                      <span>{sim['title']}</span>
-                    </div>
-                    <p class="ps-card-desc">{sim['desc']}</p>
-                    <div class="ps-card-tags">
-                      {topic_badge}
-                      {diff_badge}
-                    </div>
-                    """,
+                    f'<div class="ps-card-title"><span>{sim["icon"]}</span><span>{sim["title"]}</span></div>'
+                    f'<p class="ps-card-desc">{sim["desc"]}</p>'
+                    f'<div class="ps-card-tags">{topic_badge}{diff_badge}</div>',
                     unsafe_allow_html=True,
                 )
                 if st.button(
