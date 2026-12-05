@@ -25,6 +25,7 @@ C_VDW = "#2563EB"
 C_IDEAL = "#64748B"
 C_CRIT = "#DC2626"
 C_DOME = "#0F766E"
+p = get_palette()
 C_USER = p["text"]
 C_GREEN = "#16A34A"
 C_RED = "#DC2626"
@@ -77,7 +78,6 @@ HELP_INV = ("Inversion temperature T_inv = 2a/(Rb). Below it a gas cools when th
 top_l, top_r = st.columns([5, 1], vertical_alignment='center')
 with top_r:
     theme_toggle(key='vdw_theme_toggle')
-p = get_palette()
 apply_css()
 C_HEAD = p['text']
 C_PANEL = p['surface']

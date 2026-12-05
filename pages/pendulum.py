@@ -22,6 +22,7 @@ plt.rcParams.update({
     "ytick.labelsize": 11,
 })
 
+p = get_palette()
 C_USER = p["text"]
 C_GREEN = "#16A34A"
 C_ORANGE = "#EA580C"
@@ -46,7 +47,6 @@ HELP_TEND = ("How long to simulate, in seconds. Make it at least two periods so 
 top_l, top_r = st.columns([5, 1], vertical_alignment='center')
 with top_r:
     theme_toggle(key='pen_theme_toggle')
-p = get_palette()
 apply_css()
 C_HEAD = p['text']
 C_PANEL = p['surface']

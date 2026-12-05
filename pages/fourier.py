@@ -22,6 +22,7 @@ plt.rcParams.update({
     "ytick.labelsize": 11,
 })
 
+p = get_palette()
 C_TARGET = p["text"]
 C_PARTIAL = "#DC2626"
 C_BAR = "#2563EB"
@@ -44,7 +45,6 @@ HELP_LO = ("Lower level of the waveform (the low value). The mean value is the m
 top_l, top_r = st.columns([5, 1], vertical_alignment='center')
 with top_r:
     theme_toggle(key='fourier_theme_toggle')
-p = get_palette()
 apply_css()
 C_HEAD = p['text']
 C_PANEL = p['surface']

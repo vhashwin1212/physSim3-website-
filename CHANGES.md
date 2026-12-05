@@ -192,3 +192,33 @@ as a PASS/REVIEW table:
   everywhere; section cards counted: collisions 11, projectile 12, heat 10,
   vdW 29. Reset still clean; screenshots reviewed — projectile/heat/vdW
   match the pendulum template, checks tables render with PASS verdicts.
+
+---
+
+# Addendum — 5 Dec 2025 (review of your `lib/ui.py` dark/light theme refactor)
+
+Reviewed the code you pushed after the last round (HEAD `1103c1a`): the new
+`lib/ui.py` design system (dark/light palettes, `page_header`, `theme_toggle`,
+`apply_css`, themed `style_ax`), `.streamlit/config.toml`, and the reworked
+`Home.py`. The architecture is solid and all imports resolve. Two defects found
+and fixed:
+
+## 1. `NameError: p is not defined` — 3 pages crashed on open
+`pages/pendulum.py`, `pages/fourier.py` and `pages/van_der_Waals_gas.py` used
+`p["text"]` in their top-of-file colour-constant blocks **before** the
+`p = get_palette()` line further down (the other three pages had it in the
+right order). Fix: moved `p = get_palette()` above the first colour block in
+each of the three files and removed the now-redundant second call. Verified:
+full regression 20/20 PASS, browser check 0 exceptions on all 6 pages.
+
+## 2. Light mode rendered widgets in dark colours
+`.streamlit/config.toml` sets the Streamlit widget theme to dark globally, so
+after toggling to light the number-input boxes stayed navy with invisible text,
+expander headers stayed black, and sidebar links were barely legible. Fix:
+extended the light-mode CSS overrides in `lib/ui.py` (`_build_css`) to restyle
+widget surfaces — `stNumberInputContainer`/`stTextInputContainer`, baseweb
+inputs, expander `summary` bars, sidebar text (`#334155` on `#F8FAFC`), active
+sidebar item highlight, and regular buttons. Verified in a real browser:
+dark → light → dark round-trip with 0 exceptions and correct palettes in both
+directions. Note: the `data_editor` tables (collisions balls, vdW) still follow
+the global dark theme — a cosmetic remnant in light mode, harmless.

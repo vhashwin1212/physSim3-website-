@@ -123,6 +123,52 @@ def _build_css(p: dict[str, str]) -> str:
         [data-testid="stSidebar"] {
             background-color: #F8FAFC;
         }
+        /* Sidebar text legibility */
+        [data-testid="stSidebar"] * { color: #334155 !important; }
+        [data-testid="stSidebar"] [aria-current="page"],
+        [data-testid="stSidebar"] .stPageLink-active { background-color: #DBEAFE !important; }
+        /* Expander headers: theme widgets render them dark; force light surface */
+        [data-testid="stExpander"] summary,
+        [data-testid="stExpander"] > div:first-child {
+            background-color: #F8FAFC !important;
+            border-color: #E2E8F0 !important;
+        }
+        [data-testid="stExpander"] summary * { color: #0F172A !important; }
+        /* Text inputs, number inputs, selects, text areas */
+        [data-baseweb="input"] > div,
+        [data-baseweb="base-input"],
+        [data-testid="stNumberInputContainer"],
+        [data-testid="stTextInputContainer"],
+        [data-testid="stNumberInput"] > div,
+        [data-testid="stTextArea"] textarea {
+            background-color: #FFFFFF !important;
+            border-color: #CBD5E1 !important;
+        }
+        [data-baseweb="input"] input,
+        [data-baseweb="base-input"] input,
+        [data-testid="stNumberInput"] input,
+        [data-testid="stTextArea"] textarea,
+        [data-testid="stWidgetLabel"] p {
+            color: #0F172A !important;
+        }
+        [data-testid="stNumberInput"] button {
+            color: #475569 !important;
+            background-color: transparent !important;
+        }
+        /* Regular buttons keep readable surfaces */
+        .stButton > button, .stForm > div > button, .stDownloadButton > button {
+            color: #0F172A;
+            border-color: #CBD5E1;
+            background-color: #FFFFFF;
+        }
+        /* Captions and markdown body text */
+        [data-testid="stMarkdownContainer"] p, .stCaption, [data-testid="stCaptionContainer"] {
+            color: #334155;
+        }
+        /* Expander content area */
+        [data-testid="stExpander"] details > div {
+            background-color: transparent;
+        }
         """
     return f"""
     <style>
