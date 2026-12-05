@@ -429,19 +429,34 @@ def synced_input(label, key, lo, hi, default, step, fmt_str, help_text) -> float
 def render_footer(last_updated: str = "December 2026") -> None:
     """Render a restrained, credible PhysSim footer with IIT Bombay & GitHub links."""
     st.markdown(
-        f"""
-        <div class="ps-footer">
-          <div>
-            <strong>PhysSim</strong> &middot; Interactive Physics Simulations &middot; IIT Bombay
-          </div>
-          <div>
-            <a href="https://github.com/vhashwin1212/projectile-sim" target="_blank" rel="noopener">
-              GitHub Repository
-            </a>
-            &nbsp;&middot;&nbsp;
-            <span>Last updated: {last_updated}</span>
-          </div>
-        </div>
-        """,
+        '<div class="ps-footer">'
+        '<div><strong>PhysSim</strong> &middot; Interactive Physics Simulations &middot; IIT Bombay</div>'
+        '<div><a href="https://github.com/vhashwin1212/projectile-sim" target="_blank" rel="noopener">GitHub Repository</a>'
+        f' &middot; <span>Last updated: {last_updated}</span></div>'
+        '</div>',
         unsafe_allow_html=True,
     )
+
+
+def badge_legend() -> None:
+    """Render a compact horizontal legend of the colour-coded section levels."""
+    levels = ["Input", "Essential", "Important", "Core", "Supporting", "Advanced", "Optional"]
+    chips = " ".join(badge_html(lv, lv) for lv in levels)
+    st.markdown(
+        f"<div style='display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0.25rem 0 0.75rem 0;'>"
+        f"<span style='font-size:0.84rem;opacity:0.75;margin-right:4px;'>Section guide:</span>{chips}</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def style_legend(ax, **kwargs):
+    """Apply theme-aware legend styling."""
+    p = get_palette()
+    defaults = dict(
+        frameon=True,
+        facecolor=p["surface_alt"],
+        edgecolor=p["border"],
+        labelcolor=p["text"],
+    )
+    defaults.update(kwargs)
+    return ax.legend(**defaults)
