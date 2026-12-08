@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import matplotlib.pyplot as plt
 import streamlit as st
-from lib.ui import (badge_legend, get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, fmt, off_msg, results_table, section,
+from lib.ui import (get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, fmt, off_msg, results_table, section,
                     show, style_ax, synced_input, trap)
 
 st.set_page_config(page_title="Pendulum simulator", layout="wide")
@@ -22,7 +22,6 @@ plt.rcParams.update({
     "ytick.labelsize": 11,
 })
 
-p = get_palette()
 C_USER = p["text"]
 C_GREEN = "#16A34A"
 C_ORANGE = "#EA580C"
@@ -47,6 +46,7 @@ HELP_TEND = ("How long to simulate, in seconds. Make it at least two periods so 
 top_l, top_r = st.columns([5, 1], vertical_alignment='center')
 with top_r:
     theme_toggle(key='pen_theme_toggle')
+p = get_palette()
 apply_css()
 C_HEAD = p['text']
 C_PANEL = p['surface']
@@ -125,10 +125,10 @@ def draw_pendulum(ax, th, om, label, L, v_max):
 # Page header
 # ----------------------------------------------------------------
 with top_l:
-    page_header("Simple Pendulum", "Simulate large-angle pendulum swings, damping, energy exchange, and period dependence.", topic="Mechanics", difficulty="Beginner")
+    page_header("Simple Pendulum & Damped Oscillations", "Simulate large-angle pendulum swings, damping, energy exchange, and period dependence.", topic="Mechanics", difficulty="Beginner")
 st.caption("Units: length L in m · gravity g in m/s² · angle in degrees · time in s · "
            "energy per kg in J/kg.")
-badge_legend()
+
 
 # ----------------------------------------------------------------
 # INPUT SECTIONS (open by default)
@@ -253,7 +253,7 @@ if damping == 0 and drift_pct > 1.0:
 # ----------------------------------------------------------------
 with section("Result status", "Essential",
              "Says whether the pendulum swings, how its measured period compares with the "
-             "small-angle value, and whether the damping is light or heavy.", expanded=False):
+             "small-angle value, and whether the damping is light or heavy.", expanded=True):
     if period is None:
         st.warning("**No complete swing was found** in the simulated time.")
     else:
@@ -264,7 +264,7 @@ with section("Result status", "Essential",
 
 with section("Summary values", "Essential",
              "The measured and small-angle periods, and the key damping and energy numbers "
-             "at a glance.", expanded=False):
+             "at a glance.", expanded=True):
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("Measured period T (s)", fmt(period, 3) if period is not None else "—",
               help="Average time between upward crossings of the vertical.")

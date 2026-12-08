@@ -8,7 +8,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import streamlit as st
 from matplotlib.patches import Circle, Rectangle
-from lib.ui import (badge_legend, get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, off_msg, results_table, section, show,
+from lib.ui import (get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, off_msg, results_table, section, show,
                     synced_input, C_HEAD, C_PANEL)
 
 st.set_page_config(page_title="Collisions: 1D & 2D Simulator", layout="wide")
@@ -744,7 +744,7 @@ st.caption(
     "Units: mass in kg · position in m · velocity in m/s · time in s · energy in J. "
     "Simulate 1D and 2D collisions of 2 to 6 balls, with optional walls."
 )
-badge_legend()
+
 
 with section("Setup", "Input",
              "Choose 1D (line) or 2D (plane), how many balls, a preset, or randomize the "
@@ -1041,7 +1041,7 @@ if sim is not None:
     with section("Result status", "Essential",
                  "The headline numbers for the run: how many collisions happened, how much "
                  "kinetic energy was lost, the mean measured restitution, and how well "
-                 "momentum was conserved.", expanded=False):
+                 "momentum was conserved.", expanded=True):
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("Collisions", len(sim["events"]))
         k2.metric("Energy lost", f"{loss_all:.1f} %")

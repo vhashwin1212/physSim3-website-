@@ -7,7 +7,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import streamlit as st
 from matplotlib.patches import Rectangle
-from lib.ui import (badge_legend, get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, fmt, off_msg, results_table, section,
+from lib.ui import (get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, fmt, off_msg, results_table, section,
                     show, style_ax, synced_input, trap, C_HEAD, C_PANEL)
 
 st.set_page_config(page_title="Heat conduction through a wall", layout="wide")
@@ -120,10 +120,10 @@ def draw_profile(ax, L, T_hot, T_cold):
 # Page header
 # ------------------------------------------------------------------
 with top_l:
-    page_header("Steady Heat Conduction Through a Flat Wall", "Explore Fourier's law, thermal resistance, heat flux, and linear temperature profiles.", topic="Heat", difficulty="Beginner")
+    page_header("Heat Conduction Through a Flat Wall", "Explore Fourier's law, thermal resistance, heat flux, and linear temperature profiles.", topic="Heat", difficulty="Beginner")
 st.caption("Fourier's law for a flat wall: heat flows from the hot face to the cold face. "
            "Units: k in W/m·K · L in m · A in m² · temperatures °C · heat flow W.")
-badge_legend()
+
 
 # ------------------------------------------------------------------
 # INPUT SECTIONS (open by default)
@@ -192,7 +192,7 @@ st.caption(f"Current run: k = {k:g} W/m·K, L = {L:g} m, A = {A:g} m², "
 # ------------------------------------------------------------------
 with section("Result status", "Essential",
              "Says which way the heat flows and flags anything unusual.",
-             expanded=False):
+             expanded=True):
     if abs(dT) < 1e-12:
         st.warning("**No temperature difference**, so no heat flows. Give the two faces "
                    "different temperatures.")
@@ -205,7 +205,7 @@ with section("Result status", "Essential",
 
 with section("Summary", "Essential",
              "The four headline numbers: heat flow, heat flux, thermal resistance and "
-             "R-value.", expanded=False):
+             "R-value.", expanded=True):
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Heat flow q (W)", f"{q:,.2f}")
     m2.metric("Heat flux q/A (W/m²)", f"{flux:,.2f}")

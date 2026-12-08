@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 from matplotlib.patches import Rectangle, Circle
-from lib.ui import (badge_legend, get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, fmt, off_msg, results_table, section,
+from lib.ui import (get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, fmt, off_msg, results_table, section,
                     show, style_ax, synced_input, trap, C_HEAD, C_PANEL)
 
 st.set_page_config(page_title="Van der Waals gas", layout="wide")
@@ -25,7 +25,6 @@ C_VDW = "#2563EB"
 C_IDEAL = "#64748B"
 C_CRIT = "#DC2626"
 C_DOME = "#0F766E"
-p = get_palette()
 C_USER = p["text"]
 C_GREEN = "#16A34A"
 C_RED = "#DC2626"
@@ -78,6 +77,7 @@ HELP_INV = ("Inversion temperature T_inv = 2a/(Rb). Below it a gas cools when th
 top_l, top_r = st.columns([5, 1], vertical_alignment='center')
 with top_r:
     theme_toggle(key='vdw_theme_toggle')
+p = get_palette()
 apply_css()
 C_HEAD = p['text']
 C_PANEL = p['surface']
@@ -298,7 +298,7 @@ def set_P_to_psat():
 # Page header
 # ----------------------------------------------------------------
 with top_l:
-    page_header("Van der Waals Gas", "Explore real-gas isotherms, Maxwell equal-area construction, phase diagrams, and 21 thermodynamic analyses.", topic="Gases", difficulty="Advanced")
+    page_header("Van der Waals Real Gas", "Explore real-gas isotherms, Maxwell equal-area construction, phase diagrams, and 21 thermodynamic analyses.", topic="Gases", difficulty="Advanced")
 st.caption("Units: P in bar · T in K · molar volume V_m in L/mol · a in bar·L²/mol² · "
            "b in L/mol · R = 0.08314 L·bar/(mol·K). Total volume V = n·V_m (in litres).")
 st.markdown(
@@ -405,7 +405,7 @@ choice_name = st.session_state["vdw_gas"]
 # ----------------------------------------------------------------
 with section("Result status", "Essential",
              "Says whether the current state is single-phase, compressed liquid, gas or in the "
-             "two-phase region, and whether it is stable or metastable."):
+             "two-phase region, and whether it is stable or metastable.", expanded=True):
     if S["dome"]:
         st.warning(f"**{S['phase']}** at T = {T_K:.2f} K and P = {P_bar:.3f} bar. "
                    f"Stability: {S['stab']}.")
@@ -418,7 +418,7 @@ with section("Result status", "Essential",
 
 with section("Summary values", "Essential",
              "Critical constants, reduced variables, and the saturation values for the current "
-             "temperature at a glance."):
+             "temperature at a glance.", expanded=True):
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("Critical temperature T_c (K)", fmt(Tc, 2), help=HELP_CRIT)
     k2.metric("Critical pressure P_c (bar)", fmt(Pc, 2), help=HELP_CRIT)

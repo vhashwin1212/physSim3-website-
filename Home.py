@@ -30,7 +30,7 @@ SIMS = [
         "difficulty": "Intermediate",
         "desc": "Build periodic signals from harmonics, animate convergence, and inspect amplitude and phase spectra.",
         "file": "pages/fourier.py",
-        "featured": False,
+        "featured": True,
     },
     {
         "title": "Projectile Lab",
@@ -73,9 +73,9 @@ SIMS = [
         "icon": "🧪",
         "topic": "Gases",
         "difficulty": "Advanced",
-        "desc": "Compare real-gas isotherms, critical points, and Maxwell constructions across 8 presets, with 21 thermodynamic analyses.",
+        "desc": "Compare real-gas isotherms, critical points, and Maxwell constructions across 8 presets.",
         "file": "pages/van_der_Waals_gas.py",
-        "featured": True,
+        "featured": False,
     },
 ]
 
@@ -84,6 +84,8 @@ DIFFICULTY_LEVEL = {
     "Intermediate": "Important",
     "Advanced": "Advanced",
 }
+
+top_l, top_right = st.columns([5, 1], vertical_alignment="center")
 
 p = get_palette()
 HOME_CSS = f"""
@@ -131,32 +133,6 @@ HOME_CSS = f"""
     flex-wrap: wrap;
     margin-bottom: 0.85rem;
 }}
-.ps-h2 {{
-    font-size: 1.3rem;
-    font-weight: 700;
-    color: {p['text']};
-    margin: 0.4rem 0 0.1rem 0;
-}}
-.ps-stat {{
-    background: {p['surface']};
-    border: 1px solid {p['border']};
-    border-radius: 12px;
-    padding: 12px 16px;
-    text-align: center;
-    box-shadow: 0 1px 6px rgba(15, 23, 42, 0.06);
-}}
-.ps-stat .num {{
-    font-size: 1.6rem;
-    font-weight: 800;
-    color: {p['text']};
-}}
-.ps-stat .lbl {{
-    font-size: 0.85rem;
-    color: {p['dim']};
-}}
-@media (max-width: 640px) {{
-    .ps-stat .num {{ font-size: 1.3rem; }}
-}}
 </style>
 """
 apply_css(HOME_CSS)
@@ -164,25 +140,22 @@ apply_css(HOME_CSS)
 # ---------------------------------------------------------------------------
 # Header & Theme Toggle
 # ---------------------------------------------------------------------------
-top_left, top_right = st.columns([5, 1], vertical_alignment="center")
-with top_left:
+with top_l:
     st.markdown(
         f'<div class="ps-brand-row">{MONOGRAM_SVG}<h1 class="ps-brand-name">PhysSim</h1></div>'
         '<p class="ps-hero-sub">Interactive physics simulations for signals, mechanics, heat transfer, and real gases. '
         'Adjust parameters, inspect live plots, and verify the underlying equations.</p>',
         unsafe_allow_html=True,
     )
-with top_right:
-    theme_toggle(key="home_theme_toggle")
 
 # ---------------------------------------------------------------------------
 # Filter Bar
 # ---------------------------------------------------------------------------
 topics = ["All", "Signals", "Mechanics", "Heat", "Gases"]
-selected_topic = st.radio(
+selected_topic = st.segmented_control(
     "Filter by topic",
     options=topics,
-    horizontal=True,
+    default="All",
     label_visibility="collapsed",
 )
 
@@ -190,25 +163,11 @@ filtered_sims = [
     s for s in SIMS if selected_topic in (None, "All") or s["topic"] == selected_topic
 ]
 
-# Quick facts about the site
-q1, q2, q3, q4 = st.columns(4)
-for col, num, lbl in [
-    (q1, "6", "simulation pages"),
-    (q2, "6", "max balls in collisions"),
-    (q3, "3", "drag models in projectiles"),
-    (q4, "50", "max harmonics in Fourier"),
-]:
-    col.markdown(f"<div class='ps-stat'><div class='num'>{num}</div>"
-                 f"<div class='lbl'>{lbl}</div></div>", unsafe_allow_html=True)
-
 st.write("")
 
 # ---------------------------------------------------------------------------
 # Simulation Catalog Grid (3-column card layout)
 # ---------------------------------------------------------------------------
-st.markdown("<div class='ps-h2'>Choose a simulation</div>", unsafe_allow_html=True)
-st.caption("Click a card's button to open that simulation. The Van der Waals gas page is the flagship simulation.")
-
 cols_per_row = 3
 for row_start in range(0, len(filtered_sims), cols_per_row):
     row_sims = filtered_sims[row_start : row_start + cols_per_row]
@@ -227,10 +186,10 @@ for row_start in range(0, len(filtered_sims), cols_per_row):
                     unsafe_allow_html=True,
                 )
                 if st.button(
-                    "Open simulation" + (" — flagship" if sim["featured"] else ""),
+                    "Open simulation",
                     key=f"open_{sim['file']}",
                     type="primary" if sim["featured"] else "secondary",
-                    width="stretch",
+                    use_container_width=True,
                 ):
                     st.switch_page(sim["file"])
 
@@ -246,30 +205,15 @@ with st.expander("How to use PhysSim & simulation limits", expanded=False):
             "**1. Set inputs**\n\n"
             "Adjust sliders or type exact numbers in the top control card on any page."
         )
+    with g2:
         st.markdown(
             "**2. Inspect plots & metrics**\n\n"
             "Read the primary visualization first, then check key metrics directly below."
         )
+    with g3:
         st.markdown(
             "**3. Explore tabs & equations**\n\n"
             "Open detailed tables, convergence checks, and step-by-step equations in tabs."
         )
-    with g2:
-        st.markdown("**Speed tips**")
-        st.markdown(
-            "- The first load of a page can take a few seconds.\n"
-            "- The projectile angle scan is the slowest part. Tick it only when needed.\n"
-            "- Number boxes and sliders stay in sync — type an exact value or drag, whichever is quicker.\n"
-            "- Use the Dark mode toggle (top right) anytime; charts re-colour instantly."
-        )
-    with g3:
-        st.markdown("**Limits of the models**")
-        st.markdown(
-            "- Balls are rigid, the ground is flat, and friction is ignored except for drag.\n"
-            "- The 1D collision diagram draws balls larger than their true size; the model treats them as points.\n"
-            "- The heat page assumes steady state and constant conductivity.\n"
-            "- Results are for learning and checking hand calculations."
-        )
 
-st.caption("Use the sidebar to move between pages at any time.")
 render_footer()

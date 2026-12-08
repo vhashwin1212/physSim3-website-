@@ -32,18 +32,18 @@ DARK_PALETTE = {
 LIGHT_PALETTE = {
     "mode": "light",
     "bg": "#FFFFFF",
-    "surface": "#FFFFFF",
+    "surface": "#F8FAFC",
     "surface_alt": "#F1F5F9",
     "border": "#E2E8F0",
-    "text": "#1E293B",
+    "text": "#0F172A",
     "muted": "#475569",
     "dim": "#64748B",
     "primary": "#2563EB",
-    "primary_soft": "rgba(37, 99, 235, 0.08)",
+    "primary_soft": "rgba(37, 99, 235, 0.10)",
     "accent_warm": "#D97706",
     "success": "#16A34A",
-    "warning": "#EA580C",
-    "grid": "#E2E8F0",
+    "warning": "#D97706",
+    "grid": "#CBD5E1",
     "exact": "#475569",
     "approx": "#2563EB",
     "highlight": "#D97706",
@@ -65,36 +65,20 @@ LEVELS = {
     "Optional": ("#64748B", "rgba(100, 116, 139, 0.10)", "#94A3B8", "rgba(100, 116, 139, 0.22)"),
 }
 
-# Light-mode badges: the saturated palette of the original design
-# (red / orange / blue / green / purple), tuned for white surfaces
+# Light-mode overrides for badge text legibility
 LEVELS_LIGHT = {
-    "Input": ("#CA8A04", "rgba(202, 138, 4, 0.10)", "#92620A", "rgba(202, 138, 4, 0.30)"),
-    "Essential": ("#DC2626", "rgba(220, 38, 38, 0.10)", "#B91C1C", "rgba(220, 38, 38, 0.30)"),
-    "Important": ("#EA580C", "rgba(234, 88, 12, 0.10)", "#C2410C", "rgba(234, 88, 12, 0.30)"),
-    "Core": ("#2563EB", "rgba(37, 99, 235, 0.10)", "#1D4ED8", "rgba(37, 99, 235, 0.28)"),
-    "Supporting": ("#16A34A", "rgba(22, 163, 74, 0.10)", "#15803D", "rgba(22, 163, 74, 0.28)"),
-    "Advanced": ("#7C3AED", "rgba(124, 58, 237, 0.10)", "#6D28D9", "rgba(124, 58, 237, 0.26)"),
-    "Optional": ("#64748B", "rgba(100, 116, 139, 0.10)", "#475569", "rgba(100, 116, 139, 0.24)"),
+    "Input": ("#64748B", "rgba(100, 116, 139, 0.10)", "#475569", "rgba(100, 116, 139, 0.25)"),
+    "Essential": ("#2563EB", "rgba(37, 99, 235, 0.10)", "#1D4ED8", "rgba(37, 99, 235, 0.28)"),
+    "Important": ("#D97706", "rgba(217, 119, 6, 0.10)", "#B45309", "rgba(217, 119, 6, 0.28)"),
+    "Core": ("#2563EB", "rgba(37, 99, 235, 0.08)", "#1E40AF", "rgba(37, 99, 235, 0.22)"),
+    "Supporting": ("#64748B", "rgba(100, 116, 139, 0.10)", "#475569", "rgba(100, 116, 139, 0.22)"),
+    "Advanced": ("#7C3AED", "rgba(124, 58, 237, 0.10)", "#6D28D9", "rgba(124, 58, 237, 0.25)"),
+    "Optional": ("#94A3B8", "rgba(148, 163, 184, 0.10)", "#64748B", "rgba(148, 163, 184, 0.20)"),
 }
 
 
-# One shared widget key for the dark/light toggle across every page.
-# Because the key is identical everywhere, the toggle keeps its state when the
-# user navigates between pages, and there is a single source of truth.
-THEME_WIDGET_KEY = "ps_theme_widget"
-
-
 def get_theme() -> str:
-    """Return active theme ('dark' or 'light').
-
-    The shared toggle widget's session-state entry is authoritative: Streamlit
-    writes the clicked value into session state BEFORE the script reruns, so
-    pages that read the palette near the top of the file still observe the
-    freshly selected mode on the very same rerun (no one-click lag).
-    """
-    v = st.session_state.get(THEME_WIDGET_KEY)
-    if isinstance(v, bool):
-        return "dark" if v else "light"
+    """Return active theme ('dark' or 'light') from session state."""
     return st.session_state.get("physsim_theme", "dark")
 
 
@@ -104,15 +88,12 @@ def get_palette() -> dict[str, str]:
 
 
 def theme_toggle(key: str = "physsim_theme_toggle") -> str:
-    """Render a compact dark/light theme toggle and return the active mode.
-
-    The `key` parameter is kept for call-site compatibility but ignored: the
-    widget always uses the shared THEME_WIDGET_KEY so every page stays in sync.
-    """
+    """Render a compact dark/light theme toggle and return the active mode."""
+    current = get_theme()
     is_dark = st.toggle(
         "Dark mode",
-        value=(get_theme() == "dark"),
-        key=THEME_WIDGET_KEY,
+        value=(current == "dark"),
+        key=key,
         help="Switch chart and card surfaces between dark and light palettes.",
     )
     mode = "dark" if is_dark else "light"
@@ -135,102 +116,80 @@ def _build_css(p: dict[str, str]) -> str:
     light_overrides = ""
     if p["mode"] == "light":
         light_overrides = """
-        /* ===== PhysSim light theme (classic engineering look) ============ */
-        .stApp {
-            background-color: #FFFFFF;
-            color: #1E293B;
+        :root, .stApp {
+            --background-color: #FFFFFF;
+            --secondary-background-color: #F8FAFC;
+            --text-color: #0F172A;
+            --primary-color: #2563EB;
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
         }
-        /* ---- Sidebar: white with strong dark text ---- */
-        [data-testid="stSidebar"] {
-            background-color: #FFFFFF;
+        [data-testid="stAppViewContainer"],
+        [data-testid="stHeader"] {
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+        }
+        [data-testid="stSidebar"],
+        [data-testid="stSidebar"] > div:first-child {
+            background-color: #F8FAFC !important;
             border-right: 1px solid #E2E8F0;
         }
-        [data-testid="stSidebar"] * { color: #1E293B !important; }
-        [data-testid="stSidebar"] [aria-current="page"],
-        [data-testid="stSidebar"] .stPageLink-active {
-            background-color: #EFF6FF !important;
-            border: 1px solid #BFDBFE !important;
+        [data-testid="stSidebar"] a,
+        [data-testid="stSidebar"] span,
+        [data-testid="stSidebar"] p {
+            color: #0F172A !important;
         }
-        [data-testid="stSidebar"] [aria-current="page"] *,
-        [data-testid="stSidebar"] .stPageLink-active * { color: #1D4ED8 !important; }
-        /* ---- Expander headers: white bars with slate text ---- */
-        [data-testid="stExpander"] summary,
-        [data-testid="stExpander"] > div:first-child {
+        .stApp p, .stApp li, .stApp label,
+        .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+        [data-testid="stMarkdownContainer"],
+        [data-testid="stCaptionContainer"],
+        [data-testid="stMetricValue"] {
+            color: #0F172A !important;
+        }
+        [data-testid="stCaptionContainer"] p,
+        [data-testid="stMetricLabel"] p {
+            color: #475569 !important;
+        }
+        [data-testid="stExpander"] {
             background-color: #FFFFFF !important;
+            border: 1px solid #E2E8F0 !important;
+            border-radius: 8px !important;
+        }
+        [data-testid="stExpander"] summary,
+        [data-testid="stExpander"] summary span,
+        [data-testid="stExpander"] summary p {
+            color: #0F172A !important;
+            background-color: #F8FAFC !important;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"] {
             border-color: #E2E8F0 !important;
         }
-        [data-testid="stExpander"] summary * { color: #1E293B !important; }
-        [data-testid="stExpander"] details > div { background-color: transparent; }
-        /* ---- Inputs: white fields, slate borders ---- */
-        [data-baseweb="input"] > div,
-        [data-baseweb="base-input"],
-        [data-testid="stNumberInputContainer"],
-        [data-testid="stTextInputContainer"],
-        [data-testid="stNumberInput"] > div,
-        [data-testid="stTextArea"] textarea {
+        .stTextInput input, .stNumberInput input,
+        [data-baseweb="select"] > div,
+        [data-baseweb="input"] > div {
             background-color: #FFFFFF !important;
+            color: #0F172A !important;
             border-color: #CBD5E1 !important;
         }
-        [data-baseweb="input"] input,
-        [data-baseweb="base-input"] input,
-        [data-testid="stNumberInput"] input,
-        [data-testid="stTextArea"] textarea,
-        [data-testid="stWidgetLabel"] p {
-            color: #1E293B !important;
+        button[kind="secondary"],
+        [data-testid="baseButton-secondary"] {
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+            border: 1px solid #CBD5E1 !important;
         }
-        [data-testid="stNumberInput"] button {
-            color: #475569 !important;
-            background-color: transparent !important;
-        }
-        /* ---- Segmented control / radio filter ---- */
-        [data-baseweb="segmented-control"] {
+        button[kind="secondary"]:hover,
+        [data-testid="baseButton-secondary"]:hover {
             background-color: #F1F5F9 !important;
-            border-color: #E2E8F0 !important;
-        }
-        [data-baseweb="segmented-control"] * { color: #334155 !important; }
-        [data-testid="stRadio"] label p { color: #1E293B !important; }
-        [data-testid="stRadio"] label:has(input:not(:checked)) > div > div:first-child {
-            background-color: transparent !important;
             border-color: #94A3B8 !important;
         }
-        [data-testid="stRadio"] label:has(input:checked) > div > div:first-child {
-            background-color: transparent !important;
+        button[kind="primary"],
+        [data-testid="baseButton-primary"] {
+            background-color: #2563EB !important;
+            color: #FFFFFF !important;
             border-color: #2563EB !important;
         }
-        [data-testid="stRadio"] label:has(input:checked) > div > div:first-child > div {
-            background-color: #2563EB !important;
-        }
-        [data-testid="stRadio"] [role="radiogroup"] {
-            gap: 1.2rem;
-        }
-        /* ---- Buttons: white secondary, blue primary ---- */
-        .stButton > button, .stForm > div > button, .stDownloadButton > button {
-            color: #1E293B;
-            border-color: #CBD5E1;
-            background-color: #FFFFFF;
-        }
-        .stButton > button[kind="primary"], .stForm > div > button[kind="primary"] {
-            color: #FFFFFF;
-            background-color: #2563EB;
-            border-color: #2563EB;
-        }
-        /* ---- Markdown body, captions ---- */
-        [data-testid="stMarkdownContainer"] p { color: #334155; }
-        .stCaption, [data-testid="stCaptionContainer"] { color: #475569; }
-        /* ---- Toggle widget ---- */
-        [data-baseweb="checkbox"] { background-color: transparent !important; }
-        /* ---- Cards get the classic soft shadow ---- */
-        .res-card, .sec-head, [data-testid="stExpander"] {
-            box-shadow: 0 1px 6px rgba(15, 23, 42, 0.06);
-        }
-        /* ---- Signature: dark-slate table header with white text ---- */
-        .res-table th {
-            background: #1E293B !important;
-            color: #FFFFFF !important;
-        }
-        .res-table tr.key td {
-            background: #EFF6FF !important;
-            color: #1E40AF !important;
+        [data-testid="stSegmentedControl"] button {
+            color: #0F172A !important;
         }
         """
     return f"""

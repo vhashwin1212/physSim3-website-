@@ -7,7 +7,7 @@ import math
 import numpy as np
 import matplotlib.pyplot as plt
 import streamlit as st
-from lib.ui import (badge_legend, get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, off_msg, results_table, section, show,
+from lib.ui import (get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, off_msg, results_table, section, show,
                     style_ax, synced_input, trap, C_HEAD, C_PANEL)
 
 st.set_page_config(page_title="Projectile Lab", layout="wide")
@@ -510,7 +510,7 @@ with top_l:
 st.caption("Bouncing projectiles with no drag, linear drag, quadratic drag and wind. "
            "Units: speed m/s · angle degrees · gravity m/s² · linear drag 1/s · "
            "quadratic drag 1/m · wind m/s · distance m · time s.")
-badge_legend()
+
 
 # ------------------------------------------------------------------
 # INPUT SECTIONS (open by default)
@@ -600,7 +600,7 @@ res_w = cached_run(v0, angle, g_mult, e, k, c_q, w)
 with section("Result status", "Essential",
              "The headline numbers for the run: total range and bounce count for each "
              "drag model that is switched on, plus warnings if the run hit a safety cap.",
-             expanded=False):
+             expanded=True):
     msg = (f"**Complete.** No drag: {res_w['total_range_nd']:.2f} m in "
            f"{res_w['n_bounces_nd']} bounces · Linear drag: "
            f"{res_w['total_range_drag']:.2f} m in {res_w['n_bounces_drag']} bounces")
@@ -616,7 +616,7 @@ with section("Result status", "Essential",
 with section("Summary cards", "Essential",
              "One card per drag model: total range, bounces, and the flight time, apex "
              "height and impact speed of the first flight.",
-             expanded=False):
+             expanded=True):
     n_cards = 3 if quad_on else 2
     cards = st.columns(n_cards)
     big_card(cards[0], "No drag", C_NONE, res_w["total_range_nd"],
