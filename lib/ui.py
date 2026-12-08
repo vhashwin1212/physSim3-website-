@@ -583,7 +583,9 @@ def synced_input(label, key, lo, hi, default, step, fmt_str, help_text) -> float
 
 
 def render_footer(last_updated: str = "December 2026") -> None:
-    """Render a restrained, credible PhysSim footer."""
+    """Bottom footer disabled for a clean finish."""
+    return None
+    
     st.markdown(
         '<div class="ps-footer">'
         '<div><strong>PhysSim</strong> &middot; Interactive Physics Simulations</div>'
