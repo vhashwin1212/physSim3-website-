@@ -32,8 +32,71 @@ FLAGSHIP = {
     "file": "pages/van_der_Waals_gas.py",
 }
 
+
+def card_thumbnail_svg(key: str, p: dict[str, str]) -> str:
+    """Return a clean, theme-aware mini-plot SVG thumbnail for each simulation card."""
+    bg = p["surface_alt"]
+    bd = p["border"]
+    pr = p["primary"]
+    wm = p["accent_warm"]
+    mu = p["muted"]
+    tx = p["text"]
+    wrap = (
+        f'<svg viewBox="0 0 260 92" width="100%" xmlns="http://www.w3.org/2000/svg" '
+        f'style="background:{bg};border:1px solid {bd};border-radius:8px;display:block;margin-bottom:0.65rem;">'
+    )
+    if key == "fourier":
+        body = (
+            f'<line x1="16" y1="46" x2="244" y2="46" stroke="{bd}" stroke-width="1"/>'
+            f'<polyline points="20,46 20,20 95,20 95,72 170,72 170,20 240,20" fill="none" stroke="{mu}" stroke-width="1.3" stroke-dasharray="3 2"/>'
+            f'<path d="M20,46 C26,14 34,26 57,20 C80,14 89,14 95,46 C101,78 109,66 132,72 C155,78 164,78 170,46 C176,14 184,26 207,20 C225,15 234,15 240,22" '
+            f'fill="none" stroke="{pr}" stroke-width="2.2"/>'
+        )
+    elif key == "collisions":
+        body = (
+            f'<line x1="16" y1="74" x2="244" y2="74" stroke="{bd}" stroke-width="1.2"/>'
+            f'<line x1="65" y1="46" x2="112" y2="46" stroke="{pr}" stroke-width="2"/>'
+            f'<polygon points="112,46 104,42 104,50" fill="{pr}"/>'
+            f'<circle cx="65" cy="46" r="14" fill="{pr}" stroke="{tx}" stroke-width="1"/>'
+            f'<line x1="195" y1="46" x2="152" y2="46" stroke="{wm}" stroke-width="2"/>'
+            f'<polygon points="152,46 160,42 160,50" fill="{wm}"/>'
+            f'<circle cx="195" cy="46" r="12" fill="{wm}" stroke="{tx}" stroke-width="1"/>'
+            f'<text x="130" y="34" fill="#EF4444" font-size="12" font-weight="700" text-anchor="middle">×</text>'
+        )
+    elif key == "projectile":
+        body = (
+            f'<line x1="16" y1="76" x2="244" y2="76" stroke="{bd}" stroke-width="1.2"/>'
+            f'<path d="M22,76 Q105,4 195,76 Q218,52 242,76" fill="none" stroke="#22C55E" stroke-width="1.4" stroke-dasharray="4 3"/>'
+            f'<path d="M22,76 Q85,18 148,76 Q168,55 188,76" fill="none" stroke="{pr}" stroke-width="2.3"/>'
+            f'<circle cx="188" cy="76" r="3.5" fill="{wm}"/>'
+        )
+    elif key == "pendulum":
+        body = (
+            f'<line x1="130" y1="12" x2="130" y2="82" stroke="{bd}" stroke-width="1.2" stroke-dasharray="3 3"/>'
+            f'<line x1="130" y1="14" x2="182" y2="62" stroke="{tx}" stroke-width="2.0"/>'
+            f'<circle cx="130" cy="14" r="3.2" fill="{mu}"/>'
+            f'<path d="M130,36 A22,22 0 0,0 146,29" fill="none" stroke="#EF4444" stroke-width="1.6"/>'
+            f'<circle cx="182" cy="62" r="9" fill="{pr}" stroke="{tx}" stroke-width="1"/>'
+            f'<line x1="182" y1="62" x2="160" y2="76" stroke="#22C55E" stroke-width="2"/>'
+        )
+    else:  # heat
+        body = (
+            f'<defs><linearGradient id="wallg" x1="0" y1="0" x2="1" y2="0">'
+            f'<stop offset="0%" stop-color="#DC2626" stop-opacity="0.85"/>'
+            f'<stop offset="100%" stop-color="#2563EB" stop-opacity="0.85"/></linearGradient></defs>'
+            f'<rect x="78" y="16" width="104" height="60" fill="url(#wallg)" stroke="{tx}" stroke-width="1.2" rx="3"/>'
+            f'<line x1="36" y1="32" x2="224" y2="32" stroke="{tx}" stroke-width="1.8"/>'
+            f'<line x1="36" y1="46" x2="224" y2="46" stroke="{tx}" stroke-width="1.8"/>'
+            f'<line x1="36" y1="60" x2="224" y2="60" stroke="{tx}" stroke-width="1.8"/>'
+            f'<polygon points="224,46 216,42 216,50" fill="{tx}"/>'
+            f'<line x1="78" y1="22" x2="182" y2="70" stroke="{wm}" stroke-width="2" stroke-dasharray="3 2"/>'
+        )
+    return wrap + body + "</svg>"
+
+
 SIMS = [
     {
+        "key": "fourier",
         "title": "Fourier Series",
         "icon": "〰️",
         "topic": "Signals",
@@ -42,6 +105,7 @@ SIMS = [
         "file": "pages/fourier.py",
     },
     {
+        "key": "collisions",
         "title": "Collisions: 1D & 2D",
         "icon": "⚛️",
         "topic": "Mechanics",
@@ -50,6 +114,7 @@ SIMS = [
         "file": "pages/collisions.py",
     },
     {
+        "key": "projectile",
         "title": "Projectile Lab",
         "icon": "🎯",
         "topic": "Mechanics",
@@ -58,6 +123,7 @@ SIMS = [
         "file": "pages/projectile.py",
     },
     {
+        "key": "pendulum",
         "title": "Simple Pendulum",
         "icon": "🕰️",
         "topic": "Mechanics",
@@ -66,6 +132,7 @@ SIMS = [
         "file": "pages/pendulum.py",
     },
     {
+        "key": "heat",
         "title": "Heat Through a Wall",
         "icon": "🔥",
         "topic": "Heat",
@@ -213,7 +280,7 @@ with st.container(border=True):
         st.markdown(VDW_PREVIEW_SVG, unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------------
-# Simulation Catalog Grid
+# Simulation Catalog Grid (with mini-plot thumbnails)
 # ---------------------------------------------------------------------------
 st.markdown('<div class="ps-section-label">Simulation Catalog</div>', unsafe_allow_html=True)
 
@@ -245,8 +312,10 @@ for row_start in range(0, len(filtered_sims), cols_per_row):
                 diff_badge = badge_html(
                     sim["difficulty"], DIFFICULTY_LEVEL.get(sim["difficulty"], "Input")
                 )
+                thumb = card_thumbnail_svg(sim.get("key", ""), p) if "key" in sim else VDW_PREVIEW_SVG
                 st.markdown(
-                    f'<div class="ps-card-title"><span>{sim["icon"]}</span><span>{sim["title"]}</span></div>'
+                    thumb
+                    + f'<div class="ps-card-title"><span>{sim["icon"]}</span><span>{sim["title"]}</span></div>'
                     f'<p class="ps-card-desc">{sim["desc"]}</p>'
                     f'<div class="ps-card-tags">{topic_badge}{diff_badge}</div>',
                     unsafe_allow_html=True,
