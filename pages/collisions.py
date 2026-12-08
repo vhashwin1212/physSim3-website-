@@ -1015,6 +1015,18 @@ sim, msg = simulate(
     e_wall=e_wall,
 )
 
+if sim is not None:
+    with section("Initial setup (t = 0)", "Essential",
+                 "Live preview of the starting positions, radii, masses, and initial velocities at t = 0.",
+                 expanded=True):
+        P_init, V_init = state_at_time(sim, 0.0, com_frame=False)
+        lim0, s0, rd0 = make_geometry([P_init], [V_init], m, r, is2d, walls=walls)
+        with st.container(border=True):
+            fig_c0, ax_c0 = plt.subplots(figsize=(7.2, 5.0) if is2d else (10.0, 3.4), dpi=120)
+            draw_scene(ax_c0, P_init, V_init, m, r, is2d, "Initial setup (t = 0.00 s)", lim0, s0, rd0, walls=walls)
+            fig_c0.tight_layout()
+            show(fig_c0)
+
 if msg:
     st.error(msg)
 elif sim is not None and sim["capped"]:
@@ -1113,7 +1125,7 @@ st.divider()
 FIG_1D = (10, 3.8)
 FIG_2D = (7.5, 7.5)
 
-_tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['Scene Diagrams', 'Results Table', 'Collision Log & CSV', 'Motion Graphs', 'Derivations & Equations'])
+_tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['🔴 Scene Diagrams', '🔵 Results Table', '🟠 Collision Log & CSV', '🟢 Motion Graphs', '⚪ Derivations & Equations'])
 
 with _tab_0:
     with section("1. Start, inspect and end diagrams", "Essential",

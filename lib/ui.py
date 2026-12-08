@@ -34,7 +34,7 @@ LIGHT_PALETTE = {
     "bg": "#FFFFFF",
     "surface": "#F8FAFC",
     "surface_alt": "#F1F5F9",
-    "border": "#E2E8F0",
+    "border": "#CBD5E1",
     "text": "#0F172A",
     "muted": "#475569",
     "dim": "#64748B",
@@ -49,31 +49,27 @@ LIGHT_PALETTE = {
     "highlight": "#D97706",
 }
 
-# Backward-compatible constants exported for existing simulation pages
 C_HEAD = "#E6EDF3"
 C_PANEL = "#161B26"
 
-# Subtle, low-saturation badge definitions replacing emoji categories:
-# level -> (dot_or_icon, accent_hex, bg_rgba, text_hex, border_rgba)
 LEVELS = {
-    "Input": ("#94A3B8", "rgba(148, 163, 184, 0.12)", "#CBD5E1", "rgba(148, 163, 184, 0.28)"),
+    "Input": ("#94A3B8", "rgba(148, 163, 184, 0.14)", "#CBD5E1", "rgba(148, 163, 184, 0.30)"),
     "Essential": ("#4C8BF5", "rgba(76, 139, 245, 0.16)", "#93C5FD", "rgba(76, 139, 245, 0.35)"),
     "Important": ("#F59E0B", "rgba(245, 158, 11, 0.14)", "#FCD34D", "rgba(245, 158, 11, 0.32)"),
-    "Core": ("#4C8BF5", "rgba(76, 139, 245, 0.12)", "#93C5FD", "rgba(76, 139, 245, 0.28)"),
-    "Supporting": ("#9CA3AF", "rgba(156, 163, 175, 0.12)", "#D1D5DB", "rgba(156, 163, 175, 0.25)"),
-    "Advanced": ("#A855F7", "rgba(168, 85, 247, 0.14)", "#D8B4FE", "rgba(168, 85, 247, 0.30)"),
-    "Optional": ("#64748B", "rgba(100, 116, 139, 0.10)", "#94A3B8", "rgba(100, 116, 139, 0.22)"),
+    "Core": ("#4C8BF5", "rgba(76, 139, 245, 0.14)", "#93C5FD", "rgba(76, 139, 245, 0.30)"),
+    "Supporting": ("#9CA3AF", "rgba(156, 163, 175, 0.14)", "#D1D5DB", "rgba(156, 163, 175, 0.28)"),
+    "Advanced": ("#A855F7", "rgba(168, 85, 247, 0.14)", "#D8B4FE", "rgba(168, 85, 247, 0.32)"),
+    "Optional": ("#64748B", "rgba(100, 116, 139, 0.12)", "#94A3B8", "rgba(100, 116, 139, 0.24)"),
 }
 
-# Light-mode overrides for badge text legibility
 LEVELS_LIGHT = {
-    "Input": ("#64748B", "rgba(100, 116, 139, 0.10)", "#475569", "rgba(100, 116, 139, 0.25)"),
-    "Essential": ("#2563EB", "rgba(37, 99, 235, 0.10)", "#1D4ED8", "rgba(37, 99, 235, 0.28)"),
-    "Important": ("#D97706", "rgba(217, 119, 6, 0.10)", "#B45309", "rgba(217, 119, 6, 0.28)"),
-    "Core": ("#2563EB", "rgba(37, 99, 235, 0.08)", "#1E40AF", "rgba(37, 99, 235, 0.22)"),
-    "Supporting": ("#64748B", "rgba(100, 116, 139, 0.10)", "#475569", "rgba(100, 116, 139, 0.22)"),
-    "Advanced": ("#7C3AED", "rgba(124, 58, 237, 0.10)", "#6D28D9", "rgba(124, 58, 237, 0.25)"),
-    "Optional": ("#94A3B8", "rgba(148, 163, 184, 0.10)", "#64748B", "rgba(148, 163, 184, 0.20)"),
+    "Input": ("#475569", "#F1F5F9", "#334155", "#CBD5E1"),
+    "Essential": ("#2563EB", "#EFF6FF", "#1D4ED8", "#93C5FD"),
+    "Important": ("#D97706", "#FFFBEB", "#B45309", "#FCD34D"),
+    "Core": ("#2563EB", "#EFF6FF", "#1E40AF", "#93C5FD"),
+    "Supporting": ("#475569", "#F1F5F9", "#334155", "#CBD5E1"),
+    "Advanced": ("#7C3AED", "#F5F3FF", "#6D28D9", "#C4B5FD"),
+    "Optional": ("#64748B", "#F8FAFC", "#475569", "#CBD5E1"),
 }
 
 
@@ -94,7 +90,7 @@ def theme_toggle(key: str = "physsim_theme_toggle") -> str:
         "Dark mode",
         value=(current == "dark"),
         key=key,
-        help="Switch chart and card surfaces between dark and light palettes.",
+        help="Switch chart and page surfaces between dark and light palettes.",
     )
     mode = "dark" if is_dark else "light"
     st.session_state["physsim_theme"] = mode
@@ -113,9 +109,14 @@ def badge_html(label: str, level: str = "Input") -> str:
 
 
 def _build_css(p: dict[str, str]) -> str:
-    light_overrides = ""
-    if p["mode"] == "light":
-        light_overrides = """
+    is_light = p["mode"] == "light"
+    sidebar_btn_bg = "#F1F5F9" if is_light else "#1C2333"
+    sidebar_btn_fg = "#0F172A" if is_light else "#E6EDF3"
+    sidebar_btn_bd = "#CBD5E1" if is_light else "#334155"
+
+    mode_overrides = ""
+    if is_light:
+        mode_overrides = """
         :root, .stApp {
             --background-color: #FFFFFF;
             --secondary-background-color: #F8FAFC;
@@ -139,20 +140,44 @@ def _build_css(p: dict[str, str]) -> str:
         [data-testid="stSidebar"] p {
             color: #0F172A !important;
         }
+        /* Crisp readable text everywhere in light mode */
         .stApp p, .stApp li, .stApp label,
         .stApp h1, .stApp h2, .stApp h3, .stApp h4,
         [data-testid="stMarkdownContainer"],
-        [data-testid="stCaptionContainer"],
-        [data-testid="stMetricValue"] {
+        [data-testid="stMarkdownContainer"] p,
+        [data-testid="stMarkdownContainer"] li,
+        [data-testid="stMetricValue"],
+        .katex, .katex * {
             color: #0F172A !important;
         }
+        [data-testid="stCaptionContainer"],
         [data-testid="stCaptionContainer"] p,
-        [data-testid="stMetricLabel"] p {
-            color: #475569 !important;
+        [data-testid="stMetricLabel"] p,
+        [data-testid="stWidgetLabel"] p {
+            color: #334155 !important;
         }
+        /* Fix st.info / st.success / st.warning / st.error visibility in light mode */
+        [data-testid="stAlert"],
+        div[role="alert"] {
+            background-color: #F8FAFC !important;
+            border: 1px solid #CBD5E1 !important;
+            color: #0F172A !important;
+        }
+        [data-testid="stAlert"] p,
+        div[role="alert"] p,
+        [data-testid="stAlert"] strong,
+        div[role="alert"] strong {
+            color: #0F172A !important;
+        }
+        [data-testid="stAlert"] svg,
+        div[role="alert"] svg {
+            color: #2563EB !important;
+            fill: currentColor !important;
+        }
+        /* Expanders, forms, and bordered containers */
         [data-testid="stExpander"] {
             background-color: #FFFFFF !important;
-            border: 1px solid #E2E8F0 !important;
+            border: 1px solid #CBD5E1 !important;
             border-radius: 8px !important;
         }
         [data-testid="stExpander"] summary,
@@ -161,9 +186,12 @@ def _build_css(p: dict[str, str]) -> str:
             color: #0F172A !important;
             background-color: #F8FAFC !important;
         }
-        [data-testid="stVerticalBlockBorderWrapper"] {
-            border-color: #E2E8F0 !important;
+        [data-testid="stVerticalBlockBorderWrapper"],
+        [data-testid="stForm"] {
+            border-color: #CBD5E1 !important;
+            background-color: #FFFFFF !important;
         }
+        /* Inputs, selects, tabs, and buttons */
         .stTextInput input, .stNumberInput input,
         [data-baseweb="select"] > div,
         [data-baseweb="input"] > div {
@@ -188,13 +216,46 @@ def _build_css(p: dict[str, str]) -> str:
             color: #FFFFFF !important;
             border-color: #2563EB !important;
         }
-        [data-testid="stSegmentedControl"] button {
-            color: #0F172A !important;
+        button[kind="primary"] p,
+        [data-testid="baseButton-primary"] p {
+            color: #FFFFFF !important;
+        }
+        [data-baseweb="tab-list"] {
+            border-bottom: 1px solid #CBD5E1 !important;
+        }
+        [data-baseweb="tab"] {
+            color: #475569 !important;
+        }
+        [data-baseweb="tab"][aria-selected="true"] {
+            color: #2563EB !important;
+        }
+        [data-baseweb="tab"] p {
+            color: inherit !important;
         }
         """
+
     return f"""
     <style>
-    {light_overrides}
+    {mode_overrides}
+    /* High-visibility sidebar collapse/expand toggle in BOTH dark and light modes */
+    [data-testid="collapsedControl"],
+    [data-testid="stSidebarCollapseButton"],
+    [data-testid="stExpandSidebarButton"],
+    button[aria-label*="sidebar" i] {{
+        background-color: {sidebar_btn_bg} !important;
+        color: {sidebar_btn_fg} !important;
+        border: 1px solid {sidebar_btn_bd} !important;
+        border-radius: 8px !important;
+        opacity: 1 !important;
+    }}
+    [data-testid="collapsedControl"] svg,
+    [data-testid="stSidebarCollapseButton"] svg,
+    [data-testid="stExpandSidebarButton"] svg,
+    button[aria-label*="sidebar" i] svg {{
+        color: {sidebar_btn_fg} !important;
+        fill: {sidebar_btn_fg} !important;
+        stroke: {sidebar_btn_fg} !important;
+    }}
     .block-container {{
         padding-top: 1.5rem;
         padding-bottom: 2.5rem;
@@ -237,7 +298,7 @@ def _build_css(p: dict[str, str]) -> str:
         margin: 0;
         line-height: 1.45;
     }}
-    /* Section headers (for backward-compatible section() calls) */
+    /* Section headers */
     .sec-head {{
         background: {p['surface']};
         border: 1px solid {p['border']};
@@ -495,24 +556,13 @@ def synced_input(label, key, lo, hi, default, step, fmt_str, help_text) -> float
 
 
 def render_footer(last_updated: str = "December 2026") -> None:
-    """Render a restrained, credible PhysSim footer with IIT Bombay & GitHub links."""
+    """Render a restrained, credible PhysSim footer."""
     st.markdown(
         '<div class="ps-footer">'
-        '<div><strong>PhysSim</strong> &middot; Interactive Physics Simulations &middot; IIT Bombay</div>'
+        '<div><strong>PhysSim</strong> &middot; Interactive Physics Simulations</div>'
         '<div><a href="https://github.com/vhashwin1212/projectile-sim" target="_blank" rel="noopener">GitHub Repository</a>'
         f' &middot; <span>Last updated: {last_updated}</span></div>'
         '</div>',
-        unsafe_allow_html=True,
-    )
-
-
-def badge_legend() -> None:
-    """Render a compact horizontal legend of the colour-coded section levels."""
-    levels = ["Input", "Essential", "Important", "Core", "Supporting", "Advanced", "Optional"]
-    chips = " ".join(badge_html(lv, lv) for lv in levels)
-    st.markdown(
-        f"<div style='display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0.25rem 0 0.75rem 0;'>"
-        f"<span style='font-size:0.84rem;opacity:0.75;margin-right:4px;'>Section guide:</span>{chips}</div>",
         unsafe_allow_html=True,
     )
 

@@ -1,4 +1,4 @@
-"""PhysSim — Physics Simulations Lab home page with visual simulation catalog."""
+"""PhysSim — Physics Simulations Lab home page with Van der Waals Gas flagship hero and visual catalog."""
 
 from __future__ import annotations
 
@@ -11,9 +11,6 @@ st.set_page_config(
     layout="wide",
 )
 
-# ---------------------------------------------------------------------------
-# Brand Monogram & Catalog Metadata
-# ---------------------------------------------------------------------------
 MONOGRAM_SVG = (
     '<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
     '<rect width="36" height="36" rx="9" fill="#4C8BF5" fill-opacity="0.14" stroke="#4C8BF5" stroke-opacity="0.4" stroke-width="1.2"/>'
@@ -22,60 +19,59 @@ MONOGRAM_SVG = (
     '</svg>'
 )
 
+FLAGSHIP = {
+    "title": "Van der Waals Real Gas",
+    "icon": "🧪",
+    "topic": "Gases",
+    "difficulty": "Advanced",
+    "desc": (
+        "Our flagship thermodynamics workbench: explore real-gas isotherms, Maxwell equal-area "
+        "constructions, P–T phase diagrams, Carnot & Otto cycles, virial expansions, and 21 interactive analyses."
+    ),
+    "highlights": "8 Gas Presets · 21 Analyses · 3 Equations of State",
+    "file": "pages/van_der_Waals_gas.py",
+}
+
 SIMS = [
     {
         "title": "Fourier Series",
         "icon": "〰️",
         "topic": "Signals",
         "difficulty": "Intermediate",
-        "desc": "Build periodic signals from harmonics, animate convergence, and inspect amplitude and phase spectra.",
+        "desc": "Decompose periodic signals into harmonics, animate convergence, and inspect amplitude and phase spectra.",
         "file": "pages/fourier.py",
-        "featured": True,
-    },
-    {
-        "title": "Projectile Lab",
-        "icon": "🎯",
-        "topic": "Mechanics",
-        "difficulty": "Beginner",
-        "desc": "Simulate bouncing trajectories under gravity, wind, and linear or quadratic air drag.",
-        "file": "pages/projectile.py",
-        "featured": False,
     },
     {
         "title": "Collisions: 1D & 2D",
         "icon": "⚛️",
         "topic": "Mechanics",
         "difficulty": "Intermediate",
-        "desc": "Track up to six colliding particles with momentum, energy, and centre-of-mass views.",
+        "desc": "Simulate up to six colliding particles with momentum, kinetic energy, CSV logs, and centre-of-mass views.",
         "file": "pages/collisions.py",
-        "featured": False,
+    },
+    {
+        "title": "Projectile Lab",
+        "icon": "🎯",
+        "topic": "Mechanics",
+        "difficulty": "Beginner",
+        "desc": "Compare bouncing trajectories under gravity, wind, and linear or quadratic air drag.",
+        "file": "pages/projectile.py",
     },
     {
         "title": "Simple Pendulum",
         "icon": "🕰️",
         "topic": "Mechanics",
         "difficulty": "Beginner",
-        "desc": "Explore large-angle oscillations, damping, phase snapshots, and energy exchange.",
+        "desc": "Explore large-angle oscillations, viscous damping, four-moment snapshots, and energy exchange.",
         "file": "pages/pendulum.py",
-        "featured": False,
     },
     {
         "title": "Heat Through a Wall",
         "icon": "🔥",
         "topic": "Heat",
         "difficulty": "Beginner",
-        "desc": "Compute steady-state conduction, thermal resistance, and temperature profiles across materials.",
+        "desc": "Compute steady-state conduction, thermal resistance, finite-difference checks, and temperature profiles.",
         "file": "pages/heat_through_wall.py",
-        "featured": False,
-    },
-    {
-        "title": "Van der Waals Gas",
-        "icon": "🧪",
-        "topic": "Gases",
-        "difficulty": "Advanced",
-        "desc": "Compare real-gas isotherms, critical points, and Maxwell constructions across 8 presets.",
-        "file": "pages/van_der_Waals_gas.py",
-        "featured": False,
     },
 ]
 
@@ -85,7 +81,12 @@ DIFFICULTY_LEVEL = {
     "Advanced": "Advanced",
 }
 
-top_l, top_right = st.columns([5, 1], vertical_alignment="center")
+# ---------------------------------------------------------------------------
+# Theme Toggle FIRST so CSS & palette reflect active mode immediately
+# ---------------------------------------------------------------------------
+top_l, top_r = st.columns([5, 1])
+with top_r:
+    theme_toggle(key="home_theme_toggle")
 
 p = get_palette()
 HOME_CSS = f"""
@@ -94,33 +95,60 @@ HOME_CSS = f"""
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-bottom: 0.35rem;
+    margin-bottom: 0.3rem;
 }}
 .ps-brand-name {{
-    font-size: 1.95rem;
+    font-size: 2.0rem;
     font-weight: 700;
     letter-spacing: -0.025em;
     color: {p['text']};
     margin: 0;
 }}
 .ps-hero-sub {{
-    font-size: 1.02rem;
+    font-size: 1.0rem;
     color: {p['muted']};
     max-width: 680px;
     line-height: 1.5;
-    margin: 0 0 1.25rem 0;
+    margin: 0 0 1.0rem 0;
+}}
+.ps-flagship-title {{
+    font-size: 1.38rem;
+    font-weight: 700;
+    color: {p['text']};
+    margin: 0.25rem 0 0.45rem 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}}
+.ps-flagship-desc {{
+    font-size: 0.96rem;
+    color: {p['muted']};
+    line-height: 1.55;
+    margin: 0 0 0.75rem 0;
+}}
+.ps-flagship-meta {{
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: {p['primary']};
+    margin-bottom: 0.85rem;
+}}
+.ps-section-label {{
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: {p['text']};
+    margin: 1.25rem 0 0.25rem 0;
 }}
 .ps-card-title {{
-    font-size: 1.08rem;
+    font-size: 1.06rem;
     font-weight: 600;
     color: {p['text']};
-    margin: 0.15rem 0 0.35rem 0;
+    margin: 0.1rem 0 0.35rem 0;
     display: flex;
     align-items: center;
     gap: 8px;
 }}
 .ps-card-desc {{
-    font-size: 0.91rem;
+    font-size: 0.90rem;
     color: {p['muted']};
     line-height: 1.45;
     min-height: 2.75rem;
@@ -137,41 +165,79 @@ HOME_CSS = f"""
 """
 apply_css(HOME_CSS)
 
-# ---------------------------------------------------------------------------
-# Header & Theme Toggle
-# ---------------------------------------------------------------------------
 with top_l:
     st.markdown(
         f'<div class="ps-brand-row">{MONOGRAM_SVG}<h1 class="ps-brand-name">PhysSim</h1></div>'
-        '<p class="ps-hero-sub">Interactive physics simulations for signals, mechanics, heat transfer, and real gases. '
+        '<p class="ps-hero-sub">Interactive physics simulations for thermodynamics, signals, mechanics, and heat transfer. '
         'Adjust parameters, inspect live plots, and verify the underlying equations.</p>',
         unsafe_allow_html=True,
     )
 
 # ---------------------------------------------------------------------------
-# Filter Bar
+# Flagship Hero Card: Van der Waals Real Gas
 # ---------------------------------------------------------------------------
-topics = ["All", "Signals", "Mechanics", "Heat", "Gases"]
-selected_topic = st.segmented_control(
-    "Filter by topic",
-    options=topics,
-    default="All",
-    label_visibility="collapsed",
+VDW_PREVIEW_SVG = (
+    f'<svg viewBox="0 0 280 150" width="100%" xmlns="http://www.w3.org/2000/svg" '
+    f'style="background:{p["surface_alt"]};border:1px solid {p["border"]};border-radius:10px;display:block;">'
+    f'<line x1="28" y1="126" x2="262" y2="126" stroke="{p["border"]}" stroke-width="1.2"/>'
+    f'<line x1="28" y1="18" x2="28" y2="126" stroke="{p["border"]}" stroke-width="1.2"/>'
+    f'<path d="M44,24 Q68,98 92,94 T144,102 T252,118" fill="none" stroke="{p["muted"]}" stroke-width="1.4" stroke-dasharray="4 3"/>'
+    f'<path d="M40,28 C58,108 78,106 96,86 C112,68 128,74 148,92 C175,112 210,115 252,120" fill="none" stroke="{p["primary"]}" stroke-width="2.4"/>'
+    f'<line x1="63" y1="90" x2="188" y2="90" stroke="{p["accent_warm"]}" stroke-width="2.0"/>'
+    f'<circle cx="118" cy="70" r="4.2" fill="{p["accent_warm"]}"/>'
+    f'<text x="126" y="66" fill="{p["text"]}" font-size="10" font-weight="600">Critical Pt</text>'
+    f'<text x="192" y="88" fill="{p["accent_warm"]}" font-size="9.5" font-weight="600">Maxwell P_sat</text>'
+    '</svg>'
 )
 
-filtered_sims = [
-    s for s in SIMS if selected_topic in (None, "All") or s["topic"] == selected_topic
-]
+with st.container(border=True):
+    fh_left, fh_right = st.columns([2.1, 1.0])
+    with fh_left:
+        flag_badges = (
+            badge_html("Flagship", "Essential")
+            + " "
+            + badge_html(FLAGSHIP["topic"], "Core")
+            + " "
+            + badge_html(FLAGSHIP["difficulty"], "Advanced")
+        )
+        st.markdown(
+            f'<div style="margin-bottom:0.35rem;">{flag_badges}</div>'
+            f'<div class="ps-flagship-title"><span>{FLAGSHIP["icon"]}</span><span>{FLAGSHIP["title"]}</span></div>'
+            f'<p class="ps-flagship-desc">{FLAGSHIP["desc"]}</p>'
+            f'<div class="ps-flagship-meta">{FLAGSHIP["highlights"]}</div>',
+            unsafe_allow_html=True,
+        )
+        if st.button("Open Van der Waals Gas", key="open_flagship_vdw", type="primary"):
+            st.switch_page(FLAGSHIP["file"])
+    with fh_right:
+        st.markdown(VDW_PREVIEW_SVG, unsafe_allow_html=True)
+
+# ---------------------------------------------------------------------------
+# Simulation Catalog Grid
+# ---------------------------------------------------------------------------
+st.markdown('<div class="ps-section-label">Simulation Catalog</div>', unsafe_allow_html=True)
+
+topics = ["All", "Signals", "Mechanics", "Heat", "Gases"]
+selected_topic = st.radio(
+    "Filter by topic",
+    options=topics,
+    horizontal=True,
+    label_visibility="collapsed",
+    key="home_topic_filter",
+)
+
+all_catalog = SIMS + [FLAGSHIP]
+if selected_topic == "All":
+    filtered_sims = SIMS
+else:
+    filtered_sims = [s for s in all_catalog if s["topic"] == selected_topic]
 
 st.write("")
 
-# ---------------------------------------------------------------------------
-# Simulation Catalog Grid (3-column card layout)
-# ---------------------------------------------------------------------------
 cols_per_row = 3
 for row_start in range(0, len(filtered_sims), cols_per_row):
     row_sims = filtered_sims[row_start : row_start + cols_per_row]
-    cols = st.columns(cols_per_row, gap="medium")
+    cols = st.columns(cols_per_row)
     for col, sim in zip(cols, row_sims):
         with col:
             with st.container(border=True):
@@ -185,35 +251,18 @@ for row_start in range(0, len(filtered_sims), cols_per_row):
                     f'<div class="ps-card-tags">{topic_badge}{diff_badge}</div>',
                     unsafe_allow_html=True,
                 )
-                if st.button(
-                    "Open simulation",
-                    key=f"open_{sim['file']}",
-                    type="primary" if sim["featured"] else "secondary",
-                    use_container_width=True,
-                ):
+                if st.button("Open simulation", key=f"open_{sim['file']}", use_container_width=True):
                     st.switch_page(sim["file"])
 
 st.write("")
 
-# ---------------------------------------------------------------------------
-# Compact Reference Guide (collapsed by default to preserve whitespace)
-# ---------------------------------------------------------------------------
-with st.expander("How to use PhysSim & simulation limits", expanded=False):
-    g1, g2, g3 = st.columns(3, gap="medium")
+with st.expander("How to use PhysSim", expanded=False):
+    g1, g2, g3 = st.columns(3)
     with g1:
-        st.markdown(
-            "**1. Set inputs**\n\n"
-            "Adjust sliders or type exact numbers in the top control card on any page."
-        )
+        st.markdown("**1. Set inputs**\n\nAdjust sliders or type exact numbers in the top control card on any page.")
     with g2:
-        st.markdown(
-            "**2. Inspect plots & metrics**\n\n"
-            "Read the primary visualization first, then check key metrics directly below."
-        )
+        st.markdown("**2. Inspect plots & metrics**\n\nRead the primary visualization first, then check key metrics directly below.")
     with g3:
-        st.markdown(
-            "**3. Explore tabs & equations**\n\n"
-            "Open detailed tables, convergence checks, and step-by-step equations in tabs."
-        )
+        st.markdown("**3. Explore tabs & equations**\n\nOpen detailed tables, checks, and step-by-step equations in tabs.")
 
 render_footer()

@@ -284,11 +284,11 @@ st.write("")
 # 4. Tabbed Detailed Analysis (All original content preserved)
 # ----------------------------------------------------------------
 tab_spec, tab_coeff, tab_conv, tab_complex, tab_eq = st.tabs([
-    "Amplitude & Phase Spectrum",
-    "Harmonic Coefficients",
-    "Convergence & Error",
-    "Complex Exponential Form",
-    "Derivations & Equations",
+    "🟠 Amplitude & Phase Spectrum",
+    "🟢 Harmonic Coefficients",
+    "🔵 Convergence & Error",
+    "🟣 Complex Exponential Form",
+    "⚪ Derivations & Equations",
 ])
 
 with tab_spec:

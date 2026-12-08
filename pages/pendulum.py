@@ -175,6 +175,33 @@ with section("Plot settings", "Input",
                                   help="How the period grows with the starting angle.")
         st.form_submit_button("Apply plot settings", type="primary", width="stretch")
 
+# Initial state preview (t = 0) beside inputs
+if L > 0 and g_mult > 0 and theta0 > 0:
+    with section("Initial pendulum state (t = 0)", "Essential",
+                 "Live diagram of the starting configuration: length L, release angle θ₀, gravity, and damping.",
+                 expanded=True):
+        pc_l, pc_r = st.columns([1.2, 1])
+        with pc_l:
+            with st.container(border=True):
+                fig_p0, ax_p0 = plt.subplots(figsize=(5.5, 4.4), dpi=120)
+                draw_pendulum(ax_p0, np.radians(theta0), 0.0, f"Initial state (t = 0, θ₀ = {theta0:.1f}°)", L, 1.0)
+                fig_p0.tight_layout()
+                show(fig_p0)
+        with pc_r:
+            st.markdown(
+                results_table(
+                    ["Input parameter", "Value"],
+                    [
+                        ("String length L", [f"{L:.2f} m"], True),
+                        ("Release angle θ₀", [f"{theta0:.1f}°"], True),
+                        ("Gravity", [f"{g_mult:.2f} × g_Earth ({g_mult * G_EARTH:.2f} m/s²)"], False),
+                        ("Damping b", [f"{damping:.2f} 1/s"], False),
+                        ("Duration", [f"{t_end:.1f} s"], False),
+                    ],
+                ),
+                unsafe_allow_html=True,
+            )
+
 # ----------------------------------------------------------------
 # Validation of impossible inputs
 # ----------------------------------------------------------------
@@ -338,7 +365,7 @@ with section("Conservation and accuracy checks", "Core",
 # ----------------------------------------------------------------
 st.divider()
 
-_tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['Four-Moment Snapshots', 'Angle & Energy', 'Period vs Amplitude', 'Conservation Checks', 'Derivations & Equations'])
+_tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['🔴 Four-Moment Snapshots', '🟠 Angle & Energy', '🟣 Period vs Amplitude', '🔵 Conservation Checks', '⚪ Derivations & Equations'])
 
 with _tab_0:
     with section("1. Pendulum at four moments", "Essential",

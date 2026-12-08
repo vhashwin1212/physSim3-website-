@@ -634,7 +634,7 @@ with section("Summary cards", "Essential",
 # ------------------------------------------------------------------
 st.divider()
 
-_tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['Trajectories (Wind)', 'No-Wind Comparison', 'Results Table', 'Angle Scan', 'Work–Energy & Equations'])
+_tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['🔴 Trajectories (Wind)', '🟠 No-Wind Comparison', '🔵 Results Table', '🟣 Angle Scan', '🔵 Work–Energy & Equations'])
 
 with _tab_0:
     with section("2. Trajectories with wind", "Essential",

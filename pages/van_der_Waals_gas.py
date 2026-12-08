@@ -489,7 +489,7 @@ with section("Key equations", "Core",
 # ----------------------------------------------------------------
 st.divider()
 
-_tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['Phase & Maxwell (1–5)', 'Piston & Gas Box (6–8)', 'Cycles & Thermo (9–14)', 'Stability & EOS (15–21)', 'Derivations & Equations'])
+_tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['🔴 Phase & Maxwell (1–5)', '🔵 Piston & Gas Box (6–8)', '🟢 Cycles & Thermo (9–14)', '🟣 Stability & EOS (15–21)', '⚪ Derivations & Equations'])
 
 with _tab_0:
     with section("1. Ideal gas vs real gas", "Core",

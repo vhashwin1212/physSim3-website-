@@ -171,6 +171,25 @@ with section("Plot settings", "Input",
                                  help="All the numbers of the run in one table.")
         st.form_submit_button("Apply plot settings", type="primary", width="stretch")
 
+# Wall preview (beside inputs)
+k = MATERIALS[material] if MATERIALS[material] is not None else k_custom
+dT = T_hot - T_cold
+R_th = L / (k * A)
+q = dT / R_th
+flux = q / A
+R_value = L / k
+
+with section("Wall diagram (live preview)", "Essential",
+             "Live cross-section of the wall right beside your inputs.", expanded=True):
+    if show_wall:
+        with st.container(border=True):
+            fig_prev, ax_prev = plt.subplots(figsize=(9.5, 3.6), dpi=120)
+            draw_wall(ax_prev, L, T_hot, T_cold, q)
+            fig_prev.tight_layout()
+            show(fig_prev)
+    else:
+        off_msg("Wall diagram")
+
 # ------------------------------------------------------------------
 # Physics
 #   q = k A (T_hot - T_cold) / L        heat flow (W)
@@ -219,7 +238,7 @@ with section("Summary", "Essential",
 # ------------------------------------------------------------------
 st.divider()
 
-_tab_0, _tab_1, _tab_2, _tab_3 = st.tabs(['Wall & Profile', 'Results Table', 'Energy & FD Checks', 'Derivations & Equations'])
+_tab_0, _tab_1, _tab_2, _tab_3 = st.tabs(['🔴 Wall & Profile', '🔵 Results Table', '🔵 Energy & FD Checks', '⚪ Derivations & Equations'])
 
 with _tab_0:
     with section("1. Wall diagram", "Essential",
