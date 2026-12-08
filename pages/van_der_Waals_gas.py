@@ -533,7 +533,7 @@ with _tab_0:
                 ax.set_ylim(0, 1.6)
                 style_ax(ax, "Reduced pressure P_r", "Compressibility Z = PV_m/(RT)",
                          "Compressibility factor against reduced pressure")
-                ax.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor=p["border"])
+                style_legend(ax, fontsize=8.5)
                 fig.tight_layout()
                 show(fig)
         else:
@@ -600,8 +600,16 @@ with _tab_0:
             Vg_grid = np.linspace(max(0.85 * Vl, 1.02 * b), 1.15 * Vg, 900)
             Pg = p_vdw(Vg_grid, T_K, a, b)
             okg = (Pg > -0.2 * Pc) & (Pg < 2.0 * Pc)
+            p_tie = st.slider(
+                "Drag trial tie-line pressure P_trial (bar) to test Maxwell equal-area",
+                min_value=float(max(0.05 * Pc, 0.2 * Psat)),
+                max_value=float(min(1.8 * Pc, 1.8 * Psat)),
+                value=float(Psat),
+                step=float(max(0.01, 0.005 * Pc)),
+                key="vdw_tie_p",
+            )
             xg = np.linspace(Vl, Vg, 3000)
-            yg = p_vdw(xg, T_K, a, b) - Psat
+            yg = p_vdw(xg, T_K, a, b) - p_tie
             A1 = trap(np.maximum(yg, 0.0), xg)
             A2 = trap(np.maximum(-yg, 0.0), xg)
             with st.container(border=True):
@@ -618,7 +626,7 @@ with _tab_0:
                 ax.set_ylim(-0.2 * Pc, 2.0 * Pc)
                 style_ax(ax, "Molar volume V_m (L/mol)", "Pressure P (bar)",
                          f"Isotherm at T = {T_K:.1f} K with Maxwell construction")
-                ax.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor=p["border"])
+                style_legend(ax, fontsize=8.5)
                 fig.tight_layout()
                 show(fig)
             st.markdown(results_table(["Maxwell construction", "Value"], [
@@ -657,7 +665,7 @@ with _tab_0:
                 ax.set_ylim(-0.2, 2.0)
                 style_ax(ax, "Reduced volume V_r = V_m/V_c", "Reduced pressure P_r = P/P_c",
                          f"Equal-area construction at T_r = {Tm:g}")
-                ax.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor=p["border"])
+                style_legend(ax, fontsize=8.5)
                 fig.tight_layout()
                 show(fig)
             st.markdown(results_table(["Quantity", "Value"], [
@@ -780,7 +788,7 @@ with _tab_0:
             ax.set_ylim(-0.5, 3.0)
             style_ax(ax, "Reduced temperature T_r = T/T_c", "Reduced pressure P_r = P/P_c",
                      "Reduced isochores (constant V_r) through the critical point")
-            ax.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor=p["border"])
+            style_legend(ax, fontsize=8.5)
             fig.tight_layout()
             show(fig)
 
@@ -1291,7 +1299,7 @@ with _tab_3:
                 ax.loglog(xr, 2.0 * xr**0.5, "--", color=C_VDW, lw=1.4, label="Slope 1/2 (reference)")
                 ax.loglog(xr, xr, "--", color=C_ORANGE, lw=1.4, label="Slope 1 (reference)")
                 style_ax(ax, "1 − T_r", "Quantity (reduced)", "Critical scaling on a log–log plot")
-                ax.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor=p["border"])
+                style_legend(ax, fontsize=8.5)
                 fig.tight_layout()
                 show(fig)
             st.markdown(results_table(["Exponent", "Fitted slope", "Mean-field value"], [
