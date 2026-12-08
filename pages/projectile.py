@@ -39,7 +39,7 @@ EXTRA_CSS = """
 }
 </style>
 """
-top_l, top_r = st.columns([5, 1], vertical_alignment='center')
+top_l, top_r = st.columns([5, 1])
 with top_r:
     theme_toggle(key='proj_theme_toggle')
 p = get_palette()
@@ -600,7 +600,7 @@ res_w = cached_run(v0, angle, g_mult, e, k, c_q, w)
 with section("Result status", "Essential",
              "The headline numbers for the run: total range and bounce count for each "
              "drag model that is switched on, plus warnings if the run hit a safety cap.",
-             expanded=True):
+             expanded=False):
     msg = (f"**Complete.** No drag: {res_w['total_range_nd']:.2f} m in "
            f"{res_w['n_bounces_nd']} bounces · Linear drag: "
            f"{res_w['total_range_drag']:.2f} m in {res_w['n_bounces_drag']} bounces")
@@ -633,203 +633,211 @@ with section("Summary cards", "Essential",
 # ANALYSIS SECTIONS
 # ------------------------------------------------------------------
 st.divider()
-st.markdown("## Analysis sections")
-st.caption("Each section has a brief above it and opens separately.")
 
-# ---- 1 ------------------------------------------------------------
-with section("1. Results table", "Core",
-             "All three models side by side: total range, bounce count, and the "
-             "first-flight time, apex and impact speed.", expanded=False):
-    if show_tab:
-        def cell(v, nd=2):
-            return f"{v:.{nd}f}" if v is not None and math.isfinite(v) else "—"
+_tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['Trajectories (Wind)', 'No-Wind Comparison', 'Results Table', 'Angle Scan', 'Work–Energy & Equations'])
 
-        fn, fl = res_w["first_nd"], res_w["first_lin"] or {}
-        fq = res_w["first_quad"] or {}
-        q_cols = (
-            [cell(res_w["total_range_quad"]), str(res_w["n_bounces_quad"]),
-             cell(fq.get("t")), cell(fq.get("apex")), cell(fq.get("v"))]
-            if quad_on else ["—"] * 5
-        )
-        rows = [
-            ("Total range (m)",
-             [cell(res_w["total_range_nd"]), cell(res_w["total_range_drag"]), q_cols[0]],
-             True),
-            ("Number of bounces",
-             [str(res_w["n_bounces_nd"]), str(res_w["n_bounces_drag"]), q_cols[1]], False),
-            ("First-flight time (s)",
-             [cell(fn["t"]), cell(fl.get("t")), q_cols[2]], False),
-            ("First-flight apex (m)",
-             [cell(fn["apex"]), cell(fl.get("apex")), q_cols[3]], False),
-            ("Impact speed, first landing (m/s)",
-             [cell(fn["v"]), cell(fl.get("v")), q_cols[4]], False),
-        ]
-        st.markdown(results_table(["Quantity", "No drag", "Linear drag", "Quadratic drag"],
-                                  rows), unsafe_allow_html=True)
-        st.caption("Wind acts only through drag, so the no-drag column does not change "
-                   "when w is changed.")
-    else:
-        off_msg("Results table")
+with _tab_0:
+    with section("2. Trajectories with wind", "Essential",
+                 "All active drag models drawn with the current wind. Squares mark where each "
+                 "ball finally stops; the legend shows each model's bounce count and range.",
+                 expanded=False):
+        if show_w:
+            with st.container(border=True):
+                fig = plot_trajectories(res_w, f"With wind (w = {w:g} m/s)",
+                                        v0, angle, g, e, k, c_q, w)
+                show(fig)
+        else:
+            off_msg("Trajectories with wind")
 
-# ---- 2 ------------------------------------------------------------
-with section("2. Trajectories with wind", "Essential",
-             "All active drag models drawn with the current wind. Squares mark where each "
-             "ball finally stops; the legend shows each model's bounce count and range.",
-             expanded=False):
-    if show_w:
-        with st.container(border=True):
-            fig = plot_trajectories(res_w, f"With wind (w = {w:g} m/s)",
-                                    v0, angle, g, e, k, c_q, w)
-            show(fig)
-    else:
-        off_msg("Trajectories with wind")
+    # ---- 3 ------------------------------------------------------------
 
-# ---- 3 ------------------------------------------------------------
-with section("3. Trajectories without wind", "Important",
-             "The same runs with the wind turned off, so you can see exactly what the "
-             "wind changed.", expanded=False):
-    if show_nw:
-        res_nw = cached_run(v0, angle, g_mult, e, k, c_q, 0.0)
-        with st.container(border=True):
-            fig = plot_trajectories(res_nw, "Without wind (w = 0 m/s)",
-                                    v0, angle, g, e, k, c_q, 0.0)
-            show(fig)
-    else:
-        off_msg("Trajectories without wind")
+with _tab_1:
+    with section("3. Trajectories without wind", "Important",
+                 "The same runs with the wind turned off, so you can see exactly what the "
+                 "wind changed.", expanded=False):
+        if show_nw:
+            res_nw = cached_run(v0, angle, g_mult, e, k, c_q, 0.0)
+            with st.container(border=True):
+                fig = plot_trajectories(res_nw, "Without wind (w = 0 m/s)",
+                                        v0, angle, g, e, k, c_q, 0.0)
+                show(fig)
+        else:
+            off_msg("Trajectories without wind")
 
-# ---- 4 ------------------------------------------------------------
-with section("4. Conservation and accuracy checks", "Core",
-             "Independent checks of the physics: the no-drag flight against its "
-             "closed-form solution, and the drag models against the work–energy theorem "
-             "(the energy a flight loses must equal the energy the drag dissipates).",
-             expanded=False):
-    th_rad = np.radians(angle)
-    vy0c = v0 * np.sin(th_rad)
-    vx0c = v0 * np.cos(th_rad)
-    T1 = 2 * vy0c / g
-    H1 = vy0c**2 / (2 * g)
-    R1 = vx0c * T1
-    fn = res_w["first_nd"]
-    E0 = 0.5 * v0**2
+    # ---- 4 ------------------------------------------------------------
 
-    rows_chk = [
-        ("No-drag first flight: T₁ = 2·v_y0/g, H₁ = v_y0²/2g, R₁ = v_x0·T₁",
-         [f"T {T1:.4f} s · H {H1:.4f} m · R {R1:.4f} m",
-          f"T {fn['t']:.4f} s · H {fn['apex']:.4f} m · R {vx0c * fn['t']:.4f} m",
-          check_mark(abs(fn['t'] - T1) < 1e-9 and abs(fn['apex'] - H1) < 1e-9)],
-         True),
-    ]
-    if k >= EPS and res_w["first_lin"] is not None:
-        t_a, x_a, y_a, end_a = drag_arc(0.0, vx0c, vy0c, g, k, e, w=w, n_points=2000)
-        vx_t = w + (vx0c - w) * np.exp(-k * t_a)
-        vy_t = (vy0c + g / k) * np.exp(-k * t_a) - g / k
-        E_diss = trap(k * (vx_t**2 + vy_t**2), t_a)
-        E_land = 0.5 * (end_a["vx_next"]**2 + end_a["vy_land"]**2)
-        err_lin_pct = 100 * abs((E0 - E_land) - E_diss) / E0
-        rows_chk.append((
-            "Linear drag, first flight: E₀ − E_land = ∫ k·|v − w|² dt (work–energy)",
-            [f"{E0 - E_land:.3f} J/kg dissipated", f"{E_diss:.3f} J/kg",
-             check_mark(err_lin_pct < 0.5)],
-            False))
-    else:
-        err_lin_pct = None
-    if quad_on and res_w["arcs_quad"]:
-        xq, yq, tq, vxq, vyq, endq = quad_arc(0.0, vx0c, vy0c, g, c_q, e, w=w)
-        v_rel = np.sqrt((vxq - w)**2 + vyq**2)
-        E_diss_q = trap(c_q * v_rel**3, tq)
-        E_land_q = 0.5 * (endq["vx_next"]**2 + endq["vy_land"]**2)
-        err_q_pct = 100 * abs((E0 - E_land_q) - E_diss_q) / E0
-        rows_chk.append((
-            "Quadratic drag, first flight: E₀ − E_land = ∫ c·|v − w|³ dt (work–energy)",
-            [f"{E0 - E_land_q:.3f} J/kg dissipated", f"{E_diss_q:.3f} J/kg",
-             check_mark(err_q_pct < 0.5)],
-            False))
-    else:
-        err_q_pct = None
-    st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"], rows_chk),
-                unsafe_allow_html=True)
-    st.caption("Momentum is deliberately not conserved here: gravity and the ground push "
-               "on the ball, so there is nothing to balance. The energy checks compare "
-               "the energy lost between launch and landing with the dissipation integral "
-               "of the drag force, computed independently along the trajectory.")
+with _tab_2:
+    with section("1. Results table", "Core",
+                 "All three models side by side: total range, bounce count, and the "
+                 "first-flight time, apex and impact speed.", expanded=False):
+        if show_tab:
+            def cell(v, nd=2):
+                return f"{v:.{nd}f}" if v is not None and math.isfinite(v) else "—"
 
-# ---- 5 ------------------------------------------------------------
-with section("5. Best launch angle (opt-in scan)", "Advanced",
-             "Scans many launch angles and plots range and apex against angle, marking "
-             "the best angle for each goal. Tick 'Angle scan (slow)' in Plot settings "
-             "and press Apply plot settings to run it.", expanded=False):
-    if show_scan:
-        with st.spinner("Scanning launch angles (this can take a while)..."):
-            basic = cached_scan_basic(v0, g_mult, e, k, w,
-                                      1.0 if scan_step == "1°" else 0.5)
-            quad = (cached_scan_quad(v0, g_mult, e, c_q, w,
-                                     1.0 if scan_step == "1°" else 0.5)
-                    if quad_on else None)
+            fn, fl = res_w["first_nd"], res_w["first_lin"] or {}
+            fq = res_w["first_quad"] or {}
+            q_cols = (
+                [cell(res_w["total_range_quad"]), str(res_w["n_bounces_quad"]),
+                 cell(fq.get("t")), cell(fq.get("apex")), cell(fq.get("v"))]
+                if quad_on else ["—"] * 5
+            )
+            rows = [
+                ("Total range (m)",
+                 [cell(res_w["total_range_nd"]), cell(res_w["total_range_drag"]), q_cols[0]],
+                 True),
+                ("Number of bounces",
+                 [str(res_w["n_bounces_nd"]), str(res_w["n_bounces_drag"]), q_cols[1]], False),
+                ("First-flight time (s)",
+                 [cell(fn["t"]), cell(fl.get("t")), q_cols[2]], False),
+                ("First-flight apex (m)",
+                 [cell(fn["apex"]), cell(fl.get("apex")), q_cols[3]], False),
+                ("Impact speed, first landing (m/s)",
+                 [cell(fn["v"]), cell(fl.get("v")), q_cols[4]], False),
+            ]
+            st.markdown(results_table(["Quantity", "No drag", "Linear drag", "Quadratic drag"],
+                                      rows), unsafe_allow_html=True)
+            st.caption("Wind acts only through drag, so the no-drag column does not change "
+                       "when w is changed.")
+        else:
+            off_msg("Results table")
 
-        with st.container(border=True):
-            fig = plot_critical(basic, quad, v0, w, k, c_q)
-            show(fig)
+    # ---- 2 ------------------------------------------------------------
 
-        def comp(ang, speed):
-            th = math.radians(ang)
-            return f"{speed * math.cos(th):.2f}", f"{speed * math.sin(th):.2f}"
+with _tab_3:
+    with section("5. Best launch angle (opt-in scan)", "Advanced",
+                 "Scans many launch angles and plots range and apex against angle, marking "
+                 "the best angle for each goal. Tick 'Angle scan (slow)' in Plot settings "
+                 "and press Apply plot settings to run it.", expanded=False):
+        if show_scan:
+            with st.spinner("Scanning launch angles (this can take a while)..."):
+                basic = cached_scan_basic(v0, g_mult, e, k, w,
+                                          1.0 if scan_step == "1°" else 0.5)
+                quad = (cached_scan_quad(v0, g_mult, e, c_q, w,
+                                         1.0 if scan_step == "1°" else 0.5)
+                        if quad_on else None)
 
-        scan_rows = []
-        for label, ang, val, key in [
-            ("Max range, no drag", basic["ang_r_nd"], basic["val_r_nd"], "r_nd"),
-            ("Max height, no drag", basic["ang_h_nd"], basic["val_h_nd"], "h_nd"),
-            ("Max range, linear drag", basic["ang_r_d"], basic["val_r_d"], "r_d"),
-            ("Max height, linear drag", basic["ang_h_d"], basic["val_h_d"], "h_d"),
-        ]:
-            vx_c, vy_c = comp(ang, v0)
-            scan_rows.append((label, [f"{ang:.2f}", vx_c, vy_c, f"{val:.2f}"],
-                              key == "r_nd"))
-        if quad is not None:
-            for label, ang, val in [
-                ("Max range, quadratic drag", quad["ang_r_q"], quad["val_r_q"]),
-                ("Max height, quadratic drag", quad["ang_h_q"], quad["val_h_q"]),
+            with st.container(border=True):
+                fig = plot_critical(basic, quad, v0, w, k, c_q)
+                show(fig)
+
+            def comp(ang, speed):
+                th = math.radians(ang)
+                return f"{speed * math.cos(th):.2f}", f"{speed * math.sin(th):.2f}"
+
+            scan_rows = []
+            for label, ang, val, key in [
+                ("Max range, no drag", basic["ang_r_nd"], basic["val_r_nd"], "r_nd"),
+                ("Max height, no drag", basic["ang_h_nd"], basic["val_h_nd"], "h_nd"),
+                ("Max range, linear drag", basic["ang_r_d"], basic["val_r_d"], "r_d"),
+                ("Max height, linear drag", basic["ang_h_d"], basic["val_h_d"], "h_d"),
             ]:
                 vx_c, vy_c = comp(ang, v0)
-                scan_rows.append((label, [f"{ang:.2f}", vx_c, vy_c, f"{val:.2f}"], False))
+                scan_rows.append((label, [f"{ang:.2f}", vx_c, vy_c, f"{val:.2f}"],
+                                  key == "r_nd"))
+            if quad is not None:
+                for label, ang, val in [
+                    ("Max range, quadratic drag", quad["ang_r_q"], quad["val_r_q"]),
+                    ("Max height, quadratic drag", quad["ang_h_q"], quad["val_h_q"]),
+                ]:
+                    vx_c, vy_c = comp(ang, v0)
+                    scan_rows.append((label, [f"{ang:.2f}", vx_c, vy_c, f"{val:.2f}"], False))
 
-        st.markdown(results_table(["Goal", "Angle θ (°)", "vₓ₀ (m/s)", "v_y₀ (m/s)",
-                                   "Maximum (m)"], scan_rows),
+            st.markdown(results_table(["Goal", "Angle θ (°)", "vₓ₀ (m/s)", "v_y₀ (m/s)",
+                                       "Maximum (m)"], scan_rows),
+                        unsafe_allow_html=True)
+            st.caption("For the height rows, the maximum value is the apex height in metres.")
+        else:
+            off_msg("Angle scan")
+
+    # ------------------------------------------------------------------
+    # Notes and equations, collapsed by default
+    # ------------------------------------------------------------------
+
+with _tab_4:
+    with section("4. Conservation and accuracy checks", "Core",
+                 "Independent checks of the physics: the no-drag flight against its "
+                 "closed-form solution, and the drag models against the work–energy theorem "
+                 "(the energy a flight loses must equal the energy the drag dissipates).",
+                 expanded=False):
+        th_rad = np.radians(angle)
+        vy0c = v0 * np.sin(th_rad)
+        vx0c = v0 * np.cos(th_rad)
+        T1 = 2 * vy0c / g
+        H1 = vy0c**2 / (2 * g)
+        R1 = vx0c * T1
+        fn = res_w["first_nd"]
+        E0 = 0.5 * v0**2
+
+        rows_chk = [
+            ("No-drag first flight: T₁ = 2·v_y0/g, H₁ = v_y0²/2g, R₁ = v_x0·T₁",
+             [f"T {T1:.4f} s · H {H1:.4f} m · R {R1:.4f} m",
+              f"T {fn['t']:.4f} s · H {fn['apex']:.4f} m · R {vx0c * fn['t']:.4f} m",
+              check_mark(abs(fn['t'] - T1) < 1e-9 and abs(fn['apex'] - H1) < 1e-9)],
+             True),
+        ]
+        if k >= EPS and res_w["first_lin"] is not None:
+            t_a, x_a, y_a, end_a = drag_arc(0.0, vx0c, vy0c, g, k, e, w=w, n_points=2000)
+            vx_t = w + (vx0c - w) * np.exp(-k * t_a)
+            vy_t = (vy0c + g / k) * np.exp(-k * t_a) - g / k
+            E_diss = trap(k * (vx_t**2 + vy_t**2), t_a)
+            E_land = 0.5 * (end_a["vx_next"]**2 + end_a["vy_land"]**2)
+            err_lin_pct = 100 * abs((E0 - E_land) - E_diss) / E0
+            rows_chk.append((
+                "Linear drag, first flight: E₀ − E_land = ∫ k·|v − w|² dt (work–energy)",
+                [f"{E0 - E_land:.3f} J/kg dissipated", f"{E_diss:.3f} J/kg",
+                 check_mark(err_lin_pct < 0.5)],
+                False))
+        else:
+            err_lin_pct = None
+        if quad_on and res_w["arcs_quad"]:
+            xq, yq, tq, vxq, vyq, endq = quad_arc(0.0, vx0c, vy0c, g, c_q, e, w=w)
+            v_rel = np.sqrt((vxq - w)**2 + vyq**2)
+            E_diss_q = trap(c_q * v_rel**3, tq)
+            E_land_q = 0.5 * (endq["vx_next"]**2 + endq["vy_land"]**2)
+            err_q_pct = 100 * abs((E0 - E_land_q) - E_diss_q) / E0
+            rows_chk.append((
+                "Quadratic drag, first flight: E₀ − E_land = ∫ c·|v − w|³ dt (work–energy)",
+                [f"{E0 - E_land_q:.3f} J/kg dissipated", f"{E_diss_q:.3f} J/kg",
+                 check_mark(err_q_pct < 0.5)],
+                False))
+        else:
+            err_q_pct = None
+        st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"], rows_chk),
                     unsafe_allow_html=True)
-        st.caption("For the height rows, the maximum value is the apex height in metres.")
-    else:
-        off_msg("Angle scan")
+        st.caption("Momentum is deliberately not conserved here: gravity and the ground push "
+                   "on the ball, so there is nothing to balance. The energy checks compare "
+                   "the energy lost between launch and landing with the dissipation integral "
+                   "of the drag force, computed independently along the trajectory.")
 
-# ------------------------------------------------------------------
-# Notes and equations, collapsed by default
-# ------------------------------------------------------------------
-st.divider()
-with section("Model assumptions and integration method", "Optional",
-             "Every assumption behind the simulation, and which numerical method each "
-             "model uses.", expanded=False):
-    st.markdown(
-        "- **Drag models:** no drag; linear drag, acceleration = -k(v - w); "
-        "quadratic drag, acceleration = -c|v - w|(v - w), per unit mass.\n"
-        "- **Wind:** a constant horizontal air velocity w (positive = tailwind). "
-        "It acts only through drag, so the no-drag ball is unaffected by wind.\n"
-        "- **Ground and bounces:** the ground is flat and rigid. At each impact the "
-        "vertical velocity is reversed and multiplied by e. The horizontal velocity "
-        "is unchanged, since there is no friction. Bouncing stops when the next "
-        "bounce would rise less than 1 cm.\n"
-        "- **Integration:** no drag and linear drag use exact arc solutions "
-        "(linear drag finds the landing time by bisection). Quadratic drag uses "
-        "4th-order Runge-Kutta with a 1 ms step in the trajectory and 2 ms in the "
-        "angle scan, with the landing point interpolated inside the final step.\n"
-        "- **Angle scan:** a grid of 1° or 0.5° steps, refined near the best angle "
-        "to 0.02°."
-    )
+    # ---- 5 ------------------------------------------------------------
+    with section("Model assumptions and integration method", "Optional",
+                 "Every assumption behind the simulation, and which numerical method each "
+                 "model uses.", expanded=False):
+        st.markdown(
+            "- **Drag models:** no drag; linear drag, acceleration = -k(v - w); "
+            "quadratic drag, acceleration = -c|v - w|(v - w), per unit mass.\n"
+            "- **Wind:** a constant horizontal air velocity w (positive = tailwind). "
+            "It acts only through drag, so the no-drag ball is unaffected by wind.\n"
+            "- **Ground and bounces:** the ground is flat and rigid. At each impact the "
+            "vertical velocity is reversed and multiplied by e. The horizontal velocity "
+            "is unchanged, since there is no friction. Bouncing stops when the next "
+            "bounce would rise less than 1 cm.\n"
+            "- **Integration:** no drag and linear drag use exact arc solutions "
+            "(linear drag finds the landing time by bisection). Quadratic drag uses "
+            "4th-order Runge-Kutta with a 1 ms step in the trajectory and 2 ms in the "
+            "angle scan, with the landing point interpolated inside the final step.\n"
+            "- **Angle scan:** a grid of 1° or 0.5° steps, refined near the best angle "
+            "to 0.02°."
+        )
 
-with section("Full equation list", "Optional",
-             "Every equation used on this page.", expanded=False):
-    st.latex(r"x(t) = x_0 + v_{x0}\,t \quad \text{(no drag)}")
-    st.latex(r"y(t) = v_{y0}\,t - \tfrac{1}{2}g t^2 \quad \text{(no drag)}")
-    st.latex(r"H = \frac{v_{y0}^2}{2g}, \qquad R = \frac{v_0^2 \sin 2\theta}{g}")
-    st.latex(r"\dot v_x = -k(v_x - w), \qquad \dot v_y = -g - k\,v_y \quad \text{(linear drag)}")
-    st.latex(r"\dot{\vec v} = -c\,|\vec v - \vec w|\,(\vec v - \vec w) - g\,\hat y \quad \text{(quadratic drag)}")
-    st.latex(r"v_{\text{after}} = -e\,v_{\text{before}} \quad \text{(vertical, at each bounce)}")
+    with section("Full equation list", "Optional",
+                 "Every equation used on this page.", expanded=False):
+        st.latex(r"x(t) = x_0 + v_{x0}\,t \quad \text{(no drag)}")
+        st.latex(r"y(t) = v_{y0}\,t - \tfrac{1}{2}g t^2 \quad \text{(no drag)}")
+        st.latex(r"H = \frac{v_{y0}^2}{2g}, \qquad R = \frac{v_0^2 \sin 2\theta}{g}")
+        st.latex(r"\dot v_x = -k(v_x - w), \qquad \dot v_y = -g - k\,v_y \quad \text{(linear drag)}")
+        st.latex(r"\dot{\vec v} = -c\,|\vec v - \vec w|\,(\vec v - \vec w) - g\,\hat y \quad \text{(quadratic drag)}")
+        st.latex(r"v_{\text{after}} = -e\,v_{\text{before}} \quad \text{(vertical, at each bounce)}")
+
 
 render_footer()

@@ -31,7 +31,7 @@ MAX_EVENTS = 5000
 SIMULTANEOUS_TOL = 1e-9
 
 f2 = lambda v: f"{v:.2f}"
-top_l, top_r = st.columns([5, 1], vertical_alignment='center')
+top_l, top_r = st.columns([5, 1])
 with top_r:
     theme_toggle(key='col_theme_toggle')
 p = get_palette()
@@ -1109,684 +1109,691 @@ if sim is not None:
                        "net loss between the first and last frame.")
 
 st.divider()
-st.markdown("## Analysis sections")
-st.caption("Each section has a brief above it and opens separately.")
 
-FIG_1D = (10, 3.8)
-FIG_2D = (7.5, 7.5)
+_tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['Scene Diagrams', 'Results Table', 'Collision Log & CSV', 'Motion Graphs', 'Derivations & Equations'])
 
-with section("1. Start, inspect and end diagrams", "Essential",
-             "Arrow = direction and length (longer = faster). Label = speed in m/s. Dotted "
-             "lines = paths. × = impacts. Move the inspect-time slider to see any moment, "
-             "or switch to the centre-of-mass frame.", expanded=False):
-    if not show_diagrams:
-        off_msg("Scene diagrams")
-    elif sim is None:
-        st.info("No simulation to draw. See the message above.")
-    else:
-        with st.container(border=True):
-            d1, d2, d3 = st.columns([3, 1, 1])
+with _tab_0:
+    with section("1. Start, inspect and end diagrams", "Essential",
+                 "Arrow = direction and length (longer = faster). Label = speed in m/s. Dotted "
+                 "lines = paths. × = impacts. Move the inspect-time slider to see any moment, "
+                 "or switch to the centre-of-mass frame.", expanded=False):
+        if not show_diagrams:
+            off_msg("Scene diagrams")
+        elif sim is None:
+            st.info("No simulation to draw. See the message above.")
+        else:
+            with st.container(border=True):
+                d1, d2, d3 = st.columns([3, 1, 1])
 
-            t_inspect = d1.slider(
-                "Inspect time t (s)",
-                min_value=0.0,
-                max_value=float(t_end),
-                value=round(float(t_end) / 2.0, 2),
-                step=0.05,
-                key="col_t_inspect",
-            )
+                t_inspect = d1.slider(
+                    "Inspect time t (s)",
+                    min_value=0.0,
+                    max_value=float(t_end),
+                    value=round(float(t_end) / 2.0, 2),
+                    step=0.05,
+                    key="col_t_inspect",
+                )
 
-            com_frame = d2.checkbox(
-                "Centre-of-mass frame",
-                value=False,
-                disabled=(walls is not None),
-                key="col_com_frame",
-                help=(
-                    "Shift positions and velocities so total momentum is zero "
-                    "(disabled when arena walls are active)."
-                ),
-            )
-
-            vector_scale = d3.slider(
-                "Arrow scale",
-                min_value=0.5,
-                max_value=3.0,
-                value=1.0,
-                step=0.1,
-                key="col_vector_scale",
-            )
-
-            if walls is not None:
-                com_frame = False
-
-        P_start, V_start = state_at_time(sim, 0.0, com_frame=com_frame)
-        P_mid, V_mid = state_at_time(sim, t_inspect, com_frame=com_frame)
-        P_end, V_end = state_at_time(sim, t_end, com_frame=com_frame)
-
-        if com_frame:
-            trajs_com = (
-                sim["P"]
-                - sim["v_com"][None, None, :] * sim["T"][:, None, None]
-            )
-            evs_com = [
-                {
-                    **ev,
-                    "point": (
-                        np.asarray(ev["point"])
-                        - sim["v_com"] * ev["t"]
+                com_frame = d2.checkbox(
+                    "Centre-of-mass frame",
+                    value=False,
+                    disabled=(walls is not None),
+                    key="col_com_frame",
+                    help=(
+                        "Shift positions and velocities so total momentum is zero "
+                        "(disabled when arena walls are active)."
                     ),
-                }
-                for ev in sim["events"]
-            ]
-        else:
-            trajs_com = sim["P"]
-            evs_com = sim["events"]
+                )
 
-        Ps = [
-            P_start,
-            P_mid,
-            P_end,
-            trajs_com.reshape(-1, 2 if is2d else 1),
-        ]
-        Vs = [V_start, V_mid, V_end]
+                vector_scale = d3.slider(
+                    "Arrow scale",
+                    min_value=0.5,
+                    max_value=3.0,
+                    value=1.0,
+                    step=0.1,
+                    key="col_vector_scale",
+                )
 
-        lim, s, rd = make_geometry(Ps, Vs, m, r, is2d, walls=walls)
-        s *= float(st.session_state.get("col_vector_scale", 1.0))
+                if walls is not None:
+                    com_frame = False
 
-        figsize = FIG_2D if is2d else FIG_1D
-        frame_tag = " (COM frame)" if com_frame else ""
+            P_start, V_start = state_at_time(sim, 0.0, com_frame=com_frame)
+            P_mid, V_mid = state_at_time(sim, t_inspect, com_frame=com_frame)
+            P_end, V_end = state_at_time(sim, t_end, com_frame=com_frame)
 
-        panels = [
-            (
-                P_start,
-                V_start,
-                f"Start, t = 0.00 s{frame_tag}",
-                None,
-                None,
-            ),
-            (
-                P_mid,
-                V_mid,
-                f"Inspect, t = {t_inspect:.2f} s{frame_tag}",
-                trajs_com,
-                [ev for ev in evs_com if ev["t"] <= t_inspect],
-            ),
-            (
-                P_end,
-                V_end,
-                f"End, t = {t_end:.2f} s{frame_tag}",
-                trajs_com,
-                evs_com,
-            ),
-        ]
-
-        for P_pan, V_pan, title_pan, tr_pan, ev_pan in panels:
-            fig, ax = plt.subplots(figsize=figsize, dpi=120)
-            draw_scene(
-                ax,
-                P_pan,
-                V_pan,
-                m,
-                r,
-                is2d,
-                title_pan,
-                lim,
-                s,
-                rd,
-                trajectories=tr_pan,
-                events=ev_pan,
-                walls=walls,
-            )
-            fig.tight_layout()
-            st.pyplot(fig, width="stretch")
-            plt.close(fig)
-
-with section("2. Results table", "Core",
-             "Before and after velocities, momenta and kinetic energies for every ball, "
-             "with the number of collisions, the energy lost and the restitution check at "
-             "the bottom.", expanded=False):
-    if not show_table:
-        off_msg("Results table")
-    elif sim is None:
-        st.info("No simulation to show. See the message above.")
-    else:
-        events = sim["events"]
-        ball_events = [ev for ev in events if ev["kind"] == "ball"]
-        es = [ev["e"] for ev in ball_events if not np.isnan(ev["e"])]
-        loss = (
-            100 * (1 - sim["KEF"] / sim["KE0"])
-            if sim["KE0"] > 0
-            else 0.0
-        )
-        mean_e = float(np.mean(es)) if es else None
-        V0s, VFs = sim["V0"], sim["VF"]
-
-        if not is2d:
-            rows = []
-
-            for i in range(n):
-                rows.append((
-                    f"Ball {i + 1} velocity (m/s)",
-                    [f2(V0s[i, 0]), f2(VFs[i, 0])],
-                    False,
-                ))
-
-            for i in range(n):
-                rows.append((
-                    f"Ball {i + 1} kinetic energy (J)",
-                    [
-                        f2(sim["KE0_ball"][i]),
-                        f2(sim["KEF_ball"][i]),
-                    ],
-                    False,
-                ))
-
-            rows += [
-                (
-                    "Momentum (kg·m/s)",
-                    [
-                        f2(sim["P0_tot"][0]),
-                        f2(sim["PF_tot"][0]),
-                    ],
-                    False,
-                ),
-                (
-                    "Centre-of-mass velocity (m/s)",
-                    [f2(sim["v_com"][0]), f2(sim["v_com"][0])],
-                    False,
-                ),
-                (
-                    "Total kinetic energy (J)",
-                    [f2(sim["KE0"]), f2(sim["KEF"])],
-                    False,
-                ),
-                (
-                    "Number of collisions",
-                    ["—", str(len(events))],
-                    True,
-                ),
-                (
-                    "Kinetic energy lost (%)",
-                    ["—", f2(loss)],
-                    True,
-                ),
-                (
-                    "Restitution check (mean measured e)",
-                    [
-                        "—",
-                        f2(mean_e) if mean_e is not None else "—",
-                    ],
-                    True,
-                ),
-            ]
-
-            headers = [
-                "Quantity",
-                "Before (t = 0)",
-                f"After (t = {t_end:.2f} s)",
-            ]
-
-        else:
-            rows = []
-
-            for i in range(n):
-                b, a = V0s[i], VFs[i]
-                rows.append((
-                    f"Ball {i + 1} velocity, before (m/s)",
-                    [
-                        f2(b[0]),
-                        f2(b[1]),
-                        f2(np.hypot(*b)),
-                    ],
-                    False,
-                ))
-                rows.append((
-                    f"Ball {i + 1} velocity, after (m/s)",
-                    [
-                        f2(a[0]),
-                        f2(a[1]),
-                        f2(np.hypot(*a)),
-                    ],
-                    False,
-                ))
-
-            for i in range(n):
-                rows.append((
-                    f"Ball {i + 1} kinetic energy, before / after (J)",
-                    [
-                        "—",
-                        "—",
-                        (
-                            f"{sim['KE0_ball'][i]:.2f} / "
-                            f"{sim['KEF_ball'][i]:.2f}"
+            if com_frame:
+                trajs_com = (
+                    sim["P"]
+                    - sim["v_com"][None, None, :] * sim["T"][:, None, None]
+                )
+                evs_com = [
+                    {
+                        **ev,
+                        "point": (
+                            np.asarray(ev["point"])
+                            - sim["v_com"] * ev["t"]
                         ),
-                    ],
-                    False,
-                ))
+                    }
+                    for ev in sim["events"]
+                ]
+            else:
+                trajs_com = sim["P"]
+                evs_com = sim["events"]
 
-            P0t, PFt = sim["P0_tot"], sim["PF_tot"]
-            dP = PFt - P0t
+            Ps = [
+                P_start,
+                P_mid,
+                P_end,
+                trajs_com.reshape(-1, 2 if is2d else 1),
+            ]
+            Vs = [V_start, V_mid, V_end]
 
-            rows += [
+            lim, s, rd = make_geometry(Ps, Vs, m, r, is2d, walls=walls)
+            s *= float(st.session_state.get("col_vector_scale", 1.0))
+
+            figsize = FIG_2D if is2d else FIG_1D
+            frame_tag = " (COM frame)" if com_frame else ""
+
+            panels = [
                 (
-                    "Momentum, before (kg·m/s)",
-                    [
-                        f2(P0t[0]),
-                        f2(P0t[1]),
-                        f2(np.hypot(*P0t)),
-                    ],
-                    False,
+                    P_start,
+                    V_start,
+                    f"Start, t = 0.00 s{frame_tag}",
+                    None,
+                    None,
                 ),
                 (
-                    "Momentum, after (kg·m/s)",
-                    [
-                        f2(PFt[0]),
-                        f2(PFt[1]),
-                        f2(np.hypot(*PFt)),
-                    ],
-                    False,
+                    P_mid,
+                    V_mid,
+                    f"Inspect, t = {t_inspect:.2f} s{frame_tag}",
+                    trajs_com,
+                    [ev for ev in evs_com if ev["t"] <= t_inspect],
                 ),
                 (
-                    "Momentum change"
-                    + (
-                        " (0 without walls)"
-                        if walls is None
-                        else " (wall impulse)"
-                    ),
-                    [
-                        f2(dP[0]),
-                        f2(dP[1]),
-                        f2(np.hypot(*dP)),
-                    ],
-                    False,
-                ),
-                (
-                    "Total kinetic energy, before / after (J)",
-                    [
-                        "—",
-                        "—",
-                        f"{sim['KE0']:.2f} / {sim['KEF']:.2f}",
-                    ],
-                    False,
-                ),
-                (
-                    "Number of collisions (ball-ball / total)",
-                    [
-                        "—",
-                        "—",
-                        f"{len(ball_events)} / {len(events)}",
-                    ],
-                    True,
-                ),
-                (
-                    "Kinetic energy lost (%)",
-                    ["—", "—", f2(loss)],
-                    True,
-                ),
-                (
-                    "Restitution along normal (mean ball-ball e)",
-                    [
-                        "—",
-                        "—",
-                        f2(mean_e) if mean_e is not None else "—",
-                    ],
-                    True,
+                    P_end,
+                    V_end,
+                    f"End, t = {t_end:.2f} s{frame_tag}",
+                    trajs_com,
+                    evs_com,
                 ),
             ]
 
-            headers = [
-                "Quantity",
-                "x component",
-                "y component",
-                "Resultant",
-            ]
-
-        st.markdown(results_table(headers, rows), unsafe_allow_html=True)
-        st.caption(
-            "Momentum is conserved in every ball-to-ball collision. "
-            "Kinetic energy falls only in inelastic impacts (e < 1)."
-        )
-
-
-with section("3. Collision log and download", "Important",
-             "Every collision in order: the time, the participants, the contact point, the "
-             "measured restitution and the energy lost, with a CSV download.",
-             expanded=False):
-    if not show_log:
-        off_msg("Collision log")
-    elif sim is None:
-        st.info("No simulation, so there are no collisions to log.")
-    else:
-        if events:
-            log_rows = []
-            csv_records = []
-
-            for k, ev in enumerate(events):
-                pt = ev["point"]
-                pt_text = (
-                    f"x = {pt[0]:.2f} m"
-                    if not is2d
-                    else f"({pt[0]:.2f}, {pt[1]:.2f}) m"
+            for P_pan, V_pan, title_pan, tr_pan, ev_pan in panels:
+                fig, ax = plt.subplots(figsize=figsize, dpi=120)
+                draw_scene(
+                    ax,
+                    P_pan,
+                    V_pan,
+                    m,
+                    r,
+                    is2d,
+                    title_pan,
+                    lim,
+                    s,
+                    rd,
+                    trajectories=tr_pan,
+                    events=ev_pan,
+                    walls=walls,
                 )
+                fig.tight_layout()
+                st.pyplot(fig, width="stretch")
+                plt.close(fig)
 
-                impulse = ev.get(
-                    "impulse",
-                    np.zeros(2 if is2d else 1),
-                )
-                energy_lost = ev.get("energy_lost", 0.0)
 
-                log_rows.append((
-                    f"#{k + 1}",
-                    [
-                        f"{ev['t']:.3f}",
-                        ev["label"],
-                        pt_text,
-                        f2(ev["e"]),
-                        f2(energy_lost),
-                    ],
-                    False,
-                ))
-
-                csv_records.append({
-                    "Collision": k + 1,
-                    "Time_s": round(ev["t"], 4),
-                    "Participants": ev["label"],
-                    "Contact_x_m": round(float(pt[0]), 4),
-                    "Contact_y_m": (
-                        round(float(pt[1]), 4) if is2d else 0.0
-                    ),
-                    "Restitution_e": round(float(ev["e"]), 4),
-                    "Impulse_x_Ns": round(float(impulse[0]), 4),
-                    "Impulse_y_Ns": (
-                        round(float(impulse[1]), 4) if is2d else 0.0
-                    ),
-                    "Energy_lost_J": round(float(energy_lost), 4),
-                })
-
-            st.markdown(
-                results_table(
-                    [
-                        "#",
-                        "Time (s)",
-                        "Participants",
-                        "Contact point",
-                        "Measured e",
-                        "Energy lost (J)",
-                    ],
-                    log_rows,
-                ),
-                unsafe_allow_html=True,
-            )
-
-            st.download_button(
-                "⬇ Download collision log (CSV)",
-                data=pd.DataFrame(csv_records).to_csv(
-                    index=False
-                ).encode("utf-8"),
-                file_name=(
-                    f"collisions_{'2d' if is2d else '1d'}.csv"
-                ),
-                mime="text/csv",
-                key="col_download_csv",
-            )
-
+with _tab_1:
+    with section("2. Results table", "Core",
+                 "Before and after velocities, momenta and kinetic energies for every ball, "
+                 "with the number of collisions, the energy lost and the restitution check at "
+                 "the bottom.", expanded=False):
+        if not show_table:
+            off_msg("Results table")
+        elif sim is None:
+            st.info("No simulation to show. See the message above.")
         else:
-            st.info(
-                "No collisions happen within the simulated time, so every "
-                "ball moves in a straight line."
+            events = sim["events"]
+            ball_events = [ev for ev in events if ev["kind"] == "ball"]
+            es = [ev["e"] for ev in ball_events if not np.isnan(ev["e"])]
+            loss = (
+                100 * (1 - sim["KEF"] / sim["KE0"])
+                if sim["KE0"] > 0
+                else 0.0
+            )
+            mean_e = float(np.mean(es)) if es else None
+            V0s, VFs = sim["V0"], sim["VF"]
+
+            if not is2d:
+                rows = []
+
+                for i in range(n):
+                    rows.append((
+                        f"Ball {i + 1} velocity (m/s)",
+                        [f2(V0s[i, 0]), f2(VFs[i, 0])],
+                        False,
+                    ))
+
+                for i in range(n):
+                    rows.append((
+                        f"Ball {i + 1} kinetic energy (J)",
+                        [
+                            f2(sim["KE0_ball"][i]),
+                            f2(sim["KEF_ball"][i]),
+                        ],
+                        False,
+                    ))
+
+                rows += [
+                    (
+                        "Momentum (kg·m/s)",
+                        [
+                            f2(sim["P0_tot"][0]),
+                            f2(sim["PF_tot"][0]),
+                        ],
+                        False,
+                    ),
+                    (
+                        "Centre-of-mass velocity (m/s)",
+                        [f2(sim["v_com"][0]), f2(sim["v_com"][0])],
+                        False,
+                    ),
+                    (
+                        "Total kinetic energy (J)",
+                        [f2(sim["KE0"]), f2(sim["KEF"])],
+                        False,
+                    ),
+                    (
+                        "Number of collisions",
+                        ["—", str(len(events))],
+                        True,
+                    ),
+                    (
+                        "Kinetic energy lost (%)",
+                        ["—", f2(loss)],
+                        True,
+                    ),
+                    (
+                        "Restitution check (mean measured e)",
+                        [
+                            "—",
+                            f2(mean_e) if mean_e is not None else "—",
+                        ],
+                        True,
+                    ),
+                ]
+
+                headers = [
+                    "Quantity",
+                    "Before (t = 0)",
+                    f"After (t = {t_end:.2f} s)",
+                ]
+
+            else:
+                rows = []
+
+                for i in range(n):
+                    b, a = V0s[i], VFs[i]
+                    rows.append((
+                        f"Ball {i + 1} velocity, before (m/s)",
+                        [
+                            f2(b[0]),
+                            f2(b[1]),
+                            f2(np.hypot(*b)),
+                        ],
+                        False,
+                    ))
+                    rows.append((
+                        f"Ball {i + 1} velocity, after (m/s)",
+                        [
+                            f2(a[0]),
+                            f2(a[1]),
+                            f2(np.hypot(*a)),
+                        ],
+                        False,
+                    ))
+
+                for i in range(n):
+                    rows.append((
+                        f"Ball {i + 1} kinetic energy, before / after (J)",
+                        [
+                            "—",
+                            "—",
+                            (
+                                f"{sim['KE0_ball'][i]:.2f} / "
+                                f"{sim['KEF_ball'][i]:.2f}"
+                            ),
+                        ],
+                        False,
+                    ))
+
+                P0t, PFt = sim["P0_tot"], sim["PF_tot"]
+                dP = PFt - P0t
+
+                rows += [
+                    (
+                        "Momentum, before (kg·m/s)",
+                        [
+                            f2(P0t[0]),
+                            f2(P0t[1]),
+                            f2(np.hypot(*P0t)),
+                        ],
+                        False,
+                    ),
+                    (
+                        "Momentum, after (kg·m/s)",
+                        [
+                            f2(PFt[0]),
+                            f2(PFt[1]),
+                            f2(np.hypot(*PFt)),
+                        ],
+                        False,
+                    ),
+                    (
+                        "Momentum change"
+                        + (
+                            " (0 without walls)"
+                            if walls is None
+                            else " (wall impulse)"
+                        ),
+                        [
+                            f2(dP[0]),
+                            f2(dP[1]),
+                            f2(np.hypot(*dP)),
+                        ],
+                        False,
+                    ),
+                    (
+                        "Total kinetic energy, before / after (J)",
+                        [
+                            "—",
+                            "—",
+                            f"{sim['KE0']:.2f} / {sim['KEF']:.2f}",
+                        ],
+                        False,
+                    ),
+                    (
+                        "Number of collisions (ball-ball / total)",
+                        [
+                            "—",
+                            "—",
+                            f"{len(ball_events)} / {len(events)}",
+                        ],
+                        True,
+                    ),
+                    (
+                        "Kinetic energy lost (%)",
+                        ["—", "—", f2(loss)],
+                        True,
+                    ),
+                    (
+                        "Restitution along normal (mean ball-ball e)",
+                        [
+                            "—",
+                            "—",
+                            f2(mean_e) if mean_e is not None else "—",
+                        ],
+                        True,
+                    ),
+                ]
+
+                headers = [
+                    "Quantity",
+                    "x component",
+                    "y component",
+                    "Resultant",
+                ]
+
+            st.markdown(results_table(headers, rows), unsafe_allow_html=True)
+            st.caption(
+                "Momentum is conserved in every ball-to-ball collision. "
+                "Kinetic energy falls only in inelastic impacts (e < 1)."
             )
 
-with section("4. Motion graphs", "Supporting",
-             "Position against time (1D) or the paths (2D), and the total kinetic energy "
-             "over the run, with every collision marked.",
-             expanded=False):
-    if not show_graphs:
-        off_msg("Motion graphs")
-    elif sim is None:
-        st.info("No simulation to graph. See the message above.")
-    else:
-        t_inspect = float(st.session_state.get(
-            "col_t_inspect", round(float(t_end) / 2.0, 2)))
-        T = sim["T"]
-        Pa = sim["P"]
 
-        if not is2d:
-            fig, (ax1, ax2) = plt.subplots(
-                2,
-                1,
-                figsize=(9, 6.2),
-                sharex=True,
-                dpi=120,
-            )
+
+with _tab_2:
+    with section("3. Collision log and download", "Important",
+                 "Every collision in order: the time, the participants, the contact point, the "
+                 "measured restitution and the energy lost, with a CSV download.",
+                 expanded=False):
+        if not show_log:
+            off_msg("Collision log")
+        elif sim is None:
+            st.info("No simulation, so there are no collisions to log.")
         else:
-            fig, (ax_xy, ax2) = plt.subplots(
-                2,
-                1,
-                figsize=(8, 9.5),
-                dpi=120,
-            )
+            if events:
+                log_rows = []
+                csv_records = []
 
-        for ax in (
-            (ax1, ax2) if not is2d else (ax_xy, ax2)
-        ):
-            ax.set_facecolor(C_PANEL)
-            ax.grid(
-                True,
-                linestyle="--",
-                linewidth=0.5,
-                color=p["grid"],
-                alpha=0.9,
-            )
+                for k, ev in enumerate(events):
+                    pt = ev["point"]
+                    pt_text = (
+                        f"x = {pt[0]:.2f} m"
+                        if not is2d
+                        else f"({pt[0]:.2f}, {pt[1]:.2f}) m"
+                    )
 
-            for spine in ("top", "right"):
-                ax.spines[spine].set_visible(False)
+                    impulse = ev.get(
+                        "impulse",
+                        np.zeros(2 if is2d else 1),
+                    )
+                    energy_lost = ev.get("energy_lost", 0.0)
 
-        if not is2d:
-            for i in range(n):
-                ax1.plot(
-                    T,
-                    Pa[:, i, 0],
-                    color=BALL_COLORS[i],
-                    lw=2.0,
-                    label=f"Ball {i + 1} ({m[i]:.1f} kg)",
+                    log_rows.append((
+                        f"#{k + 1}",
+                        [
+                            f"{ev['t']:.3f}",
+                            ev["label"],
+                            pt_text,
+                            f2(ev["e"]),
+                            f2(energy_lost),
+                        ],
+                        False,
+                    ))
+
+                    csv_records.append({
+                        "Collision": k + 1,
+                        "Time_s": round(ev["t"], 4),
+                        "Participants": ev["label"],
+                        "Contact_x_m": round(float(pt[0]), 4),
+                        "Contact_y_m": (
+                            round(float(pt[1]), 4) if is2d else 0.0
+                        ),
+                        "Restitution_e": round(float(ev["e"]), 4),
+                        "Impulse_x_Ns": round(float(impulse[0]), 4),
+                        "Impulse_y_Ns": (
+                            round(float(impulse[1]), 4) if is2d else 0.0
+                        ),
+                        "Energy_lost_J": round(float(energy_lost), 4),
+                    })
+
+                st.markdown(
+                    results_table(
+                        [
+                            "#",
+                            "Time (s)",
+                            "Participants",
+                            "Contact point",
+                            "Measured e",
+                            "Energy lost (J)",
+                        ],
+                        log_rows,
+                    ),
+                    unsafe_allow_html=True,
                 )
+
+                st.download_button(
+                    "⬇ Download collision log (CSV)",
+                    data=pd.DataFrame(csv_records).to_csv(
+                        index=False
+                    ).encode("utf-8"),
+                    file_name=(
+                        f"collisions_{'2d' if is2d else '1d'}.csv"
+                    ),
+                    mime="text/csv",
+                    key="col_download_csv",
+                )
+
+            else:
+                st.info(
+                    "No collisions happen within the simulated time, so every "
+                    "ball moves in a straight line."
+                )
+
+
+with _tab_3:
+    with section("4. Motion graphs", "Supporting",
+                 "Position against time (1D) or the paths (2D), and the total kinetic energy "
+                 "over the run, with every collision marked.",
+                 expanded=False):
+        if not show_graphs:
+            off_msg("Motion graphs")
+        elif sim is None:
+            st.info("No simulation to graph. See the message above.")
+        else:
+            t_inspect = float(st.session_state.get(
+                "col_t_inspect", round(float(t_end) / 2.0, 2)))
+            T = sim["T"]
+            Pa = sim["P"]
+
+            if not is2d:
+                fig, (ax1, ax2) = plt.subplots(
+                    2,
+                    1,
+                    figsize=(9, 6.2),
+                    sharex=True,
+                    dpi=120,
+                )
+            else:
+                fig, (ax_xy, ax2) = plt.subplots(
+                    2,
+                    1,
+                    figsize=(8, 9.5),
+                    dpi=120,
+                )
+
+            for ax in (
+                (ax1, ax2) if not is2d else (ax_xy, ax2)
+            ):
+                ax.set_facecolor(C_PANEL)
+                ax.grid(
+                    True,
+                    linestyle="--",
+                    linewidth=0.5,
+                    color=p["grid"],
+                    alpha=0.9,
+                )
+
+                for spine in ("top", "right"):
+                    ax.spines[spine].set_visible(False)
+
+            if not is2d:
+                for i in range(n):
+                    ax1.plot(
+                        T,
+                        Pa[:, i, 0],
+                        color=BALL_COLORS[i],
+                        lw=2.0,
+                        label=f"Ball {i + 1} ({m[i]:.1f} kg)",
+                    )
+
+                for ev in sim["events"]:
+                    ax1.scatter(
+                        [ev["t"]],
+                        [ev["point"][0]],
+                        color=C_IMPACT,
+                        s=25,
+                        alpha=0.7,
+                        zorder=5,
+                    )
+
+                ax1.axvline(
+                    t_inspect,
+                    color="#6366F1",
+                    ls="--",
+                    lw=1.0,
+                    alpha=0.7,
+                    label="Inspect t",
+                )
+                ax1.set_title(
+                    "Position against time (red dots = collisions)",
+                    fontsize=11,
+                    fontweight="bold",
+                    color=C_HEAD,
+                )
+                ax1.set_ylabel("Position x (m)", color=p["muted"])
+                ax1.legend(
+                    fontsize=8,
+                    frameon=True,
+                    facecolor="white",
+                    edgecolor=p["border"],
+                )
+
+            else:
+                if walls is not None:
+                    ax_xy.add_patch(Rectangle(
+                        (-walls, -walls),
+                        2 * walls,
+                        2 * walls,
+                        fill=False,
+                        edgecolor=p["muted"],
+                        lw=1.6,
+                    ))
+
+                for i in range(n):
+                    col = BALL_COLORS[i]
+                    ax_xy.plot(
+                        Pa[:, i, 0],
+                        Pa[:, i, 1],
+                        color=col,
+                        lw=1.2,
+                        ls=":",
+                        alpha=0.5,
+                        label=f"Ball {i + 1}",
+                    )
+                    ax_xy.add_patch(Circle(
+                        Pa[0, i],
+                        r[i],
+                        facecolor="none",
+                        edgecolor=col,
+                        lw=1.0,
+                        ls="--",
+                        alpha=0.6,
+                        zorder=3,
+                    ))
+                    ax_xy.add_patch(Circle(
+                        Pa[-1, i],
+                        r[i],
+                        facecolor=col,
+                        edgecolor=C_HEAD,
+                        lw=1.0,
+                        zorder=4,
+                    ))
+                    ax_xy.text(
+                        Pa[-1, i, 0],
+                        Pa[-1, i, 1],
+                        f"{i + 1}",
+                        ha="center",
+                        va="center",
+                        color="white",
+                        fontsize=10,
+                        fontweight="bold",
+                        zorder=5,
+                    )
+
+                for ev in sim["events"]:
+                    ax_xy.scatter(
+                        [ev["point"][0]],
+                        [ev["point"][1]],
+                        marker="x",
+                        color=C_IMPACT,
+                        s=30,
+                        linewidths=1.2,
+                        alpha=0.7,
+                        zorder=6,
+                    )
+
+                ax_xy.set_aspect("equal")
+                ax_xy.set_xlabel("x (m)", color=p["muted"])
+                ax_xy.set_ylabel("y (m)", color=p["muted"])
+                ax_xy.set_title(
+                    "Paths (dashed ring = start, solid = end, × = impact)",
+                    fontsize=11,
+                    fontweight="bold",
+                    color=C_HEAD,
+                )
+                ax_xy.legend(
+                    fontsize=8,
+                    frameon=True,
+                    facecolor="white",
+                    edgecolor=p["border"],
+                )
+
+            kt, kk = ke_series(T, sim["ke_int"])
+            ax2.plot(
+                kt,
+                kk,
+                color=p["text"],
+                lw=2.0,
+                label="Total kinetic energy",
+            )
+            ax2.fill_between(
+                kt,
+                kk,
+                sim["KE0"],
+                color="#FCA5A5",
+                alpha=0.22,
+                label="Energy dissipated",
+            )
 
             for ev in sim["events"]:
-                ax1.scatter(
-                    [ev["t"]],
-                    [ev["point"][0]],
-                    color=C_IMPACT,
-                    s=25,
-                    alpha=0.7,
-                    zorder=5,
+                ax2.axvline(
+                    ev["t"],
+                    color="#94A3B8",
+                    ls=":",
+                    lw=0.9,
                 )
 
-            ax1.axvline(
+            ax2.axvline(
                 t_inspect,
                 color="#6366F1",
                 ls="--",
                 lw=1.0,
                 alpha=0.7,
-                label="Inspect t",
             )
-            ax1.set_title(
-                "Position against time (red dots = collisions)",
+            ax2.set_ylim(0, max(sim["KE0"] * 1.15, 1.0))
+            ax2.set_xlabel("Time t (s)", color=p["muted"])
+            ax2.set_ylabel("Kinetic energy (J)", color=p["muted"])
+            ax2.set_title(
+                "Kinetic energy over time",
                 fontsize=11,
                 fontweight="bold",
                 color=C_HEAD,
             )
-            ax1.set_ylabel("Position x (m)", color=p["muted"])
-            ax1.legend(
+            ax2.legend(
                 fontsize=8,
                 frameon=True,
                 facecolor="white",
                 edgecolor=p["border"],
             )
 
-        else:
-            if walls is not None:
-                ax_xy.add_patch(Rectangle(
-                    (-walls, -walls),
-                    2 * walls,
-                    2 * walls,
-                    fill=False,
-                    edgecolor=p["muted"],
-                    lw=1.6,
-                ))
+            fig.tight_layout()
+            st.pyplot(fig, width="stretch")
+            plt.close(fig)
 
-            for i in range(n):
-                col = BALL_COLORS[i]
-                ax_xy.plot(
-                    Pa[:, i, 0],
-                    Pa[:, i, 1],
-                    color=col,
-                    lw=1.2,
-                    ls=":",
-                    alpha=0.5,
-                    label=f"Ball {i + 1}",
-                )
-                ax_xy.add_patch(Circle(
-                    Pa[0, i],
-                    r[i],
-                    facecolor="none",
-                    edgecolor=col,
-                    lw=1.0,
-                    ls="--",
-                    alpha=0.6,
-                    zorder=3,
-                ))
-                ax_xy.add_patch(Circle(
-                    Pa[-1, i],
-                    r[i],
-                    facecolor=col,
-                    edgecolor=C_HEAD,
-                    lw=1.0,
-                    zorder=4,
-                ))
-                ax_xy.text(
-                    Pa[-1, i, 0],
-                    Pa[-1, i, 1],
-                    f"{i + 1}",
-                    ha="center",
-                    va="center",
-                    color="white",
-                    fontsize=10,
-                    fontweight="bold",
-                    zorder=5,
-                )
 
-            for ev in sim["events"]:
-                ax_xy.scatter(
-                    [ev["point"][0]],
-                    [ev["point"][1]],
-                    marker="x",
-                    color=C_IMPACT,
-                    s=30,
-                    linewidths=1.2,
-                    alpha=0.7,
-                    zorder=6,
-                )
-
-            ax_xy.set_aspect("equal")
-            ax_xy.set_xlabel("x (m)", color=p["muted"])
-            ax_xy.set_ylabel("y (m)", color=p["muted"])
-            ax_xy.set_title(
-                "Paths (dashed ring = start, solid = end, × = impact)",
-                fontsize=11,
-                fontweight="bold",
-                color=C_HEAD,
-            )
-            ax_xy.legend(
-                fontsize=8,
-                frameon=True,
-                facecolor="white",
-                edgecolor=p["border"],
-            )
-
-        kt, kk = ke_series(T, sim["ke_int"])
-        ax2.plot(
-            kt,
-            kk,
-            color=p["text"],
-            lw=2.0,
-            label="Total kinetic energy",
+with _tab_4:
+    with section("Full equation list", "Optional",
+                 "Every equation used on this page: momentum conservation, the restitution "
+                 "law and the impact-time condition.", expanded=False):
+        st.latex(
+            r"\sum_i m_i \vec u_i = \sum_i m_i \vec v_i "
+            r"\quad \text{(momentum is conserved in ball-ball impacts)}"
         )
-        ax2.fill_between(
-            kt,
-            kk,
-            sim["KE0"],
-            color="#FCA5A5",
-            alpha=0.22,
-            label="Energy dissipated",
+        st.latex(
+            r"v_n = (\vec u_i - \vec u_j)\cdot\hat n "
+            r"\quad \text{(approach speed along the normal)}"
+        )
+        st.latex(
+            r"\vec v_i = \vec u_i - "
+            r"\frac{(1+e)\,m_j}{m_i+m_j}\,v_n\,\hat n"
+        )
+        st.latex(
+            r"\vec v_j = \vec u_j + "
+            r"\frac{(1+e)\,m_i}{m_i+m_j}\,v_n\,\hat n"
+        )
+        st.latex(
+            r"e = \frac{(\vec v_j - \vec v_i)\cdot\hat n}{v_n} "
+            r"\quad \text{(restitution)}"
+        )
+        st.latex(
+            r"|\vec r_j(t) - \vec r_i(t)| = r_i + r_j "
+            r"\quad \text{(impact time, first root)}"
+        )
+        st.caption(
+            "In 1D the balls are points, so the normal is +1 or -1 and the "
+            "radii are 0. In 2D the normal points along the line of centres "
+            "at contact, so the velocity components tangent to it do not "
+            "change (no friction)."
         )
 
-        for ev in sim["events"]:
-            ax2.axvline(
-                ev["t"],
-                color="#94A3B8",
-                ls=":",
-                lw=0.9,
-            )
-
-        ax2.axvline(
-            t_inspect,
-            color="#6366F1",
-            ls="--",
-            lw=1.0,
-            alpha=0.7,
-        )
-        ax2.set_ylim(0, max(sim["KE0"] * 1.15, 1.0))
-        ax2.set_xlabel("Time t (s)", color=p["muted"])
-        ax2.set_ylabel("Kinetic energy (J)", color=p["muted"])
-        ax2.set_title(
-            "Kinetic energy over time",
-            fontsize=11,
-            fontweight="bold",
-            color=C_HEAD,
-        )
-        ax2.legend(
-            fontsize=8,
-            frameon=True,
-            facecolor="white",
-            edgecolor=p["border"],
-        )
-
-        fig.tight_layout()
-        st.pyplot(fig, width="stretch")
-        plt.close(fig)
-
-with section("Full equation list", "Optional",
-             "Every equation used on this page: momentum conservation, the restitution "
-             "law and the impact-time condition.", expanded=False):
-    st.latex(
-        r"\sum_i m_i \vec u_i = \sum_i m_i \vec v_i "
-        r"\quad \text{(momentum is conserved in ball-ball impacts)}"
-    )
-    st.latex(
-        r"v_n = (\vec u_i - \vec u_j)\cdot\hat n "
-        r"\quad \text{(approach speed along the normal)}"
-    )
-    st.latex(
-        r"\vec v_i = \vec u_i - "
-        r"\frac{(1+e)\,m_j}{m_i+m_j}\,v_n\,\hat n"
-    )
-    st.latex(
-        r"\vec v_j = \vec u_j + "
-        r"\frac{(1+e)\,m_i}{m_i+m_j}\,v_n\,\hat n"
-    )
-    st.latex(
-        r"e = \frac{(\vec v_j - \vec v_i)\cdot\hat n}{v_n} "
-        r"\quad \text{(restitution)}"
-    )
-    st.latex(
-        r"|\vec r_j(t) - \vec r_i(t)| = r_i + r_j "
-        r"\quad \text{(impact time, first root)}"
-    )
-    st.caption(
-        "In 1D the balls are points, so the normal is +1 or -1 and the "
-        "radii are 0. In 2D the normal points along the line of centres "
-        "at contact, so the velocity components tangent to it do not "
-        "change (no friction)."
-    )
 
 render_footer()

@@ -43,7 +43,7 @@ HELP_B = ("Damping coefficient b (1/s) in θ'' = −(g/L) sin θ − b θ'. Larg
 HELP_TEND = ("How long to simulate, in seconds. Make it at least two periods so the period "
              "can be measured.")
 
-top_l, top_r = st.columns([5, 1], vertical_alignment='center')
+top_l, top_r = st.columns([5, 1])
 with top_r:
     theme_toggle(key='pen_theme_toggle')
 p = get_palette()
@@ -254,7 +254,7 @@ if damping == 0 and drift_pct > 1.0:
 # ----------------------------------------------------------------
 with section("Result status", "Essential",
              "Says whether the pendulum swings, how its measured period compares with the "
-             "small-angle value, and whether the damping is light or heavy.", expanded=True):
+             "small-angle value, and whether the damping is light or heavy.", expanded=False):
     if period is None:
         st.warning("**No complete swing was found** in the simulated time.")
     else:
@@ -337,161 +337,170 @@ with section("Conservation and accuracy checks", "Core",
 # ANALYSIS SECTIONS
 # ----------------------------------------------------------------
 st.divider()
-st.markdown("## Analysis sections")
-st.caption("Each section has a brief above it and opens separately.")
 
-# ---- 1 ------------------------------------------------------------
-with section("1. Pendulum at four moments", "Essential",
-             "The bob drawn at t = 0, T/4, T/2 and 3T/4, with the angle and the velocity arrow "
-             "at each moment.", expanded=False):
-    st.markdown(
-        "The four diagrams show one full cycle. The red arc is the angle from the vertical, and "
-        "the green arrow is the bob's velocity, tangent to the path. Its length is proportional "
-        "to speed, so it is zero at the ends of the swing and largest at the bottom.")
-    if show_moments:
-        moments = [
-            (0.0, "t = 0"),
-            (T_used / 4, "t = T/4"),
-            (T_used / 2, "t = T/2"),
-            (3 * T_used / 4, "t = 3T/4"),
-        ]
-        with st.container(border=True):
-            fig_d, axes = plt.subplots(2, 2, figsize=(12, 9), dpi=120)
-            for ax, (tm, lab) in zip(axes.flatten(), moments):
-                th_m, om_m = state_at(tm)
-                draw_pendulum(ax, th_m, om_m, f"{lab} = {tm:.2f} s", L, v_max)
-            fig_d.tight_layout()
-            show(fig_d)
-        if period is None:
-            st.caption("Not enough swings were found in the simulated time, so the small-angle "
-                       "period is used for T. Increase the time to simulate.")
+_tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['Four-Moment Snapshots', 'Angle & Energy', 'Period vs Amplitude', 'Conservation Checks', 'Derivations & Equations'])
+
+with _tab_0:
+    with section("1. Pendulum at four moments", "Essential",
+                 "The bob drawn at t = 0, T/4, T/2 and 3T/4, with the angle and the velocity arrow "
+                 "at each moment.", expanded=False):
+        st.markdown(
+            "The four diagrams show one full cycle. The red arc is the angle from the vertical, and "
+            "the green arrow is the bob's velocity, tangent to the path. Its length is proportional "
+            "to speed, so it is zero at the ends of the swing and largest at the bottom.")
+        if show_moments:
+            moments = [
+                (0.0, "t = 0"),
+                (T_used / 4, "t = T/4"),
+                (T_used / 2, "t = T/2"),
+                (3 * T_used / 4, "t = 3T/4"),
+            ]
+            with st.container(border=True):
+                fig_d, axes = plt.subplots(2, 2, figsize=(12, 9), dpi=120)
+                for ax, (tm, lab) in zip(axes.flatten(), moments):
+                    th_m, om_m = state_at(tm)
+                    draw_pendulum(ax, th_m, om_m, f"{lab} = {tm:.2f} s", L, v_max)
+                fig_d.tight_layout()
+                show(fig_d)
+            if period is None:
+                st.caption("Not enough swings were found in the simulated time, so the small-angle "
+                           "period is used for T. Increase the time to simulate.")
+            else:
+                st.caption(f"T is the measured period, {period:.3f} s. The green arrow is the bob's "
+                           "velocity, tangent to the path, and its length is proportional to speed.")
         else:
-            st.caption(f"T is the measured period, {period:.3f} s. The green arrow is the bob's "
-                       "velocity, tangent to the path, and its length is proportional to speed.")
-    else:
-        off_msg("Four-moment diagrams")
+            off_msg("Four-moment diagrams")
 
-# ---- 2 ------------------------------------------------------------
-with section("2. Moments table", "Supporting",
-             "The time, angle and speed at each of the four moments shown in Section 1.",
-             expanded=False):
-    st.markdown(
-        "The table lists the numbers behind the diagrams. At t = 0 the bob is at its highest "
-        "point, so the speed is zero. At T/4 it passes the vertical, where the speed is largest.")
-    if show_table:
-        moments = [
-            (0.0, "t = 0"),
-            (T_used / 4, "t = T/4"),
-            (T_used / 2, "t = T/2"),
-            (3 * T_used / 4, "t = 3T/4"),
-        ]
-        rows = []
-        for tm, lab in moments:
-            th_m, om_m = state_at(tm)
-            rows.append((lab, [f"{tm:.3f}", f"{float(np.degrees(th_m)):.2f}",
-                               f"{float(L * om_m):.3f}"], False))
-        st.markdown(results_table(["Moment", "Time (s)", "Angle (deg)", "Speed (m/s)"], rows),
-                    unsafe_allow_html=True)
-    else:
-        off_msg("Moments table")
+    # ---- 2 ------------------------------------------------------------
+    with section("2. Moments table", "Supporting",
+                 "The time, angle and speed at each of the four moments shown in Section 1.",
+                 expanded=False):
+        st.markdown(
+            "The table lists the numbers behind the diagrams. At t = 0 the bob is at its highest "
+            "point, so the speed is zero. At T/4 it passes the vertical, where the speed is largest.")
+        if show_table:
+            moments = [
+                (0.0, "t = 0"),
+                (T_used / 4, "t = T/4"),
+                (T_used / 2, "t = T/2"),
+                (3 * T_used / 4, "t = 3T/4"),
+            ]
+            rows = []
+            for tm, lab in moments:
+                th_m, om_m = state_at(tm)
+                rows.append((lab, [f"{tm:.3f}", f"{float(np.degrees(th_m)):.2f}",
+                                   f"{float(L * om_m):.3f}"], False))
+            st.markdown(results_table(["Moment", "Time (s)", "Angle (deg)", "Speed (m/s)"], rows),
+                        unsafe_allow_html=True)
+        else:
+            off_msg("Moments table")
 
-# ---- 3 ------------------------------------------------------------
-with section("3. Angle and energy over time", "Important",
-             "The swing angle and the kinetic, potential and total energy per kg against time.",
-             expanded=False):
-    st.markdown(
-        "The angle oscillates about the vertical. Kinetic energy is largest at the bottom, and "
-        "potential energy is largest at the ends of the swing. Without damping their sum, the "
-        "total energy, stays flat. With damping it falls steadily.")
-    if show_energy:
-        with st.container(border=True):
-            fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 7.5), dpi=120, sharex=True)
-            ax1.plot(t, np.degrees(theta), color="tab:blue", lw=2.0)
-            ax1.axhline(0, color="gray", lw=0.8)
-            style_ax(ax1, "Time t (s)", "Angle θ (degrees)", "Swing angle against time")
-            ax2.plot(t, E_kin, label="Kinetic energy per kg", color="tab:red", lw=2.0)
-            ax2.plot(t, E_pot, label="Potential energy per kg", color="tab:green", lw=2.0)
-            ax2.plot(t, E_tot, label="Total energy per kg", color=p["text"], lw=2.2)
-            style_ax(ax2, "Time t (s)", "Energy per kg (J/kg)", "Energy against time")
-            ax2.legend(frameon=True, facecolor="white", edgecolor=p["border"])
-            fig.tight_layout()
-            show(fig)
-        c1, c2 = st.columns(2)
-        c1.metric("Measured period (s)", fmt(period, 3) if period is not None
-                  else "not enough swings")
-        c2.metric("Small-angle period (s)", fmt(T_small, 3))
-        st.caption("With damping = 0 the total energy stays flat. Large starting angles make the "
-                   "period longer than the small-angle value.")
-    else:
-        off_msg("Angle and energy plots")
+    # ---- 3 ------------------------------------------------------------
 
-# ---- 4 ------------------------------------------------------------
-with section("4. Period against amplitude", "Advanced",
-             "How the period grows as the starting angle increases, with the current angle "
-             "marked on the curve.", expanded=False):
-    st.markdown(
-        "The small-angle formula T₀ = 2π√(L/g) assumes that sin θ ≈ θ. For larger angles the "
-        "period grows. A series for the exact period is T ≈ T₀(1 + θ₀²/16 + 11θ₀⁴/3072), with θ₀ "
-        "in radians.")
-    st.latex(r"T \approx T_0\left(1+\frac{\theta_0^2}{16}+\frac{11\,\theta_0^4}{3072}+\cdots\right)")
-    if show_curve:
-        th_grid = np.radians(np.linspace(1.0, 90.0, 300))
-        T_grid = T_small * (1 + th_grid**2 / 16 + 11 * th_grid**4 / 3072)
-        with st.container(border=True):
-            fig, ax = plt.subplots(figsize=(10, 5.2), dpi=120)
-            ax.plot(np.degrees(th_grid), T_grid, color=C_VDW, lw=2.6,
-                    label="Period from the series")
-            ax.axhline(T_small, color=C_IDEAL, ls="--", lw=1.6,
-                       label=f"Small-angle period T₀ = {T_small:.3f} s")
-            ax.plot(theta0, T_small * (1 + th0**2 / 16 + 11 * th0**4 / 3072), "o",
-                    color=C_CRIT, ms=11, zorder=5, label=f"Current angle {theta0:.1f}°")
-            style_ax(ax, "Starting angle θ₀ (degrees)", "Period T (s)",
-                     "Period against starting angle")
-            ax.legend(frameon=True, facecolor="white", edgecolor=p["border"])
-            fig.tight_layout()
-            show(fig)
-        st.markdown(results_table(["Quantity", "Value"], [
-            ("Small-angle period T₀ (s)", [f"{T_small:.4f}"], True),
-            ("Series correction at this angle (%)", [f"{series_pct:.2f}"], True),
-            ("Measured period from the simulation (s)",
-             [fmt(period, 4) if period is not None else "—"], False),
-        ]), unsafe_allow_html=True)
-    else:
-        off_msg("Period against amplitude")
+with _tab_1:
+    with section("3. Angle and energy over time", "Important",
+                 "The swing angle and the kinetic, potential and total energy per kg against time.",
+                 expanded=False):
+        st.markdown(
+            "The angle oscillates about the vertical. Kinetic energy is largest at the bottom, and "
+            "potential energy is largest at the ends of the swing. Without damping their sum, the "
+            "total energy, stays flat. With damping it falls steadily.")
+        if show_energy:
+            with st.container(border=True):
+                fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 7.5), dpi=120, sharex=True)
+                ax1.plot(t, np.degrees(theta), color="tab:blue", lw=2.0)
+                ax1.axhline(0, color="gray", lw=0.8)
+                style_ax(ax1, "Time t (s)", "Angle θ (degrees)", "Swing angle against time")
+                ax2.plot(t, E_kin, label="Kinetic energy per kg", color="tab:red", lw=2.0)
+                ax2.plot(t, E_pot, label="Potential energy per kg", color="tab:green", lw=2.0)
+                ax2.plot(t, E_tot, label="Total energy per kg", color=p["text"], lw=2.2)
+                style_ax(ax2, "Time t (s)", "Energy per kg (J/kg)", "Energy against time")
+                ax2.legend(frameon=True, facecolor="white", edgecolor=p["border"])
+                fig.tight_layout()
+                show(fig)
+            c1, c2 = st.columns(2)
+            c1.metric("Measured period (s)", fmt(period, 3) if period is not None
+                      else "not enough swings")
+            c2.metric("Small-angle period (s)", fmt(T_small, 3))
+            st.caption("With damping = 0 the total energy stays flat. Large starting angles make the "
+                       "period longer than the small-angle value.")
+        else:
+            off_msg("Angle and energy plots")
 
-# ----------------------------------------------------------------
-# Equations, collapsed by default
-# ----------------------------------------------------------------
-st.divider()
-with section("Full equation list", "Optional",
-             "Every equation used on this page, with the symbols and units.", expanded=False):
-    st.markdown("**1. Equation of motion with damping**")
-    st.latex(r"\ddot\theta = -\frac{g}{L}\sin\theta - b\,\dot\theta")
-    st.markdown("**2. Small-angle approximation**")
-    st.latex(r"\sin\theta \approx \theta \;\Rightarrow\; \ddot\theta = -\frac{g}{L}\,\theta")
-    st.markdown("**3. Small-angle period**")
-    st.latex(r"T_0 = 2\pi\sqrt{\frac{L}{g}}")
-    st.latex(rf"T_0 = 2\pi\sqrt{{\frac{{{L:.2f}}}{{{g:.2f}}}}} = {T_small:.3f}\ \mathrm{{s}}")
-    st.markdown("**4. Speed and height**")
-    st.latex(r"v = L\,\dot\theta, \qquad h = L(1-\cos\theta)")
-    st.markdown("**5. Energy per kg**")
-    st.latex(r"E_k = \tfrac{1}{2}v^2, \qquad E_p = g\,h, \qquad E_{\text{total}} = E_k + E_p")
-    st.markdown("**6. Critical damping and amplitude decay**")
-    st.latex(r"b_{crit} = 2\sqrt{\frac{g}{L}}, \qquad A(t) = A_0\,e^{-bt/2}")
-    st.markdown("**7. Numerical method**")
-    st.markdown(
-        "The equation of motion is solved with the fourth-order Runge–Kutta (RK4) method, "
-        f"with a fixed time step Δt = {DT} s.")
-    st.markdown("**8. Symbols and units**")
-    st.markdown(
-        "| Symbol | Meaning | Unit |\n"
-        "|---|---|---|\n"
-        "| $L$ | string length | m |\n"
-        "| $g$ | gravitational acceleration | m/s² |\n"
-        "| $\\theta$ | angle from the vertical | rad (or degrees on the page) |\n"
-        "| $b$ | damping coefficient | 1/s |\n"
-        "| $T_0$ | small-angle period | s |\n"
-        "| $v$, $h$ | speed and height of the bob | m/s, m |\n"
-        "| $E_k$, $E_p$ | kinetic and potential energy per kg | J/kg |\n")
+    # ---- 4 ------------------------------------------------------------
+
+with _tab_2:
+    with section("4. Period against amplitude", "Advanced",
+                 "How the period grows as the starting angle increases, with the current angle "
+                 "marked on the curve.", expanded=False):
+        st.markdown(
+            "The small-angle formula T₀ = 2π√(L/g) assumes that sin θ ≈ θ. For larger angles the "
+            "period grows. A series for the exact period is T ≈ T₀(1 + θ₀²/16 + 11θ₀⁴/3072), with θ₀ "
+            "in radians.")
+        st.latex(r"T \approx T_0\left(1+\frac{\theta_0^2}{16}+\frac{11\,\theta_0^4}{3072}+\cdots\right)")
+        if show_curve:
+            th_grid = np.radians(np.linspace(1.0, 90.0, 300))
+            T_grid = T_small * (1 + th_grid**2 / 16 + 11 * th_grid**4 / 3072)
+            with st.container(border=True):
+                fig, ax = plt.subplots(figsize=(10, 5.2), dpi=120)
+                ax.plot(np.degrees(th_grid), T_grid, color=C_VDW, lw=2.6,
+                        label="Period from the series")
+                ax.axhline(T_small, color=C_IDEAL, ls="--", lw=1.6,
+                           label=f"Small-angle period T₀ = {T_small:.3f} s")
+                ax.plot(theta0, T_small * (1 + th0**2 / 16 + 11 * th0**4 / 3072), "o",
+                        color=C_CRIT, ms=11, zorder=5, label=f"Current angle {theta0:.1f}°")
+                style_ax(ax, "Starting angle θ₀ (degrees)", "Period T (s)",
+                         "Period against starting angle")
+                ax.legend(frameon=True, facecolor="white", edgecolor=p["border"])
+                fig.tight_layout()
+                show(fig)
+            st.markdown(results_table(["Quantity", "Value"], [
+                ("Small-angle period T₀ (s)", [f"{T_small:.4f}"], True),
+                ("Series correction at this angle (%)", [f"{series_pct:.2f}"], True),
+                ("Measured period from the simulation (s)",
+                 [fmt(period, 4) if period is not None else "—"], False),
+            ]), unsafe_allow_html=True)
+        else:
+            off_msg("Period against amplitude")
+
+    # ----------------------------------------------------------------
+    # Equations, collapsed by default
+    # ----------------------------------------------------------------
+
+with _tab_3:
+    st.info('No items in this tab.')
+
+with _tab_4:
+    with section("Full equation list", "Optional",
+                 "Every equation used on this page, with the symbols and units.", expanded=False):
+        st.markdown("**1. Equation of motion with damping**")
+        st.latex(r"\ddot\theta = -\frac{g}{L}\sin\theta - b\,\dot\theta")
+        st.markdown("**2. Small-angle approximation**")
+        st.latex(r"\sin\theta \approx \theta \;\Rightarrow\; \ddot\theta = -\frac{g}{L}\,\theta")
+        st.markdown("**3. Small-angle period**")
+        st.latex(r"T_0 = 2\pi\sqrt{\frac{L}{g}}")
+        st.latex(rf"T_0 = 2\pi\sqrt{{\frac{{{L:.2f}}}{{{g:.2f}}}}} = {T_small:.3f}\ \mathrm{{s}}")
+        st.markdown("**4. Speed and height**")
+        st.latex(r"v = L\,\dot\theta, \qquad h = L(1-\cos\theta)")
+        st.markdown("**5. Energy per kg**")
+        st.latex(r"E_k = \tfrac{1}{2}v^2, \qquad E_p = g\,h, \qquad E_{\text{total}} = E_k + E_p")
+        st.markdown("**6. Critical damping and amplitude decay**")
+        st.latex(r"b_{crit} = 2\sqrt{\frac{g}{L}}, \qquad A(t) = A_0\,e^{-bt/2}")
+        st.markdown("**7. Numerical method**")
+        st.markdown(
+            "The equation of motion is solved with the fourth-order Runge–Kutta (RK4) method, "
+            f"with a fixed time step Δt = {DT} s.")
+        st.markdown("**8. Symbols and units**")
+        st.markdown(
+            "| Symbol | Meaning | Unit |\n"
+            "|---|---|---|\n"
+            "| $L$ | string length | m |\n"
+            "| $g$ | gravitational acceleration | m/s² |\n"
+            "| $\\theta$ | angle from the vertical | rad (or degrees on the page) |\n"
+            "| $b$ | damping coefficient | 1/s |\n"
+            "| $T_0$ | small-angle period | s |\n"
+            "| $v$, $h$ | speed and height of the bob | m/s, m |\n"
+            "| $E_k$, $E_p$ | kinetic and potential energy per kg | J/kg |\n")
+
 
 render_footer()

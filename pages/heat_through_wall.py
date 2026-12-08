@@ -15,7 +15,7 @@ st.set_page_config(page_title="Heat conduction through a wall", layout="wide")
 C_HOT = "#DC2626"
 C_COLD = "#2563EB"
 
-top_l, top_r = st.columns([5, 1], vertical_alignment='center')
+top_l, top_r = st.columns([5, 1])
 with top_r:
     theme_toggle(key='heat_theme_toggle')
 p = get_palette()
@@ -192,7 +192,7 @@ st.caption(f"Current run: k = {k:g} W/m·K, L = {L:g} m, A = {A:g} m², "
 # ------------------------------------------------------------------
 with section("Result status", "Essential",
              "Says which way the heat flows and flags anything unusual.",
-             expanded=True):
+             expanded=False):
     if abs(dT) < 1e-12:
         st.warning("**No temperature difference**, so no heat flows. Give the two faces "
                    "different temperatures.")
@@ -218,178 +218,184 @@ with section("Summary", "Essential",
 # ANALYSIS SECTIONS
 # ------------------------------------------------------------------
 st.divider()
-st.markdown("## Analysis sections")
-st.caption("Each section has a brief above it and opens separately.")
 
-# ---- 1 ------------------------------------------------------------
-with section("1. Wall diagram", "Essential",
-             "The wall drawn to its true thickness, shaded from the hot colour to the "
-             "cold colour, with arrows showing the direction and magnitude of the heat "
-             "flow.", expanded=False):
-    if show_wall:
-        with st.container(border=True):
-            fig, ax = plt.subplots(figsize=(10, 4.2), dpi=120)
-            draw_wall(ax, L, T_hot, T_cold, q)
-            fig.tight_layout()
-            show(fig)
-        st.caption("The arrows all have the same length because in steady state the "
-                   "heat flow is the same at every cross-section of the wall.")
-    else:
-        off_msg("Wall diagram")
+_tab_0, _tab_1, _tab_2, _tab_3 = st.tabs(['Wall & Profile', 'Results Table', 'Energy & FD Checks', 'Derivations & Equations'])
 
-# ---- 2 ------------------------------------------------------------
-with section("2. Temperature profile", "Important",
-             "Temperature against distance through the wall: a straight line, because "
-             "the conductivity is constant and no heat is generated inside.",
-             expanded=False):
-    if show_profile:
-        with st.container(border=True):
-            fig, ax = plt.subplots(figsize=(9, 4.2), dpi=120)
-            draw_profile(ax, L, T_hot, T_cold)
-            fig.tight_layout()
-            show(fig)
-        st.caption("A steeper line (thinner wall, bigger ΔT or poorer conductor) means "
-                   "more heat flow. The slope is −q/(kA).")
-    else:
-        off_msg("Temperature profile")
+with _tab_0:
+    with section("1. Wall diagram", "Essential",
+                 "The wall drawn to its true thickness, shaded from the hot colour to the "
+                 "cold colour, with arrows showing the direction and magnitude of the heat "
+                 "flow.", expanded=False):
+        if show_wall:
+            with st.container(border=True):
+                fig, ax = plt.subplots(figsize=(10, 4.2), dpi=120)
+                draw_wall(ax, L, T_hot, T_cold, q)
+                fig.tight_layout()
+                show(fig)
+            st.caption("The arrows all have the same length because in steady state the "
+                       "heat flow is the same at every cross-section of the wall.")
+        else:
+            off_msg("Wall diagram")
 
-# ---- 3 ------------------------------------------------------------
-with section("3. Results table", "Core",
-             "Every number of the run in one table, with the two headline quantities "
-             "highlighted.", expanded=False):
-    if show_table:
-        rows = [
-            ("Heat flow q (W)", [f"{q:,.2f}"], True),
-            ("Heat flux q/A (W/m²)", [f"{flux:,.2f}"], True),
-            ("Temperature difference ΔT (K)", [f"{dT:,.2f}"], False),
-            ("Thermal resistance R = L/(kA) (K/W)", [f"{R_th:.4f}"], False),
-            ("R-value L/k (m²·K/W)", [f"{R_value:.4f}"], False),
-            ("Conductivity k (W/m·K)", [f"{k:g}"], False),
-            ("Thickness L (m)", [f"{L:g}"], False),
-            ("Area A (m²)", [f"{A:g}"], False),
+    # ---- 2 ------------------------------------------------------------
+    with section("2. Temperature profile", "Important",
+                 "Temperature against distance through the wall: a straight line, because "
+                 "the conductivity is constant and no heat is generated inside.",
+                 expanded=False):
+        if show_profile:
+            with st.container(border=True):
+                fig, ax = plt.subplots(figsize=(9, 4.2), dpi=120)
+                draw_profile(ax, L, T_hot, T_cold)
+                fig.tight_layout()
+                show(fig)
+            st.caption("A steeper line (thinner wall, bigger ΔT or poorer conductor) means "
+                       "more heat flow. The slope is −q/(kA).")
+        else:
+            off_msg("Temperature profile")
+
+    # ---- 3 ------------------------------------------------------------
+
+with _tab_1:
+    with section("3. Results table", "Core",
+                 "Every number of the run in one table, with the two headline quantities "
+                 "highlighted.", expanded=False):
+        if show_table:
+            rows = [
+                ("Heat flow q (W)", [f"{q:,.2f}"], True),
+                ("Heat flux q/A (W/m²)", [f"{flux:,.2f}"], True),
+                ("Temperature difference ΔT (K)", [f"{dT:,.2f}"], False),
+                ("Thermal resistance R = L/(kA) (K/W)", [f"{R_th:.4f}"], False),
+                ("R-value L/k (m²·K/W)", [f"{R_value:.4f}"], False),
+                ("Conductivity k (W/m·K)", [f"{k:g}"], False),
+                ("Thickness L (m)", [f"{L:g}"], False),
+                ("Area A (m²)", [f"{A:g}"], False),
+            ]
+            st.markdown(results_table(["Quantity", "Value"], rows), unsafe_allow_html=True)
+            st.caption("Valid for steady state, a flat wall, constant k, and no heat "
+                       "generated inside the wall.")
+        else:
+            off_msg("Results table")
+
+    # ---- 4 ------------------------------------------------------------
+    # Independent numerical check: solve the steady 1-D conduction equation
+    # d²T/dx² = 0 on a finite-difference grid, then compare its heat flux.
+    N_nodes = 201
+    dx = L / (N_nodes - 1)
+    T_fd = np.zeros(N_nodes)
+    T_fd[0], T_fd[-1] = T_hot, T_cold
+    A_mat = np.zeros((N_nodes - 2, N_nodes - 2))
+    b_vec = np.zeros(N_nodes - 2)
+    for i in range(N_nodes - 2):
+        A_mat[i, i] = -2.0
+        if i > 0:
+            A_mat[i, i - 1] = 1.0
+        else:
+            b_vec[i] -= T_hot
+        if i < N_nodes - 3:
+            A_mat[i, i + 1] = 1.0
+        else:
+            b_vec[i] -= T_cold
+    T_fd[1:-1] = np.linalg.solve(A_mat, b_vec)
+    flux_fd = k * (T_fd[:-1] - T_fd[1:]) / dx            # W/m² at each cell
+    fd_max_dev = float(np.max(np.abs(flux_fd - flux)))
+    T_fd_max_dev = float(np.max(np.abs(T_fd - (T_hot - (T_hot - T_cold) * np.linspace(
+        0, L, N_nodes) / L))))
+
+
+with _tab_2:
+    with section("4. Energy balance and numerical checks", "Core",
+                 "Independent checks of the model: the resistance form and the flux form "
+                 "must agree with each other, and an independent finite-difference solver "
+                 "on 201 grid nodes must reproduce the same heat flow.", expanded=False):
+        q_from_R = dT / R_th
+        q_from_flux = flux * A
+        rows_chk = [
+            ("Ohm's-law form: q·R = ΔT",
+             [f"{dT:.4f} K", f"{q * R_th:.4f} K", check_mark(abs(q * R_th - dT) < 1e-9)],
+             True),
+            ("Flux form: q = (q/A)·A",
+             [f"{q:.4f} W", f"{q_from_flux:.4f} W",
+              check_mark(abs(q_from_flux - q) < 1e-9 * max(abs(q), 1.0))],
+             False),
+            ("Finite-difference solver (201 nodes): heat flux vs analytic",
+             [f"{flux:.4f} W/m²", f"max dev {fd_max_dev:.2e} W/m²",
+              check_mark(fd_max_dev < 1e-6 * max(abs(flux), 1.0))],
+             False),
+            ("Finite-difference profile vs analytic straight line",
+             ["max dev 0 °C", f"max dev {T_fd_max_dev:.2e} °C",
+              check_mark(T_fd_max_dev < 1e-6)],
+             False),
         ]
-        st.markdown(results_table(["Quantity", "Value"], rows), unsafe_allow_html=True)
-        st.caption("Valid for steady state, a flat wall, constant k, and no heat "
-                   "generated inside the wall.")
-    else:
-        off_msg("Results table")
+        st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"], rows_chk),
+                    unsafe_allow_html=True)
+        st.caption("The finite-difference check discretises the wall into 201 nodes, solves "
+                   "d²T/dx² = 0 with the two face temperatures as boundary conditions, and "
+                   "recovers the heat flux from the nodal temperature differences — an "
+                   "independent route to the same answer. In steady state the flux is the "
+                   "same at every node, which is itself the energy balance.")
 
-# ---- 4 ------------------------------------------------------------
-# Independent numerical check: solve the steady 1-D conduction equation
-# d²T/dx² = 0 on a finite-difference grid, then compare its heat flux.
-N_nodes = 201
-dx = L / (N_nodes - 1)
-T_fd = np.zeros(N_nodes)
-T_fd[0], T_fd[-1] = T_hot, T_cold
-A_mat = np.zeros((N_nodes - 2, N_nodes - 2))
-b_vec = np.zeros(N_nodes - 2)
-for i in range(N_nodes - 2):
-    A_mat[i, i] = -2.0
-    if i > 0:
-        A_mat[i, i - 1] = 1.0
-    else:
-        b_vec[i] -= T_hot
-    if i < N_nodes - 3:
-        A_mat[i, i + 1] = 1.0
-    else:
-        b_vec[i] -= T_cold
-T_fd[1:-1] = np.linalg.solve(A_mat, b_vec)
-flux_fd = k * (T_fd[:-1] - T_fd[1:]) / dx            # W/m² at each cell
-fd_max_dev = float(np.max(np.abs(flux_fd - flux)))
-T_fd_max_dev = float(np.max(np.abs(T_fd - (T_hot - (T_hot - T_cold) * np.linspace(
-    0, L, N_nodes) / L))))
+    # ------------------------------------------------------------------
+    # Equations, collapsed by default. Each step shows the symbols and,
+    # where useful, the numbers used in this run.
+    # ------------------------------------------------------------------
 
-with section("4. Energy balance and numerical checks", "Core",
-             "Independent checks of the model: the resistance form and the flux form "
-             "must agree with each other, and an independent finite-difference solver "
-             "on 201 grid nodes must reproduce the same heat flow.", expanded=False):
-    q_from_R = dT / R_th
-    q_from_flux = flux * A
-    rows_chk = [
-        ("Ohm's-law form: q·R = ΔT",
-         [f"{dT:.4f} K", f"{q * R_th:.4f} K", check_mark(abs(q * R_th - dT) < 1e-9)],
-         True),
-        ("Flux form: q = (q/A)·A",
-         [f"{q:.4f} W", f"{q_from_flux:.4f} W",
-          check_mark(abs(q_from_flux - q) < 1e-9 * max(abs(q), 1.0))],
-         False),
-        ("Finite-difference solver (201 nodes): heat flux vs analytic",
-         [f"{flux:.4f} W/m²", f"max dev {fd_max_dev:.2e} W/m²",
-          check_mark(fd_max_dev < 1e-6 * max(abs(flux), 1.0))],
-         False),
-        ("Finite-difference profile vs analytic straight line",
-         ["max dev 0 °C", f"max dev {T_fd_max_dev:.2e} °C",
-          check_mark(T_fd_max_dev < 1e-6)],
-         False),
-    ]
-    st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"], rows_chk),
-                unsafe_allow_html=True)
-    st.caption("The finite-difference check discretises the wall into 201 nodes, solves "
-               "d²T/dx² = 0 with the two face temperatures as boundary conditions, and "
-               "recovers the heat flux from the nodal temperature differences — an "
-               "independent route to the same answer. In steady state the flux is the "
-               "same at every node, which is itself the energy balance.")
+with _tab_3:
+    with section("Full equation list", "Optional",
+                 "Every equation used on this page, with the symbols and, where useful, "
+                 "the numbers of this run.", expanded=False):
+        st.markdown("**1. Fourier's law (heat conduction)**")
+        st.latex(r"q = -kA\frac{dT}{dx}")
+        st.markdown(
+            "where $q$ is the heat flow (W), $k$ the thermal conductivity (W/m·K), "
+            "$A$ the area (m²), and $dT/dx$ the temperature gradient (K/m). "
+            "The minus sign means heat flows towards lower temperature."
+        )
 
-# ------------------------------------------------------------------
-# Equations, collapsed by default. Each step shows the symbols and,
-# where useful, the numbers used in this run.
-# ------------------------------------------------------------------
-st.divider()
-with section("Full equation list", "Optional",
-             "Every equation used on this page, with the symbols and, where useful, "
-             "the numbers of this run.", expanded=False):
-    st.markdown("**1. Fourier's law (heat conduction)**")
-    st.latex(r"q = -kA\frac{dT}{dx}")
-    st.markdown(
-        "where $q$ is the heat flow (W), $k$ the thermal conductivity (W/m·K), "
-        "$A$ the area (m²), and $dT/dx$ the temperature gradient (K/m). "
-        "The minus sign means heat flows towards lower temperature."
-    )
+        st.markdown("**2. Steady state with no heat generation**")
+        st.markdown(
+            "In steady state the heat flow is the same at every cross-section, so "
+            "$q$ is constant. Integrating Fourier's law across the wall gives:"
+        )
+        st.latex(r"q = \frac{k\,A\,(T_{hot} - T_{cold})}{L}")
+        st.latex(rf"q = \frac{{{k:g}\times{A:g}\times({dT:g})}}{{{L:g}}} = {q:,.2f}\ \mathrm{{W}}")
 
-    st.markdown("**2. Steady state with no heat generation**")
-    st.markdown(
-        "In steady state the heat flow is the same at every cross-section, so "
-        "$q$ is constant. Integrating Fourier's law across the wall gives:"
-    )
-    st.latex(r"q = \frac{k\,A\,(T_{hot} - T_{cold})}{L}")
-    st.latex(rf"q = \frac{{{k:g}\times{A:g}\times({dT:g})}}{{{L:g}}} = {q:,.2f}\ \mathrm{{W}}")
+        st.markdown("**3. Temperature profile**")
+        st.markdown("Because $k$ is constant, the temperature falls in a straight line:")
+        st.latex(r"T(x) = T_{hot} - \frac{T_{hot} - T_{cold}}{L}\,x, \qquad 0 \le x \le L")
 
-    st.markdown("**3. Temperature profile**")
-    st.markdown("Because $k$ is constant, the temperature falls in a straight line:")
-    st.latex(r"T(x) = T_{hot} - \frac{T_{hot} - T_{cold}}{L}\,x, \qquad 0 \le x \le L")
+        st.markdown("**4. Thermal resistance**")
+        st.markdown(
+            "Heat flow has the form $q = \\Delta T / R_{th}$, like Ohm's law with "
+            "temperature difference in place of voltage and heat flow in place of current."
+        )
+        st.latex(r"R_{th} = \frac{L}{k\,A}, \qquad q = \frac{\Delta T}{R_{th}}")
+        st.latex(rf"R_{{th}} = \frac{{{L:g}}}{{{k:g}\times{A:g}}} = {R_th:.4f}\ \mathrm{{K/W}}")
 
-    st.markdown("**4. Thermal resistance**")
-    st.markdown(
-        "Heat flow has the form $q = \\Delta T / R_{th}$, like Ohm's law with "
-        "temperature difference in place of voltage and heat flow in place of current."
-    )
-    st.latex(r"R_{th} = \frac{L}{k\,A}, \qquad q = \frac{\Delta T}{R_{th}}")
-    st.latex(rf"R_{{th}} = \frac{{{L:g}}}{{{k:g}\times{A:g}}} = {R_th:.4f}\ \mathrm{{K/W}}")
+        st.markdown("**5. R-value (insulation rating per unit area)**")
+        st.latex(r"R_{\text{value}} = \frac{L}{k} \quad \text{(m}^2\text{K/W)}")
+        st.markdown(
+            "A larger R-value means better insulation. Doubling the thickness doubles "
+            "the R-value and halves the heat flow for the same temperatures."
+        )
 
-    st.markdown("**5. R-value (insulation rating per unit area)**")
-    st.latex(r"R_{\text{value}} = \frac{L}{k} \quad \text{(m}^2\text{K/W)}")
-    st.markdown(
-        "A larger R-value means better insulation. Doubling the thickness doubles "
-        "the R-value and halves the heat flow for the same temperatures."
-    )
+        st.markdown("**6. Composite wall (layers in series)**")
+        st.markdown(
+            "For several layers with thicknesses $L_i$ and conductivities $k_i$, the "
+            "resistances add, so the same heat flow passes through every layer:"
+        )
+        st.latex(r"R_{total} = \sum_i \frac{L_i}{k_i A}, \qquad q = \frac{T_{hot} - T_{cold}}{R_{total}}")
 
-    st.markdown("**6. Composite wall (layers in series)**")
-    st.markdown(
-        "For several layers with thicknesses $L_i$ and conductivities $k_i$, the "
-        "resistances add, so the same heat flow passes through every layer:"
-    )
-    st.latex(r"R_{total} = \sum_i \frac{L_i}{k_i A}, \qquad q = \frac{T_{hot} - T_{cold}}{R_{total}}")
+        st.markdown("**Symbols used**")
+        st.markdown(
+            "| Symbol | Meaning | Unit |\n"
+            "|---|---|---|\n"
+            "| $q$ | heat flow | W |\n"
+            "| $k$ | thermal conductivity | W/(m·K) |\n"
+            "| $A$ | wall area | m² |\n"
+            "| $L$ | wall thickness | m |\n"
+            "| $T_{hot}, T_{cold}$ | face temperatures | °C (or K) |\n"
+            "| $R_{th}$ | thermal resistance | K/W |\n"
+        )
 
-    st.markdown("**Symbols used**")
-    st.markdown(
-        "| Symbol | Meaning | Unit |\n"
-        "|---|---|---|\n"
-        "| $q$ | heat flow | W |\n"
-        "| $k$ | thermal conductivity | W/(m·K) |\n"
-        "| $A$ | wall area | m² |\n"
-        "| $L$ | wall thickness | m |\n"
-        "| $T_{hot}, T_{cold}$ | face temperatures | °C (or K) |\n"
-        "| $R_{th}$ | thermal resistance | K/W |\n"
-    )
 
 render_footer()
