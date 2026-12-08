@@ -626,6 +626,12 @@ with section("Summary cards", "Essential",
     if quad_on:
         big_card(cards[2], "Quadratic drag", C_QUAD, res_w["total_range_quad"],
                  res_w["first_quad"], res_w["n_bounces_quad"])
+    _auto_scan = cached_scan_basic(v0, g_mult, e, k, w, 1.0)
+    _best_ang = _auto_scan["ang_r_d"] if k >= EPS else _auto_scan["ang_r_nd"]
+    _best_rng = _auto_scan["val_r_d"] if k >= EPS else _auto_scan["val_r_nd"]
+    _ba1, _ba2 = st.columns(2)
+    _ba1.metric("Best launch angle (linear/no-drag)", f"{_best_ang:.1f}°", help="Angle maximizing total range for current speed, drag, and wind.")
+    _ba2.metric("Max possible range at best angle", f"{_best_rng:.2f} m")
     st.caption("Total range is the distance until the ball stops. Flight time, apex and "
                "impact speed refer to the first flight, from launch to first landing.")
 

@@ -607,10 +607,10 @@ with _tab_0:
             with st.container(border=True):
                 fig, ax = plt.subplots(figsize=(10, 5.6), dpi=120)
                 ax.plot(Vg_grid[okg], Pg[okg], color=C_VDW, lw=2.6, label="Van der Waals isotherm")
-                ax.axhline(Psat, color=C_HEAD, lw=2.0, label=f"Tie line P_sat = {Psat:.3f} bar")
-                ax.fill_between(xg, p_vdw(xg, T_K, a, b), Psat, where=(yg >= 0),
+                ax.axhline(p_tie, color=C_HEAD, lw=2.0, label=f"Trial tie line P = {p_tie:.3f} bar (P_sat = {Psat:.3f})")
+                ax.fill_between(xg, p_vdw(xg, T_K, a, b), p_tie, where=(yg >= 0),
                                 color=C_GREEN, alpha=0.35, label=f"Equal area A₁ = {A1:.4f}")
-                ax.fill_between(xg, p_vdw(xg, T_K, a, b), Psat, where=(yg < 0),
+                ax.fill_between(xg, p_vdw(xg, T_K, a, b), p_tie, where=(yg < 0),
                                 color=C_RED, alpha=0.30, label=f"Equal area A₂ = {A2:.4f}")
                 ax.plot([Vl, Vg], [Psat, Psat], "o", color=C_DOME, ms=8, zorder=5,
                         label=f"V_l = {Vl:.4f}, V_g = {Vg:.4f} L/mol")

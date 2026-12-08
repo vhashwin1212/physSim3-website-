@@ -252,8 +252,21 @@ if peak_C < 1e-9:
     feas.append("All harmonic amplitudes are essentially zero, so the waveform has no oscillating part.")
 
 # ----------------------------------------------------------------
-# 2. Main Visualization: Waveform & Partial Sum
+# 2. Main Visualization: Waveform & Partial Sum (with zoom & cursor)
 # ----------------------------------------------------------------
+zc1, zc2, zc3 = st.columns([1.4, 1.4, 1.0])
+with zc1:
+    t_zoom = st.slider("Zoom time window (s)", 0.0, float(2 * T), (0.0, float(2 * T)), 0.05, key="f_tzoom")
+with zc2:
+    t_cursor = st.slider("Cursor time t (s)", 0.0, float(2 * T), round(float(T) * 0.25, 2), 0.01, key="f_tcursor")
+with zc3:
+    n_cursor = int(st.number_input("Inspect harmonic n", min_value=1, max_value=int(N), value=1, step=1, key="f_ncursor"))
+
+idx_cur = int(np.argmin(np.abs(t - t_cursor)))
+val_exact_cur = float(f_exact[idx_cur])
+val_part_cur = float(partial[idx_cur])
+val_err_cur = abs(val_part_cur - val_exact_cur)
+
 with st.container(border=True):
     fig1, ax1 = plt.subplots(figsize=(10.5, 4.4), dpi=130)
     ax1.plot(t, f_exact, color=p["exact"], lw=1.45, alpha=0.85, label="Exact function f(t)", zorder=2)
@@ -261,10 +274,19 @@ with st.container(border=True):
     if show_error:
         ax1.plot(t, np.abs(partial - f_exact), color=p["highlight"], lw=1.2, ls="--", alpha=0.9, label="Pointwise error |fₙ − f|", zorder=2)
     ax1.axhline(0, color=p["border"], lw=0.9, zorder=1)
+    ax1.axvline(t_cursor, color=p["highlight"], lw=1.3, ls=":", zorder=4, label=f"Cursor t = {t_cursor:.2f} s")
+    ax1.scatter([t_cursor, t_cursor], [val_exact_cur, val_part_cur], color=[p["exact"], p["highlight"]], s=45, zorder=5)
+    ax1.set_xlim(t_zoom[0], max(t_zoom[1], t_zoom[0] + 0.05))
     style_ax(ax1, "Time t (s)", "Amplitude f(t)", f"{shape} — Exact Waveform vs. {N}-Harmonic Partial Sum")
     style_legend(ax1, loc="upper right")
     fig1.tight_layout()
     show(fig1)
+    st.caption(
+        f"**Cursor at t = {t_cursor:.2f} s:** Exact f(t) = `{val_exact_cur:+.4f}` · "
+        f"Partial sum fₙ(t) = `{val_part_cur:+.4f}` · |Error| = `{val_err_cur:.4f}` | "
+        f"**Harmonic n = {n_cursor}:** aₙ = `{a_n[n_cursor]:+.4f}`, bₙ = `{b_n[n_cursor]:+.4f}`, "
+        f"Cₙ = `{C[n_cursor-1]:.4f}`, φₙ = `{phi_deg[n_cursor-1]:+.1f}°`"
+    )
 
 # ----------------------------------------------------------------
 # 3. Four Key Metric Cards + Compact Status

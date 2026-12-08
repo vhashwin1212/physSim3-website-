@@ -33,6 +33,9 @@ MATERIALS = {
     "Wood (k ≈ 0.15)": 0.15,
     "Fibreglass insulation (k ≈ 0.04)": 0.04,
     "Aluminium (k ≈ 205)": 205.0,
+    "Stainless steel (k ≈ 16)": 16.0,
+    "Copper (k ≈ 401)": 401.0,
+    "Still air gap (k ≈ 0.026)": 0.026,
 }
 
 HELP_K = ("Thermal conductivity k (W/m·K): how easily heat moves through the material. "
@@ -416,5 +419,30 @@ with _tab_3:
             "| $R_{th}$ | thermal resistance | K/W |\n"
         )
 
+
+with st.expander("Model assumptions & material comparison", expanded=False):
+    st.markdown(
+        "**Key assumptions:** 1-D steady-state conduction · constant thermal conductivity $k$ · "
+        "no internal heat generation · uniform isothermal wall faces · negligible surface contact resistance."
+    )
+    cmp_mat = st.selectbox(
+        "Compare against a second material",
+        [m_name for m_name in MATERIALS if MATERIALS[m_name] is not None],
+        index=4,
+        key="h_mat_cmp",
+    )
+    k2 = MATERIALS[cmp_mat]
+    R2 = L / (k2 * A)
+    q2 = dT / R2
+    st.markdown(
+        results_table(
+            ["Material", "k (W/m·K)", "R_th (K/W)", "Heat flow q (W)", "Ratio vs current"],
+            [
+                (f"Current ({material})", [f"{k:g}", f"{R_th:.4f}", f"{q:,.2f}", "1.00×"], True),
+                (cmp_mat, [f"{k2:g}", f"{R2:.4f}", f"{q2:,.2f}", f"{(q2 / q) if abs(q) > 1e-12 else 0:.2f}×"], False),
+            ],
+        ),
+        unsafe_allow_html=True,
+    )
 
 render_footer()

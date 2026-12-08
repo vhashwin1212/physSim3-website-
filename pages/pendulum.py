@@ -29,6 +29,23 @@ C_CRIT = "#DC2626"
 C_VDW = "#2563EB"
 C_IDEAL = "#64748B"
 
+PENDULUM_PRESETS = {
+    "Custom (use sliders below)": None,
+    "Small-angle limit (θ₀ = 5°, b = 0)": dict(L=1.0, g=1.0, th=5.0, b=0.0, tend=20.0),
+    "Large-angle nonlinearity (θ₀ = 80°, b = 0)": dict(L=1.0, g=1.0, th=80.0, b=0.0, tend=20.0),
+    "Critical damping (b = 2√(g/L))": dict(L=1.0, g=1.0, th=30.0, b=1.0, tend=10.0),
+    "Moon gravity (0.17 × g_Earth)": dict(L=1.0, g=0.17, th=20.0, b=0.0, tend=30.0),
+    "Energy loss vs damping (b = 0.35)": dict(L=1.0, g=1.0, th=45.0, b=0.35, tend=20.0),
+}
+
+def _apply_pen_preset():
+    pr = PENDULUM_PRESETS.get(st.session_state["pen_preset"])
+    if pr is None:
+        return
+    for k_ui, k_pr in [("pen_L", "L"), ("pen_g", "g"), ("pen_th", "th"), ("pen_b", "b"), ("pen_tend", "tend")]:
+        st.session_state[f"{k_ui}_num"] = float(pr[k_pr])
+        st.session_state[f"{k_ui}_sl"] = float(pr[k_pr])
+
 DT = 0.001      # RK4 time step (s)
 G_EARTH = 9.81  # m/s²
 
@@ -134,6 +151,7 @@ st.caption("Units: length L in m · gravity g in m/s² · angle in degrees · ti
 # ----------------------------------------------------------------
 # INPUT SECTIONS (open by default)
 # ----------------------------------------------------------------
+st.selectbox("Experiment preset", list(PENDULUM_PRESETS.keys()), key="pen_preset", on_change=_apply_pen_preset, help="Load a classic pendulum experiment or choose Custom.")
 with section("Pendulum properties", "Input",
              "Set the string length and the local gravity, as a multiple of Earth's g.",
              expanded=True):
@@ -153,6 +171,7 @@ with section("Starting conditions and damping", "Input",
                               "%.1f", HELP_TH)
     with d2:
         damping = synced_input("Damping b (1/s)", "pen_b", 0.0, 1.0, 0.0, 0.01, "%.2f", HELP_B)
+        st.caption("Model: linear viscous damping $\\ddot{\\theta} = -(g/L)\\sin\\theta - b\\dot{\\theta}$ (critical at $b_{\\text{crit}} = 2\\sqrt{g/L}$).")
 
 with section("Simulation time", "Input",
              "How long the simulation runs. Use at least two periods to measure the period.",

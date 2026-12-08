@@ -610,6 +610,13 @@ def draw_scene(
                 zorder=2,
             )
 
+    P_arr = np.asarray(P, dtype=float)
+    m_arr = np.asarray(m, dtype=float)
+    com_pt = (m_arr[:, None] * P_arr).sum(axis=0) / max(float(m_arr.sum()), 1e-12)
+    cx_com = float(com_pt[0])
+    cy_com = float(com_pt[1]) if is2d else 0.0
+    ax.scatter([cx_com], [cy_com], marker="+", s=110, linewidths=2.0, color="#F59E0B", zorder=6)
+
     for i in range(len(m)):
         col = BALL_COLORS[i]
         R = rd[i]
@@ -1109,6 +1116,15 @@ if sim is not None:
                     ["100 %", f"{100 - ke_drop_pct:.4f} %",
                      check_mark(abs(ke_drop_pct) < 0.5)],
                     False))
+        ev_times = [ev["t"] for ev in sim["events"]]
+        dt_gaps = np.diff(ev_times) if len(ev_times) >= 2 else np.array([])
+        min_gap = float(np.min(dt_gaps)) if dt_gaps.size else float("nan")
+        n_rapid = int(np.sum(dt_gaps < 1e-5)) if dt_gaps.size else 0
+        rows_chk.append((
+            f"Solver diagnostics: {len(sim['events'])}/{MAX_EVENTS} events · rapid hits (Δt < 10⁻⁵ s): {n_rapid}",
+            ["—", f"min Δt = {min_gap:.2e} s" if np.isfinite(min_gap) else "no pairs", check_mark(not sim["capped"])],
+            False,
+        ))
         st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"],
                                   rows_chk), unsafe_allow_html=True)
         if walls is not None:
