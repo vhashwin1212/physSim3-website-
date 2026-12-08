@@ -86,6 +86,7 @@ def get_palette() -> dict[str, str]:
 def theme_toggle(key: str = "physsim_theme_toggle") -> str:
     """Render a high-visibility dark/light mode switcher button."""
     current = get_theme()
+    st.markdown("<div style='height:0.35rem'></div>", unsafe_allow_html=True)
     label = "☀️ Light mode" if current == "dark" else "🌙 Dark mode"
     if st.button(label, key=key, use_container_width=True, help="Switch between Dark and Light themes."):
         st.session_state["physsim_theme"] = "light" if current == "dark" else "dark"
@@ -280,7 +281,7 @@ def _build_css(p: dict[str, str]) -> str:
         opacity: 1 !important;
     }}
     .block-container {{
-        padding-top: 1.5rem;
+        padding-top: 4.0rem;
         padding-bottom: 2.5rem;
         max-width: 1220px;
     }}
