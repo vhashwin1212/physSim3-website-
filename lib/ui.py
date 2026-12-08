@@ -84,17 +84,13 @@ def get_palette() -> dict[str, str]:
 
 
 def theme_toggle(key: str = "physsim_theme_toggle") -> str:
-    """Render a compact dark/light theme toggle and return the active mode."""
+    """Render a high-visibility dark/light mode switcher button."""
     current = get_theme()
-    is_dark = st.toggle(
-        "Dark mode",
-        value=(current == "dark"),
-        key=key,
-        help="Switch chart and page surfaces between dark and light palettes.",
-    )
-    mode = "dark" if is_dark else "light"
-    st.session_state["physsim_theme"] = mode
-    return mode
+    label = "☀️ Light mode" if current == "dark" else "🌙 Dark mode"
+    if st.button(label, key=key, use_container_width=True, help="Switch between Dark and Light themes."):
+        st.session_state["physsim_theme"] = "light" if current == "dark" else "dark"
+        st.rerun()
+    return get_theme()
 
 
 def badge_html(label: str, level: str = "Input") -> str:
@@ -156,23 +152,25 @@ def _build_css(p: dict[str, str]) -> str:
         [data-testid="stWidgetLabel"] p {
             color: #334155 !important;
         }
-        /* Fix st.info / st.success / st.warning / st.error visibility in light mode */
+        /* Fix st.info / st.success / st.warning / st.error inner containers in light mode */
         [data-testid="stAlert"],
-        div[role="alert"] {
-            background-color: #F8FAFC !important;
-            border: 1px solid #CBD5E1 !important;
+        [data-testid="stAlert"] > div,
+        [data-testid="stAlertContainer"],
+        [data-baseweb="notification"],
+        div[role="alert"],
+        div[role="alert"] > div {
+            background-color: #F1F5F9 !important;
+            border-color: #CBD5E1 !important;
             color: #0F172A !important;
         }
-        [data-testid="stAlert"] p,
-        div[role="alert"] p,
-        [data-testid="stAlert"] strong,
-        div[role="alert"] strong {
+        [data-testid="stAlert"] *,
+        div[role="alert"] * {
             color: #0F172A !important;
         }
         [data-testid="stAlert"] svg,
         div[role="alert"] svg {
             color: #2563EB !important;
-            fill: currentColor !important;
+            fill: #2563EB !important;
         }
         /* Expanders, forms, and bordered containers */
         [data-testid="stExpander"] {
@@ -193,11 +191,32 @@ def _build_css(p: dict[str, str]) -> str:
         }
         /* Inputs, selects, tabs, and buttons */
         .stTextInput input, .stNumberInput input,
+        [data-testid="stNumberInputContainer"],
+        [data-testid="stNumberInputContainer"] > div,
+        [data-baseweb="select"],
         [data-baseweb="select"] > div,
+        [data-baseweb="select"] > div > div,
+        [data-baseweb="input"],
         [data-baseweb="input"] > div {
             background-color: #FFFFFF !important;
             color: #0F172A !important;
             border-color: #CBD5E1 !important;
+        }
+        [data-baseweb="select"] span,
+        [data-baseweb="select"] svg {
+            color: #0F172A !important;
+            fill: #0F172A !important;
+        }
+        [data-testid="stNumberInputStepDown"],
+        [data-testid="stNumberInputStepUp"] {
+            background-color: #F1F5F9 !important;
+            color: #0F172A !important;
+            border-color: #CBD5E1 !important;
+        }
+        [data-testid="stNumberInputStepDown"] svg,
+        [data-testid="stNumberInputStepUp"] svg {
+            fill: #0F172A !important;
+            color: #0F172A !important;
         }
         button[kind="secondary"],
         [data-testid="baseButton-secondary"] {
@@ -248,13 +267,17 @@ def _build_css(p: dict[str, str]) -> str:
         border-radius: 8px !important;
         opacity: 1 !important;
     }}
-    [data-testid="collapsedControl"] svg,
-    [data-testid="stSidebarCollapseButton"] svg,
-    [data-testid="stExpandSidebarButton"] svg,
-    button[aria-label*="sidebar" i] svg {{
+    [data-testid="collapsedControl"] *,
+    [data-testid="stSidebarCollapseButton"] *,
+    [data-testid="stExpandSidebarButton"] *,
+    button[aria-label*="sidebar" i] *,
+    [data-testid="stExpandSidebarButton"] span,
+    [data-testid="stSidebarCollapseButton"] span,
+    [data-testid="stIconMaterial"] {{
         color: {sidebar_btn_fg} !important;
         fill: {sidebar_btn_fg} !important;
         stroke: {sidebar_btn_fg} !important;
+        opacity: 1 !important;
     }}
     .block-container {{
         padding-top: 1.5rem;
