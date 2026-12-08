@@ -60,12 +60,24 @@ HELP_B = ("Damping coefficient b (1/s) in θ'' = −(g/L) sin θ − b θ'. Larg
 HELP_TEND = ("How long to simulate, in seconds. Make it at least two periods so the period "
              "can be measured.")
 
-top_l, top_r = st.columns([4.2, 1.1])
+PEN_CSS = """
+<style>
+@media (min-width: 900px) {
+  div[data-testid="stColumn"]:has(.pen-viz) {
+    position: sticky;
+    top: 3.5rem;
+    align-self: flex-start;
+  }
+}
+</style>
+"""
+
+top_l, top_r = st.columns([5, 1])
 with top_r:
     theme_toggle(key='pen_theme_toggle')
 p = get_palette()
 C_USER = p["text"]
-apply_css()
+apply_css(PEN_CSS)
 C_HEAD = p['text']
 C_PANEL = p['surface']
 plt.rcParams.update({'figure.facecolor': p['bg'], 'axes.facecolor': p['surface'], 'text.color': p['text'], 'axes.labelcolor': p['muted'], 'xtick.color': p['muted'], 'ytick.color': p['muted']})
@@ -149,62 +161,52 @@ st.caption("Units: length L in m · gravity g in m/s² · angle in degrees · ti
 
 
 # ----------------------------------------------------------------
-# INPUT SECTIONS (open by default)
+# INPUTS (left) and LIVE PREVIEW (right); stacks on narrow screens
 # ----------------------------------------------------------------
-st.selectbox("Experiment preset", list(PENDULUM_PRESETS.keys()), key="pen_preset", on_change=_apply_pen_preset, help="Load a classic pendulum experiment or choose Custom.")
-with section("Pendulum properties", "Input",
-             "Set the string length and the local gravity, as a multiple of Earth's g.",
-             expanded=True):
-    p1, p2 = st.columns(2)
-    with p1:
+st.selectbox("Experiment preset", list(PENDULUM_PRESETS.keys()), key="pen_preset",
+             on_change=_apply_pen_preset,
+             help="Load a classic pendulum experiment or choose Custom.")
+
+ctrl_col, viz_col = st.columns([1.15, 1], gap="large")
+
+with viz_col:
+    st.markdown("<div class='pen-viz'></div>", unsafe_allow_html=True)
+    viz_slot = st.container()          # filled once the inputs are read
+
+with ctrl_col:
+    with section("Pendulum properties", "Input",
+                 "Set the string length and the local gravity, as a multiple of Earth's g.",
+                 expanded=True):
         L = synced_input("Length L (m)", "pen_L", 0.1, 5.0, 1.0, 0.05, "%.2f", HELP_L)
-    with p2:
         g_mult = synced_input("Gravity (multiple of Earth g)", "pen_g", 0.1, 3.0, 1.0, 0.01,
                               "%.2f", HELP_G)
 
-with section("Starting conditions and damping", "Input",
-             "Choose how far the bob is pulled back at the start, and how much friction "
-             "or air resistance slows it.", expanded=True):
-    d1, d2 = st.columns(2)
-    with d1:
+    with section("Starting conditions and damping", "Input",
+                 "Choose how far the bob is pulled back at the start, and how much friction "
+                 "or air resistance slows it.", expanded=True):
         theta0 = synced_input("Starting angle (degrees)", "pen_th", 1.0, 90.0, 20.0, 1.0,
                               "%.1f", HELP_TH)
-    with d2:
         damping = synced_input("Damping b (1/s)", "pen_b", 0.0, 1.0, 0.0, 0.01, "%.2f", HELP_B)
-        st.latex(r"\ddot{\theta} = -\frac{g}{L}\sin\theta - b\dot{\theta}, \qquad b_{\text{crit}} = 2\sqrt{\frac{g}{L}}")
+        st.latex(r"\ddot{\theta} = -\frac{g}{L}\sin\theta - b\,\dot{\theta}"
+                 r"\qquad\left(b_{\text{crit}} = 2\sqrt{\frac{g}{L}}\right)")
 
-with section("Simulation time", "Input",
-             "How long the simulation runs. Use at least two periods to measure the period.",
-             expanded=True):
-    t_end = synced_input("Time to simulate (s)", "pen_tend", 5.0, 60.0, 20.0, 1.0, "%.1f",
-                         HELP_TEND)
-
-with section("Plot settings", "Input",
-             "Choose which plots and tables are drawn (updates immediately).",
-             expanded=True):
-    c_a, c_b, c_c, c_d = st.columns(4)
-    show_moments = c_a.checkbox("Four-moment diagrams", value=True, key="pl_moments",
-                                help="Pendulum drawn at t = 0, T/4, T/2 and 3T/4.")
-    show_table = c_b.checkbox("Moments table", value=True, key="pl_table",
-                              help="The angle, time and tangential velocity at each of the four moments.")
-    show_energy = c_c.checkbox("Angle and energy plots", value=True, key="pl_energy",
-                               help="Angle and energy against time.")
-    show_curve = c_d.checkbox("Period against amplitude", value=True, key="pl_curve",
-                              help="How the period grows with the starting angle.")
-
-# Initial state preview (t = 0) beside inputs
-if L > 0 and g_mult > 0 and theta0 > 0:
-    with section("Initial pendulum state (t = 0)", "Essential",
-                 "Live diagram of the starting configuration: length L, release angle θ₀, gravity, and damping.",
+    with section("Simulation time", "Input",
+                 "How long the simulation runs. Use at least two periods to measure the period.",
                  expanded=True):
-        pc_l, pc_r = st.columns([1.2, 1])
-        with pc_l:
+        t_end = synced_input("Time to simulate (s)", "pen_tend", 5.0, 60.0, 20.0, 1.0, "%.1f",
+                             HELP_TEND)
+
+with viz_slot:
+    if L > 0 and g_mult > 0 and theta0 > 0:
+        with section("Initial pendulum state (t = 0)", "Essential",
+                     "Live diagram of the starting configuration: length L, release angle θ₀, "
+                     "gravity, and damping.", expanded=True):
             with st.container(border=True):
                 fig_p0, ax_p0 = plt.subplots(figsize=(5.5, 4.4), dpi=120)
-                draw_pendulum(ax_p0, np.radians(theta0), 0.0, f"Initial state (t = 0, θ₀ = {theta0:.1f}°)", L, 1.0)
+                draw_pendulum(ax_p0, np.radians(theta0), 0.0,
+                              f"Initial state (t = 0, θ₀ = {theta0:.1f}°)", L, 1.0)
                 fig_p0.tight_layout()
                 show(fig_p0)
-        with pc_r:
             st.markdown(
                 results_table(
                     ["Input parameter", "Value"],
@@ -218,6 +220,22 @@ if L > 0 and g_mult > 0 and theta0 > 0:
                 ),
                 unsafe_allow_html=True,
             )
+
+# Plot settings stay full width, below the input/preview row
+with section("Plot settings", "Input",
+             "Choose which plots and tables are drawn, then press Apply plot settings.",
+             expanded=True):
+    with st.form("plots_form"):
+        c_a, c_b, c_c, c_d = st.columns(4)
+        show_moments = c_a.checkbox("Four-moment diagrams", value=True, key="pl_moments",
+                                    help="Pendulum drawn at t = 0, T/4, T/2 and 3T/4.")
+        show_table = c_b.checkbox("Moments table", value=True, key="pl_table",
+                                  help="The angle, time and speed at each of the four moments.")
+        show_energy = c_c.checkbox("Angle and energy plots", value=True, key="pl_energy",
+                                   help="Angle and energy against time.")
+        show_curve = c_d.checkbox("Period against amplitude", value=True, key="pl_curve",
+                                  help="How the period grows with the starting angle.")
+        st.form_submit_button("Apply plot settings", type="primary", width="stretch")
 
 # ----------------------------------------------------------------
 # Validation of impossible inputs
@@ -387,7 +405,7 @@ _tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['🔴 Four-Moment Snapshots', 
 with _tab_0:
     with section("1. Pendulum at four moments", "Essential",
                  "The bob drawn at t = 0, T/4, T/2 and 3T/4, with the angle and the velocity arrow "
-                 "at each moment.", expanded=True):
+                 "at each moment.", expanded=False):
         st.markdown(
             "The four diagrams show one full cycle. The red arc is the angle from the vertical, and "
             "the green arrow is the bob's velocity, tangent to the path. Its length is proportional "
@@ -434,7 +452,7 @@ with _tab_0:
                 th_m, om_m = state_at(tm)
                 rows.append((lab, [f"{tm:.3f}", f"{float(np.degrees(th_m)):.2f}",
                                    f"{float(L * om_m):.3f}"], False))
-            st.markdown(results_table(["Moment", "Time (s)", "Angle (deg)", "Tangential velocity (m/s)"], rows),
+            st.markdown(results_table(["Moment", "Time (s)", "Angle (deg)", "Speed (m/s)"], rows),
                         unsafe_allow_html=True)
         else:
             off_msg("Moments table")
