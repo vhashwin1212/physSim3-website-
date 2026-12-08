@@ -31,7 +31,7 @@ MAX_EVENTS = 5000
 SIMULTANEOUS_TOL = 1e-9
 
 f2 = lambda v: f"{v:.2f}"
-top_l, top_r = st.columns([5, 1])
+top_l, top_r = st.columns([4.2, 1.1])
 with top_r:
     theme_toggle(key='col_theme_toggle')
 p = get_palette()
@@ -747,10 +747,7 @@ def draw_scene(
 
 with top_l:
     page_header("Collisions: 1D & 2D Simulator", "Simulate 1D and 2D collisions of 2 to 6 balls with optional enclosing walls.", topic="Mechanics", difficulty="Intermediate")
-st.caption(
-    "Units: mass in kg · position in m · velocity in m/s · time in s · energy in J. "
-    "Simulate 1D and 2D collisions of 2 to 6 balls, with optional walls."
-)
+st.caption("Units: mass in kg · position in m · velocity in m/s · time in s · energy in J.")
 
 
 with section("Setup", "Input",
@@ -1084,7 +1081,8 @@ if sim is not None:
         D_dim = 2 if is2d else 1
         imp_sum = np.zeros(D_dim)
         for ev_ in sim["events"]:
-            imp_sum = imp_sum + np.asarray(ev_["impulse"], dtype=float)
+            if ev_["kind"] == "wall":
+                imp_sum = imp_sum + np.asarray(ev_["impulse"], dtype=float)
         dP_vec = np.asarray(sim["PF_tot"], dtype=float) - np.asarray(
             sim["P0_tot"], dtype=float)
         imp_err = float(np.linalg.norm(dP_vec - imp_sum))

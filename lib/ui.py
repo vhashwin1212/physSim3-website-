@@ -280,6 +280,9 @@ def _build_css(p: dict[str, str]) -> str:
         stroke: {sidebar_btn_fg} !important;
         opacity: 1 !important;
     }}
+    [data-testid="stSidebarNavLink"] span {{
+        text-transform: capitalize;
+    }}
     .block-container {{
         padding-top: 4.0rem;
         padding-bottom: 2.5rem;

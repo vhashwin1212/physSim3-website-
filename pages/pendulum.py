@@ -60,7 +60,7 @@ HELP_B = ("Damping coefficient b (1/s) in θ'' = −(g/L) sin θ − b θ'. Larg
 HELP_TEND = ("How long to simulate, in seconds. Make it at least two periods so the period "
              "can be measured.")
 
-top_l, top_r = st.columns([5, 1])
+top_l, top_r = st.columns([4.2, 1.1])
 with top_r:
     theme_toggle(key='pen_theme_toggle')
 p = get_palette()
@@ -171,7 +171,7 @@ with section("Starting conditions and damping", "Input",
                               "%.1f", HELP_TH)
     with d2:
         damping = synced_input("Damping b (1/s)", "pen_b", 0.0, 1.0, 0.0, 0.01, "%.2f", HELP_B)
-        st.caption("Model: linear viscous damping $\\ddot{\\theta} = -(g/L)\\sin\\theta - b\\dot{\\theta}$ (critical at $b_{\\text{crit}} = 2\\sqrt{g/L}$).")
+        st.latex(r"\ddot{\theta} = -\frac{g}{L}\sin\theta - b\dot{\theta}, \qquad b_{\text{crit}} = 2\sqrt{\frac{g}{L}}")
 
 with section("Simulation time", "Input",
              "How long the simulation runs. Use at least two periods to measure the period.",
@@ -180,19 +180,17 @@ with section("Simulation time", "Input",
                          HELP_TEND)
 
 with section("Plot settings", "Input",
-             "Choose which plots and tables are drawn, then press Apply plot settings.",
+             "Choose which plots and tables are drawn (updates immediately).",
              expanded=True):
-    with st.form("plots_form"):
-        c_a, c_b, c_c, c_d = st.columns(4)
-        show_moments = c_a.checkbox("Four-moment diagrams", value=True, key="pl_moments",
-                                    help="Pendulum drawn at t = 0, T/4, T/2 and 3T/4.")
-        show_table = c_b.checkbox("Moments table", value=True, key="pl_table",
-                                  help="The angle, time and speed at each of the four moments.")
-        show_energy = c_c.checkbox("Angle and energy plots", value=True, key="pl_energy",
-                                   help="Angle and energy against time.")
-        show_curve = c_d.checkbox("Period against amplitude", value=True, key="pl_curve",
-                                  help="How the period grows with the starting angle.")
-        st.form_submit_button("Apply plot settings", type="primary", width="stretch")
+    c_a, c_b, c_c, c_d = st.columns(4)
+    show_moments = c_a.checkbox("Four-moment diagrams", value=True, key="pl_moments",
+                                help="Pendulum drawn at t = 0, T/4, T/2 and 3T/4.")
+    show_table = c_b.checkbox("Moments table", value=True, key="pl_table",
+                              help="The angle, time and tangential velocity at each of the four moments.")
+    show_energy = c_c.checkbox("Angle and energy plots", value=True, key="pl_energy",
+                               help="Angle and energy against time.")
+    show_curve = c_d.checkbox("Period against amplitude", value=True, key="pl_curve",
+                              help="How the period grows with the starting angle.")
 
 # Initial state preview (t = 0) beside inputs
 if L > 0 and g_mult > 0 and theta0 > 0:
@@ -436,7 +434,7 @@ with _tab_0:
                 th_m, om_m = state_at(tm)
                 rows.append((lab, [f"{tm:.3f}", f"{float(np.degrees(th_m)):.2f}",
                                    f"{float(L * om_m):.3f}"], False))
-            st.markdown(results_table(["Moment", "Time (s)", "Angle (deg)", "Speed (m/s)"], rows),
+            st.markdown(results_table(["Moment", "Time (s)", "Angle (deg)", "Tangential velocity (m/s)"], rows),
                         unsafe_allow_html=True)
         else:
             off_msg("Moments table")

@@ -15,7 +15,7 @@ st.set_page_config(page_title="Heat conduction through a wall", layout="wide")
 C_HOT = "#DC2626"
 C_COLD = "#2563EB"
 
-top_l, top_r = st.columns([5, 1])
+top_l, top_r = st.columns([4.2, 1.1])
 with top_r:
     theme_toggle(key='heat_theme_toggle')
 p = get_palette()
@@ -162,17 +162,15 @@ with section("Face temperatures", "Input",
                               0.5, "%.1f", HELP_TC)
 
 with section("Plot settings", "Input",
-             "Choose which diagrams and tables are drawn, then press Apply plot settings.",
+             "Choose which diagrams and tables are drawn (updates immediately).",
              expanded=True):
-    with st.form("heat_plots_form"):
-        p1, p2, p3 = st.columns(3)
-        show_wall = p1.checkbox("Wall diagram", value=True, key="pl_wall",
-                                help="The wall drawn to scale with the heat-flow arrows.")
-        show_profile = p2.checkbox("Temperature profile", value=True, key="pl_profile",
-                                   help="Temperature against distance through the wall.")
-        show_table = p3.checkbox("Results table", value=True, key="pl_table",
-                                 help="All the numbers of the run in one table.")
-        st.form_submit_button("Apply plot settings", type="primary", width="stretch")
+    p1, p2, p3 = st.columns(3)
+    show_wall = p1.checkbox("Wall diagram", value=True, key="pl_wall",
+                            help="The wall drawn to scale with the heat-flow arrows.")
+    show_profile = p2.checkbox("Temperature profile", value=True, key="pl_profile",
+                               help="Temperature against distance through the wall.")
+    show_table = p3.checkbox("Results table", value=True, key="pl_table",
+                             help="All the numbers of the run in one table.")
 
 # Wall preview (beside inputs)
 k = MATERIALS[material] if MATERIALS[material] is not None else k_custom

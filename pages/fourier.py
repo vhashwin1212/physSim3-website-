@@ -98,7 +98,7 @@ def complex_coeffs(shape, T, N, A_high, A_low, segs):
 # ----------------------------------------------------------------
 # Header & Theme
 # ----------------------------------------------------------------
-top_l, top_r = st.columns([5, 1], vertical_alignment="center")
+top_l, top_r = st.columns([4.2, 1.1], vertical_alignment="center")
 with top_r:
     theme_toggle(key="fourier_theme_toggle")
 
@@ -226,7 +226,7 @@ a_v = a_n[1:]
 b_v = b_n[1:]
 C = np.sqrt(a_v**2 + b_v**2)
 phi = np.arctan2(b_v, a_v)
-phi_deg = np.degrees(phi)
+phi_deg = np.where(C > 1e-6, np.degrees(phi), 0.0)
 peak_C = float(C.max()) if C.size else 0.0
 best_idx = int(np.argmax(C)) if C.size else 0
 largest_n = int(n_axis[best_idx]) if C.size else 0
@@ -306,11 +306,11 @@ st.write("")
 # 4. Tabbed Detailed Analysis (All original content preserved)
 # ----------------------------------------------------------------
 tab_spec, tab_coeff, tab_conv, tab_complex, tab_eq = st.tabs([
-    "🟠 Amplitude & Phase Spectrum",
-    "🟢 Harmonic Coefficients",
-    "🔵 Convergence & Error",
-    "🟣 Complex Exponential Form",
-    "⚪ Derivations & Equations",
+    "🟠 Spectrum",
+    "🟢 Coefficients",
+    "🔵 Convergence",
+    "🟣 Complex Form",
+    "⚪ Derivations",
 ])
 
 with tab_spec:

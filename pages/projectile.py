@@ -39,7 +39,7 @@ EXTRA_CSS = """
 }
 </style>
 """
-top_l, top_r = st.columns([5, 1])
+top_l, top_r = st.columns([4.2, 1.1])
 with top_r:
     theme_toggle(key='proj_theme_toggle')
 p = get_palette()
@@ -507,9 +507,7 @@ def plot_critical(basic, quad, v0, w, k, c_q):
 # ------------------------------------------------------------------
 with top_l:
     page_header("Projectile Lab", "Simulate bouncing projectiles with no drag, linear drag, quadratic drag, and wind.", topic="Mechanics", difficulty="Beginner")
-st.caption("Bouncing projectiles with no drag, linear drag, quadratic drag and wind. "
-           "Units: speed m/s · angle degrees · gravity m/s² · linear drag 1/s · "
-           "quadratic drag 1/m · wind m/s · distance m · time s.")
+st.caption("Units: speed m/s · angle degrees · gravity m/s² · linear drag 1/s · quadratic drag 1/m · wind m/s · distance m · time s.")
 
 
 # ------------------------------------------------------------------
@@ -566,22 +564,20 @@ with section("Drag and wind", "Input",
                          "%.2f", HELP_W)
 
 with section("Plot settings", "Input",
-             "Choose which tables and plots are drawn, then press Apply plot settings.",
+             "Choose which tables and plots are drawn (updates immediately).",
              expanded=True):
-    with st.form("proj_plots_form"):
-        o1, o2, o3, o4 = st.columns(4)
-        show_w = o1.checkbox("Trajectories with wind", value=True, key="p_show_w",
-                             help="The three models drawn with the current wind.")
-        show_nw = o2.checkbox("Trajectories without wind", value=True, key="p_show_nw",
-                              help="The same runs with w = 0, for comparison.")
-        show_tab = o3.checkbox("Results table", value=True, key="p_show_tab",
-                               help="Range, bounces and first-flight numbers per model.")
-        show_scan = o4.checkbox("Angle scan (slow)", value=False, key="p_show_scan",
-                                help="Scan many launch angles to find the best one.")
-        scan_step = st.radio("Angle step for the scan", ["1°", "0.5°"],
-                             horizontal=True, key="p_step",
-                             help="Smaller step is more accurate but slower.")
-        st.form_submit_button("Apply plot settings", type="primary", width="stretch")
+    o1, o2, o3, o4 = st.columns(4)
+    show_w = o1.checkbox("Trajectories with wind", value=True, key="p_show_w",
+                         help="The three models drawn with the current wind.")
+    show_nw = o2.checkbox("Trajectories without wind", value=True, key="p_show_nw",
+                          help="The same runs with w = 0, for comparison.")
+    show_tab = o3.checkbox("Results table", value=True, key="p_show_tab",
+                           help="Range, bounces and first-flight numbers per model.")
+    show_scan = o4.checkbox("Angle scan (slow)", value=False, key="p_show_scan",
+                            help="Scan many launch angles to find the best one.")
+    scan_step = st.radio("Angle step for the scan", ["1°", "0.5°"],
+                         horizontal=True, key="p_step",
+                         help="Smaller step is more accurate but slower.")
 
 # ------------------------------------------------------------------
 # Current run
@@ -630,7 +626,8 @@ with section("Summary cards", "Essential",
     _best_ang = _auto_scan["ang_r_d"] if k >= EPS else _auto_scan["ang_r_nd"]
     _best_rng = _auto_scan["val_r_d"] if k >= EPS else _auto_scan["val_r_nd"]
     _ba1, _ba2 = st.columns(2)
-    _ba1.metric("Best launch angle (linear/no-drag)", f"{_best_ang:.1f}°", help="Angle maximizing total range for current speed, drag, and wind.")
+    _drag_lbl = f"linear drag (k = {k:g}/s)" if k >= EPS else "no drag"
+    _ba1.metric(f"Best launch angle ({_drag_lbl})", f"{_best_ang:.1f}°", help="Angle maximizing total range for the active linear/no-drag model (use the Angle Scan tab for quadratic drag).")
     _ba2.metric("Max possible range at best angle", f"{_best_rng:.2f} m")
     st.caption("Total range is the distance until the ball stops. Flight time, apex and "
                "impact speed refer to the first flight, from launch to first landing.")
