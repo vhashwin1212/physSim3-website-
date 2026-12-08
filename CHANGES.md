@@ -222,3 +222,44 @@ sidebar item highlight, and regular buttons. Verified in a real browser:
 dark → light → dark round-trip with 0 exceptions and correct palettes in both
 directions. Note: the `data_editor` tables (collisions balls, vdW) still follow
 the global dark theme — a cosmetic remnant in light mode, harmless.
+
+## 3. Dark/light toggle did not switch on some pages (fixed same day)
+Root cause: `Home.py`, `pendulum.py`, `fourier.py` and `van_der_Waals_gas.py`
+read the palette near the top of the script, BEFORE the theme-toggle widget
+rendered further down, so on the click-rerun the freshly selected mode was not
+yet visible to those reads — the UI lagged one rerun behind (appearing stuck),
+and each page kept its own toggle key so pages could also disagree.
+Fix (central, in `lib/ui.py`): the toggle now uses one shared widget key
+(`ps_theme_widget`) on every page, and `get_theme()` reads that widget's
+session-state entry directly — Streamlit writes the clicked value into session
+state before the script reruns, so every page observes the new mode instantly,
+and the choice persists across page navigation. Verified in a real browser:
+toggle on Home → all 6 pages load light with 0 exceptions → toggle back →
+dark restored; regression suite still 20/20 PASS.
+
+## 4. New light theme + Home fixes (second revision, same day)
+### Light theme redesigned to the classic engineering look
+`lib/ui.py` light palette rebuilt: pure white background, white cards with a
+soft shadow (`0 1px 6px rgba(15,23,42,0.06)`), slate `#1E293B` headings,
+`#2563EB` blue accents, and the signature dark-slate table header with white
+text (`.res-table th`). Badges in light mode regained the saturated original
+colours (gold Input, red Essential, orange Important, blue Core, green
+Supporting, purple Advanced). Widget surfaces fully restyled in light mode:
+white inputs/expander bars, white sidebar with blue active highlight, blue
+primary buttons, white secondary buttons.
+### Home page filter widget replaced
+`st.segmented_control` paints its unselected pills with the global dark theme
+colour, which cannot be fixed by CSS in light mode (selected state is not
+CSS-distinguishable). Replaced with a horizontal `st.radio` filter and
+`:has()`-scoped CSS so the selected option shows a blue dot in light mode and
+the native look in dark mode.
+### Home bugs fixed and lost content restored
+- Removed deprecated `use_container_width=True` (last remaining occurrence).
+- Featured simulation corrected back to **Van der Waals Gas** (blue
+  "flagship" button) — it had drifted to Fourier.
+- Restored content that had been dropped in the rework: the quick-facts stat
+  row (6 simulation pages / 6 max balls / 3 drag models / 50 max harmonics),
+  the "Choose a simulation" heading + caption, "Speed tips" and "Limits of the
+  models" in the how-to expander, and the closing sidebar hint.
+Verified: regression 20/20 PASS; real-browser pass over Home + all 6 pages in
+light mode with 0 exceptions; dark mode re-checked visually and unchanged.
