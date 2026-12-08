@@ -280,9 +280,22 @@ def _build_css(p: dict[str, str]) -> str:
         stroke: {sidebar_btn_fg} !important;
         opacity: 1 !important;
     }}
-    [data-testid="stSidebarNavLink"] span {{
-        text-transform: capitalize;
+    [data-testid="stSidebarNav"] a,
+    [data-testid="stSidebarNav"] span,
+    [data-testid="stSidebarNavItems"] a,
+    [data-testid="stSidebarNavItems"] span,
+    [data-testid="stSidebarNavLink"],
+    [data-testid="stSidebarNavLink"] * {{
+        text-transform: capitalize !important;
     }}
+    [data-testid="stSidebarNavLink"][href*="van_der_Waals"] span {{
+        text-transform: none !important;
+        display: inline-block;
+    }}
+    [data-testid="stSidebarNavLink"][href*="van_der_Waals"] span::first-letter {{
+        text-transform: uppercase !important;
+    }}
+    footer {{visibility: hidden;}}
     .block-container {{
         padding-top: 4.0rem;
         padding-bottom: 2.5rem;
@@ -473,7 +486,7 @@ def section(title: str, level: str, desc: str, expanded: bool = False):
         f"<div class='sec-brief'>{desc}</div></div>",
         unsafe_allow_html=True,
     )
-    return st.expander(f"Open: {title}", expanded=expanded)
+    return st.expander("View", expanded=expanded)
 
 
 def results_table(headers, rows) -> str:
@@ -585,15 +598,6 @@ def synced_input(label, key, lo, hi, default, step, fmt_str, help_text) -> float
 def render_footer(last_updated: str = "December 2026") -> None:
     """Bottom footer disabled for a clean finish."""
     return None
-    
-    st.markdown(
-        '<div class="ps-footer">'
-        '<div><strong>PhysSim</strong> &middot; Interactive Physics Simulations</div>'
-        '<div><a href="https://github.com/vhashwin1212/projectile-sim" target="_blank" rel="noopener">GitHub Repository</a>'
-        f' &middot; <span>Last updated: {last_updated}</span></div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
 
 
 def style_legend(ax, **kwargs):

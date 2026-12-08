@@ -387,7 +387,7 @@ _tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['🔴 Four-Moment Snapshots', 
 with _tab_0:
     with section("1. Pendulum at four moments", "Essential",
                  "The bob drawn at t = 0, T/4, T/2 and 3T/4, with the angle and the velocity arrow "
-                 "at each moment.", expanded=False):
+                 "at each moment.", expanded=True):
         st.markdown(
             "The four diagrams show one full cycle. The red arc is the angle from the vertical, and "
             "the green arrow is the bob's velocity, tangent to the path. Its length is proportional "

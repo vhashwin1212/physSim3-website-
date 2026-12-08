@@ -475,11 +475,12 @@ with section("Key equations", "Core",
              "constants and reduced variables."):
     st.latex(r"\left(P+\frac{a}{V_m^2}\right)(V_m-b)=RT \qquad\text{(van der Waals equation, per mole)}")
     st.latex(r"P V_m^3-(Pb+RT)V_m^2+aV_m-ab=0 \qquad\text{(cubic in } V_m\text{)}")
-    st.latex(r"T_c=\frac{8a}{27Rb},\qquad P_c=\frac{a}{27b^2},\qquad V_c=3b,\qquad Z_c=\frac{3}{8}")
-    st.latex(r"T_r=\frac{T}{T_c},\qquad P_r=\frac{P}{P_c},\qquad V_r=\frac{V_m}{V_c}")
-    st.latex(r"P_r=\frac{8T_r}{3V_r-1}-\frac{3}{V_r^2}")
-    st.latex(r"Z=\frac{PV_m}{RT}=\frac{3}{8}\,\frac{P_rV_r}{T_r}")
-    st.latex(r"V=nV_m \qquad\text{(total volume)},\qquad x=\frac{V_m-V_l}{V_g-V_l}\quad\text{(quality)}")
+    st.latex(r"T_c = \frac{8a}{27Rb}, \quad P_c = \frac{a}{27b^2}, \quad V_c = 3b, \quad Z_c = \frac{3}{8}")
+    st.latex(r"T_r = \frac{T}{T_c}, \quad P_r = \frac{P}{P_c}, \quad V_r = \frac{V_m}{V_c}")
+    st.latex(r"P_r = \frac{8T_r}{3V_r - 1} - \frac{3}{V_r^2}")
+    st.latex(r"Z = \frac{PV_m}{RT} = \frac{3}{8}\frac{P_r V_r}{T_r}")
+    st.latex(r"V = n V_m")
+    st.latex(r"x = \frac{V_m - V_l}{V_g - V_l}")
 
 # ----------------------------------------------------------------
 # ANALYSIS SECTIONS (21 in total, all closed by default)
@@ -491,7 +492,7 @@ _tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['🔴 Phase & Maxwell (1–5)'
 with _tab_0:
     with section("1. Ideal gas vs real gas", "Core",
                  "Compares the van der Waals isotherm with the ideal-gas curve, and shows how the "
-                 "compressibility factor Z departs from 1."):
+                 "compressibility factor Z departs from 1.", expanded=True):
         st.markdown(
             "An ideal gas has no molecular volume and no attraction. At **high volume** the real gas "
             "is close to ideal. At **small volume** the excluded volume makes the real gas harder to "

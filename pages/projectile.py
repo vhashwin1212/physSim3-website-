@@ -643,7 +643,7 @@ with _tab_0:
     with section("2. Trajectories with wind", "Essential",
                  "All active drag models drawn with the current wind. Squares mark where each "
                  "ball finally stops; the legend shows each model's bounce count and range.",
-                 expanded=False):
+                 expanded=True):
         if show_w:
             with st.container(border=True):
                 fig = plot_trajectories(res_w, f"With wind (w = {w:g} m/s)",

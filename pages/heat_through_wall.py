@@ -242,26 +242,13 @@ st.divider()
 _tab_0, _tab_1, _tab_2, _tab_3 = st.tabs(['🔴 Wall & Profile', '🔵 Results Table', '🔵 Energy & FD Checks', '⚪ Derivations & Equations'])
 
 with _tab_0:
-    with section("1. Wall diagram", "Essential",
-                 "The wall drawn to its true thickness, shaded from the hot colour to the "
-                 "cold colour, with arrows showing the direction and magnitude of the heat "
-                 "flow.", expanded=False):
-        if show_wall:
-            with st.container(border=True):
-                fig, ax = plt.subplots(figsize=(10, 4.2), dpi=120)
-                draw_wall(ax, L, T_hot, T_cold, q)
-                fig.tight_layout()
-                show(fig)
-            st.caption("The arrows all have the same length because in steady state the "
-                       "heat flow is the same at every cross-section of the wall.")
-        else:
-            off_msg("Wall diagram")
+
 
     # ---- 2 ------------------------------------------------------------
     with section("2. Temperature profile", "Important",
                  "Temperature against distance through the wall: a straight line, because "
                  "the conductivity is constant and no heat is generated inside.",
-                 expanded=False):
+                 expanded=True):
         if show_profile:
             with st.container(border=True):
                 fig, ax = plt.subplots(figsize=(9, 4.2), dpi=120)

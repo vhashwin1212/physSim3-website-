@@ -1145,7 +1145,7 @@ with _tab_0:
     with section("1. Start, inspect and end diagrams", "Essential",
                  "Arrow = direction and length (longer = faster). Label = speed in m/s. Dotted "
                  "lines = paths. × = impacts. Move the inspect-time slider to see any moment, "
-                 "or switch to the centre-of-mass frame.", expanded=False):
+                 "or switch to the centre-of-mass frame.", expanded=True):
         if not show_diagrams:
             off_msg("Scene diagrams")
         elif sim is None:
