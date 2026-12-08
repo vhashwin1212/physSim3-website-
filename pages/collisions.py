@@ -1110,6 +1110,9 @@ if sim is not None:
 
 st.divider()
 
+FIG_1D = (10, 3.8)
+FIG_2D = (7.5, 7.5)
+
 _tab_0, _tab_1, _tab_2, _tab_3, _tab_4 = st.tabs(['Scene Diagrams', 'Results Table', 'Collision Log & CSV', 'Motion Graphs', 'Derivations & Equations'])
 
 with _tab_0:
