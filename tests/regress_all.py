@@ -195,7 +195,6 @@ for b in at.button:
 at.run()
 ok &= report("vdW apply plot settings", at)
 
-print("\nALL PASS" if ok else "\nSOME FAILED")
 # ---- waves: new features and physics assertions ----
 def _metric_num(at, label):
     for m in at.metric:
@@ -277,4 +276,6 @@ for c in at.checkbox:
         c.check()
 at.run()
 ok &= report("waves beats on", at)
+
+print("\nALL PASS" if ok else "\nSOME FAILED")
 sys.exit(0 if ok else 1)
