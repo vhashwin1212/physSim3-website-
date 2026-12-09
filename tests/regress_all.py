@@ -196,4 +196,85 @@ at.run()
 ok &= report("vdW apply plot settings", at)
 
 print("\nALL PASS" if ok else "\nSOME FAILED")
+# ---- waves: new features and physics assertions ----
+def _metric_num(at, label):
+    for m in at.metric:
+        if m.label == label:
+            try:
+                return float(str(m.value).split()[0].replace(",", ""))
+            except ValueError:
+                return None
+    return None
+
+
+def _preset(at, name):
+    for sb in at.selectbox:
+        if sb.key == "w_preset":
+            sb.select(name)
+    at.run()
+
+
+at = AppTest.from_file(str(BASE / "pages" / "waves.py"), default_timeout=300)
+at.run()
+ok &= report("waves default (new layout)", at)
+
+_preset(at, "Open–open air pipe, 220 Hz")
+ok &= report("waves preset open-open", at)
+f_oo = _metric_num(at, "Mode frequency f_n (Hz)")
+if f_oo is None or abs(f_oo - 220.0) > 0.5:
+    print(f"FAIL waves open-open: expected f_n = v/2L = 220 Hz, got {f_oo}")
+    ok = False
+else:
+    print(f"PASS waves open-open physics: f_n = {f_oo:.2f} Hz (v/2L)")
+
+_preset(at, "Air pipe 440 Hz, closed–open")
+ok &= report("waves preset closed-open", at)
+f_co = _metric_num(at, "Mode frequency f_n (Hz)")
+if f_co is None or abs(f_co - 440.0) > 0.5:
+    print(f"FAIL waves closed-open: expected f_n = v/4L = 440 Hz, got {f_co}")
+    ok = False
+else:
+    print(f"PASS waves closed-open physics: f_n = {f_co:.2f} Hz (v/4L)")
+
+_preset(at, "Free-end string (ring on pole)")
+ok &= report("waves preset free end", at)
+f_fr = _metric_num(at, "Mode frequency f_n (Hz)")
+if f_fr is None or abs(f_fr - 55.19) > 0.1:
+    print(f"FAIL waves free end: expected f_n = v/4L = 55.19 Hz, got {f_fr}")
+    ok = False
+else:
+    print(f"PASS waves free-end physics: f_n = {f_fr:.2f} Hz (v/4L)")
+
+_preset(at, "Stiff wire (dispersive)")
+ok &= report("waves preset dispersive", at)
+
+_preset(at, "Impedance step: heavy to light rope")
+ok &= report("waves preset impedance step", at)
+
+_preset(at, "Sound in water, 500 Hz (closed–closed)")
+ok &= report("waves preset water", at)
+
+for b in at.button:
+    if b.key == "w_reset":
+        b.click()
+at.run()
+ok &= report("waves reset to custom", at)
+
+for n_i in at.number_input:
+    if n_i.key == "w_x_num":
+        n_i.set_value(4.0)
+at.run()
+ok &= report("waves probe beyond L", at)
+
+for n_i in at.number_input:
+    if n_i.key == "w_damp_num":
+        n_i.set_value(0.0)
+at.run()
+ok &= report("waves damping off", at)
+
+for c in at.checkbox:
+    if c.key == "w_f2_on":
+        c.check()
+at.run()
+ok &= report("waves beats on", at)
 sys.exit(0 if ok else 1)
