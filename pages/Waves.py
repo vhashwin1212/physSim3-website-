@@ -1,4 +1,4 @@
-"""Waves on a string: travelling waves, standing modes, superposition, power and energy transport."""
+"""Waves: transverse waves on a string and longitudinal sound waves, with standing modes, beats, power and a probe point."""
 
 from __future__ import annotations
 
@@ -11,59 +11,80 @@ import numpy as np
 import matplotlib.pyplot as plt
 import streamlit as st
 from lib.ui import (
-    apply_css,
-    check_mark,
-    fmt,
-    get_palette,
-    off_msg,
-    page_header,
-    render_footer,
-    results_table,
-    section,
-    show,
-    style_ax,
-    style_legend,
-    synced_input,
-    theme_toggle,
-    trap,
+    apply_css, check_mark, fmt, get_palette, off_msg, page_header, render_footer,
+    results_table, section, show, style_ax, style_legend, synced_input, theme_toggle, trap,
 )
 
-st.set_page_config(page_title="Waves on a String — PhysSim", layout="wide")
+st.set_page_config(page_title="Waves — PhysSim", layout="wide")
 
-HELP_T = "Tension T (N) in the string. Wave speed rises with the square root of T."
-HELP_MU = "Linear density μ (kg/m), the mass per unit length. Heavier strings carry slower waves."
-HELP_L = "String length L (m) between two fixed ends. It sets the standing-wave frequencies."
-HELP_A = "Amplitude A (m): the largest displacement of a travelling wave. Power scales with A²."
+TRANS = "Transverse (string)"
+LONG = "Longitudinal (medium / sound)"
+BC_CC = "Closed–closed"
+BC_CO = "Closed–open"
+DIR_R = "Right (+x)"
+DIR_L = "Left (−x)"
+TYPE_LABEL = {"T": TRANS, "L": LONG}
+
+HELP_T = "Tension T (N) in the string. Transverse wave speed v = √(T/μ) rises with √T."
+HELP_MU = "Linear density μ (kg/m) of the string. Heavier strings carry slower waves."
+HELP_B = ("Bulk modulus B (kPa): how hard the medium resists compression. "
+          "Air ≈ 142 kPa, water ≈ 2.2 × 10⁶ kPa.")
+HELP_RHO = "Density ρ (kg/m³) of the medium. Longitudinal speed v = √(B/ρ). Air ≈ 1.2, water ≈ 1000."
+HELP_S = ("Tube cross-section area S (m²). Power equals intensity times S, "
+          "so the area converts intensity (W/m²) into power (W).")
+HELP_L = "Length L (m) between the two ends. It sets the standing-wave frequencies."
+HELP_A = ("Amplitude A (m): the largest displacement. Power scales with A². "
+          "Sound amplitudes are tiny, often about 10⁻⁶ m.")
 HELP_F = "Frequency f (Hz) of the travelling wave. Its wavelength is λ = v/f."
-HELP_PHI = "Initial phase φ (degrees) of the travelling wave at x = 0, t = 0."
-HELP_DPHI = "Phase difference between two identical travelling waves. 0° = in step, 180° = cancel."
-HELP_N = "Standing-wave mode number n. Mode n has n antinodes and n − 1 interior nodes."
-HELP_TF = "Where in one period the snapshots are taken: 0 = start, 0.25 = a quarter period later."
+HELP_PHI = "Initial phase φ (°) of the first wave at x = 0, t = 0."
+HELP_DPHI = ("Phase difference between the two waves in the superposition. "
+             "0° = in step (reinforce), 180° = out of step (cancel).")
+HELP_F2 = ("Second frequency f₂ (Hz). Two close frequencies make beats at |f₁ − f₂|, "
+           "and the beat packet moves at the group velocity.")
+HELP_N = ("Mode number n. Closed–closed: n antinodes. Closed–open: n antinodes, the last one at the open end.")
+HELP_BC = ("Boundary condition for standing modes. Applies to longitudinal waves only: "
+           "a string is always fixed at both ends.")
+HELP_TF = "Snapshot time as a fraction of one period: 0 = start, 0.25 = a quarter period later."
+HELP_X = "Probe position x (m). A vertical marker shows it on every plot, and the probe table reports the local values."
 
 C_WAVE = "#2563EB"
 C_SECOND = "#EA580C"
 C_NODE = "#DC2626"
 C_AN = "#16A34A"
+C_PROBE = "#7C3AED"
+C_BLUE = "#2563EB"
 MODE_COLORS = ["#2563EB", "#EA580C", "#16A34A", "#9333EA", "#0891B2", "#DB2777"]
 
-# Preset waves. "desc" is shown beside the inputs.
 PRESETS = {
     "Custom (use the boxes)": None,
-    "Guitar string, low E (fundamental)": dict(
-        T=60.0, mu=0.005, L=0.65, A=0.003, f=82.4, n=1, dphi=90.0, direction="Right (+x)",
-        desc="A 65 cm string tuned near 82 Hz. Its fundamental standing mode is set by v/2L."),
-    "Slow travelling pulse train": dict(
-        T=20.0, mu=0.02, L=2.0, A=0.05, f=2.0, n=1, dphi=90.0, direction="Left (−x)",
-        desc="A slow, large-amplitude wave moving left. Easy to follow on the snapshot."),
-    "Third harmonic (standing)": dict(
-        T=40.0, mu=0.010, L=1.0, A=0.02, f=50.0, n=3, dphi=90.0, direction="Right (+x)",
-        desc="Mode 3 has three antinodes and two interior nodes. Good for the node labels."),
-    "Two waves in step (constructive)": dict(
-        T=40.0, mu=0.010, L=1.0, A=0.02, f=50.0, n=2, dphi=0.0, direction="Right (+x)",
-        desc="Δφ = 0°, so the two waves add to twice the single amplitude."),
-    "Two waves out of step (cancel)": dict(
-        T=40.0, mu=0.010, L=1.0, A=0.02, f=50.0, n=2, dphi=180.0, direction="Right (+x)",
-        desc="Δφ = 180°, so the two waves cancel and the sum is zero everywhere."),
+    "Guitar A string, 110 Hz": dict(
+        type="T", T=70.0, mu=0.0034, L=0.65, A=0.002, f=110.0, n=1, bc=BC_CC,
+        dphi=90.0, f2=None, direction=DIR_R,
+        desc="A 65 cm steel string. Its fundamental v/2L is about 110 Hz, with v ≈ 143 m/s."),
+    "Heavy rope, low tension": dict(
+        type="T", T=10.0, mu=0.5, L=3.0, A=0.1, f=1.0, n=1, bc=BC_CC,
+        dphi=90.0, f2=None, direction=DIR_L,
+        desc="A heavy rope (0.5 kg/m) under 10 N. The speed is only about 4.5 m/s, so you can follow the pulse."),
+    "Constructive, Δφ = 0°": dict(
+        type="T", T=70.0, mu=0.0034, L=0.65, A=0.002, f=110.0, n=2, bc=BC_CC,
+        dphi=0.0, f2=None, direction=DIR_R,
+        desc="Two identical waves in step. Their amplitudes add, so the sum reaches 2A."),
+    "Destructive, Δφ = 180°": dict(
+        type="T", T=70.0, mu=0.0034, L=0.65, A=0.002, f=110.0, n=2, bc=BC_CC,
+        dphi=180.0, f2=None, direction=DIR_R,
+        desc="Two identical waves half a cycle apart. They cancel, so the sum is zero everywhere."),
+    "Beats: 110 Hz with 112 Hz": dict(
+        type="T", T=70.0, mu=0.0034, L=0.65, A=0.002, f=110.0, n=1, bc=BC_CC,
+        dphi=0.0, f2=112.0, direction=DIR_R,
+        desc="Two close frequencies. The sum swells and fades at the beat frequency of 2 Hz."),
+    "Sound in air, 440 Hz pipe (closed–open)": dict(
+        type="L", B=141.8, rho=1.204, S=0.01, L=0.195, A=1e-6, f=440.0, n=1, bc=BC_CO,
+        dphi=90.0, f2=None, direction=DIR_R,
+        desc="Air at 20 °C in a 19.5 cm pipe, closed at one end. The fundamental v/4L is about 440 Hz."),
+    "Sound in water, 500 Hz (closed–closed)": dict(
+        type="L", B=2200000.0, rho=1000.0, S=0.01, L=1.5, A=1e-6, f=500.0, n=1, bc=BC_CC,
+        dphi=90.0, f2=None, direction=DIR_R,
+        desc="Sound in water (v ≈ 1480 m/s) in a 1.5 m column with both ends closed."),
 }
 
 top_l, top_r = st.columns([5, 1], vertical_alignment="center")
@@ -90,56 +111,85 @@ plt.rcParams.update({
 
 
 # ----------------------------------------------------------------
-# Physics. String: tension T [N], linear density mu [kg/m].
+# Physics, written once for both wave types.
+#   u     = displacement (y for a string, ξ for sound)
+#   K     = restoring modulus: tension T (N) or bulk modulus B (Pa)
+#   S     = area (1 for a string)
+#   lin   = mass per unit length: μ (string) or ρS (tube)
+# Transverse: u = A sin θ.   Longitudinal: u = A cos θ.
 # ----------------------------------------------------------------
-def travelling(x, t, A, k, w, phi, d):
-    """y = A sin(kx − d·ωt + φ). d = +1 moves right, d = −1 moves left."""
-    return A * np.sin(k * x - d * w * t + phi)
+def gfun(th, is_long):
+    """Shape function: sin for a transverse wave, cos for a longitudinal wave."""
+    return np.cos(th) if is_long else np.sin(th)
 
 
-def travelling_power(x, t, T_ten, A, k, w, phi, d):
-    """Instantaneous power P = −T ∂y/∂x ∂y/∂t = d·T·A²·k·ω·cos²(kx − dωt + φ) [W]."""
+def gprime(th, is_long):
+    return -np.sin(th) if is_long else np.cos(th)
+
+
+def trav_fields(x, t, A, k, w, phi, d, is_long):
+    """Displacement u, particle velocity u_t and spatial derivative u_x of one travelling wave."""
     th = k * x - d * w * t + phi
-    return d * T_ten * A**2 * k * w * np.cos(th) ** 2
+    u = A * gfun(th, is_long)
+    ut = -d * w * A * gprime(th, is_long)
+    ux = k * A * gprime(th, is_long)
+    return u, ut, ux
 
 
-def standing(x, t, A, L, n, w_n):
-    """Fixed-end standing mode: y = 2A sin(nπx/L) cos(ω_n t)."""
-    return 2.0 * A * np.sin(n * np.pi * x / L) * np.cos(w_n * t)
+def sec_field(ux, K, is_long):
+    """Secondary field: slope ∂y/∂x for a string, or pressure ΔP = −B ∂ξ/∂x for sound."""
+    return -K * ux if is_long else ux
 
 
-def standing_power(x, t, T_ten, A, L, n, w_n):
-    """Instantaneous power of the standing mode: P = T·A²·(nπ/L)·ω_n·sin(2nπx/L)·sin(2ω_n t) [W]."""
-    return T_ten * A**2 * (n * np.pi / L) * w_n * np.sin(2.0 * n * np.pi * x / L) * np.sin(2.0 * w_n * t)
+def stand_fields(x, t, A, kn, wn):
+    """Standing mode u = 2A sin(k_n x) cos(ω_n t), with its derivatives."""
+    u = 2.0 * A * np.sin(kn * x) * np.cos(wn * t)
+    ut = -2.0 * A * wn * np.sin(kn * x) * np.sin(wn * t)
+    ux = 2.0 * A * kn * np.cos(kn * x) * np.cos(wn * t)
+    return u, ut, ux
 
 
-def standing_energy(x, t, A, L, n, w_n, T_ten, mu):
-    """Kinetic and potential energy of the standing mode at time t [J]."""
-    y_t = -2.0 * A * w_n * np.sin(n * np.pi * x / L) * np.sin(w_n * t)
-    y_x = 2.0 * A * (n * np.pi / L) * np.cos(n * np.pi * x / L) * np.cos(w_n * t)
-    KE = 0.5 * mu * trap(y_t**2, x)
-    PE = 0.5 * T_ten * trap(y_x**2, x)
-    return KE, PE
+def energy_standing(x, t, A, kn, wn, lin, Kt):
+    """Kinetic and potential energy of the standing mode at time t."""
+    _, ut, ux = stand_fields(x, t, A, kn, wn)
+    return 0.5 * lin * trap(ut**2, x), 0.5 * Kt * trap(ux**2, x)
 
 
 def cumulative(y, t):
-    """Running integral of y over t, starting at 0 (trapezoidal)."""
     return np.concatenate([[0.0], np.cumsum(0.5 * (y[1:] + y[:-1]) * np.diff(t))])
 
 
+def nodes_antinodes(kn, L):
+    """Displacement nodes and antinodes of sin(k_n x) on 0 ≤ x ≤ L."""
+    half = np.pi / kn
+    nodes = np.arange(0.0, L + 1e-9, half)
+    nodes = nodes[nodes <= L + 1e-9]
+    antis = (np.arange(0, 500) + 0.5) * half
+    antis = antis[antis <= L + 1e-9]
+    return nodes, antis
+
+
 # ----------------------------------------------------------------
-# Preset callback: writes both halves of each synced pair.
-# Runs before the widgets are created, so the writes are allowed.
+# Preset callback: writes both halves of each synced pair and the
+# radio/checkbox keys. Runs before the widgets are created.
 # ----------------------------------------------------------------
 def apply_preset():
     pr = PRESETS.get(st.session_state["w_preset"])
     if pr is None:
         return
-    for ui_key, data_key in [("w_T", "T"), ("w_mu", "mu"), ("w_L", "L"), ("w_A", "A"),
-                             ("w_f", "f"), ("w_n", "n"), ("w_dphi", "dphi")]:
-        st.session_state[f"{ui_key}_num"] = float(pr[data_key])
-        st.session_state[f"{ui_key}_sl"] = float(pr[data_key])
+    for ui_key, data_key in [("w_T", "T"), ("w_mu", "mu"), ("w_B", "B"), ("w_rho", "rho"),
+                             ("w_S", "S"), ("w_L", "L"), ("w_A", "A"), ("w_f", "f"),
+                             ("w_n", "n"), ("w_dphi", "dphi")]:
+        if data_key in pr:
+            st.session_state[f"{ui_key}_num"] = float(pr[data_key])
+            st.session_state[f"{ui_key}_sl"] = float(pr[data_key])
+    st.session_state["w_type"] = TYPE_LABEL[pr["type"]]
     st.session_state["w_dir"] = pr["direction"]
+    st.session_state["w_bc"] = pr["bc"]
+    st.session_state["w_f2_on"] = pr["f2"] is not None
+    if pr["f2"] is not None:
+        st.session_state["w_f2_num"] = float(pr["f2"])
+        st.session_state["w_f2_sl"] = float(pr["f2"])
 
 
 # ----------------------------------------------------------------
@@ -147,81 +197,99 @@ def apply_preset():
 # ----------------------------------------------------------------
 with top_l:
     page_header(
-        "Waves on a String",
-        "Travelling and standing waves: wave speed, mode shapes, superposition, power, and energy transport.",
+        "Waves: String and Sound",
+        "Transverse waves on a string and longitudinal sound waves: travelling and standing modes, "
+        "beats, power transfer, and a probe point.",
         topic="Waves",
         difficulty="Intermediate",
     )
-st.caption("Units: T in N · μ in kg/m · L, λ, A, y in m · f in Hz · time in s · "
-           "v in m/s · power in W · energy in J.")
+st.caption("Units: T in N · μ in kg/m · B in kPa · ρ in kg/m³ · S in m² · L, λ, A, u in m · "
+           "f in Hz · time in s · v in m/s · power in W · intensity in W/m² · pressure in Pa.")
 
 # ----------------------------------------------------------------
-# INPUTS, with the preset beside them
+# INPUTS (left) and the live wave that they describe (right)
 # ----------------------------------------------------------------
-c_main, c_side = st.columns([3, 1], gap="large")
+in_col, pv_col = st.columns([3, 2], gap="large")
+with pv_col:
+    st.markdown("**The wave your inputs describe**")
+    preview_slot = st.container()
 
-with c_side:
-    st.markdown("**Preset wave**")
-    st.selectbox("Load a preset", list(PRESETS), key="w_preset", on_change=apply_preset,
-                 help="Fills every input with a worked example. Choose Custom to type your own values.")
-    current = PRESETS.get(st.session_state.get("w_preset"))
-    if current is None:
-        st.caption("Custom: the boxes on the left are used as typed.")
-    else:
-        st.caption(current["desc"])
+with in_col:
+    with section("Preset wave", "Input",
+                 "Pick a worked example to fill every box below, or keep Custom.", expanded=True):
+        st.selectbox("Preset wave", list(PRESETS), key="w_preset", on_change=apply_preset,
+                     help="Fills every input with a worked example. Choose Custom to type your own values.")
+        _pr = PRESETS.get(st.session_state.get("w_preset"))
+        st.caption(_pr["desc"] if _pr else "Custom: the boxes below are used as typed.")
 
-with c_main:
-    with section("String and medium", "Input",
-                 "Tension and linear density set the wave speed v = √(T/μ). The length sets the "
-                 "standing-wave modes.", expanded=True):
-        m1, m2 = st.columns(2)
-        with m1:
+    with section("Wave type and medium", "Input",
+                 "A transverse wave on a string is set by tension and linear density. A longitudinal "
+                 "sound wave is set by bulk modulus and density.", expanded=True):
+        wave_type = st.radio("Wave type", [TRANS, LONG], horizontal=True, key="w_type",
+                             help="Transverse: particles move across the wave. Longitudinal: particles "
+                                  "move along it, as in sound.")
+        is_long = wave_type == LONG
+        if not is_long:
             T_ten = synced_input("Tension T (N)", "w_T", 1.0, 200.0, 40.0, 0.5, "%.1f", HELP_T)
-        with m2:
-            mu = synced_input("Linear density μ (kg/m)", "w_mu", 0.001, 0.1, 0.010, 0.001,
+            mu = synced_input("Linear density μ (kg/m)", "w_mu", 0.0001, 2.0, 0.010, 0.0001,
                               "%.4f", HELP_MU)
+            B_kpa, rho, S_area = 0.0, 1.0, 1.0
+        else:
+            B_kpa = synced_input("Bulk modulus B (kPa)", "w_B", 10.0, 3000000.0, 141.8, 1.0,
+                                 "%.1f", HELP_B)
+            rho = synced_input("Density ρ (kg/m³)", "w_rho", 0.1, 2000.0, 1.204, 0.001, "%.3f",
+                               HELP_RHO)
+            S_area = synced_input("Tube area S (m²)", "w_S", 0.0001, 1.0, 0.01, 0.0001, "%.4f",
+                                  HELP_S)
+            T_ten, mu = 0.0, 1.0
         L = synced_input("Length L (m)", "w_L", 0.1, 5.0, 1.0, 0.05, "%.2f", HELP_L)
 
     with section("Wave and mode", "Input",
-                 "Amplitude, the travelling-wave frequency, phase and direction, the phase "
-                 "difference used in the superposition, the standing-wave mode n, and the "
-                 "snapshot time.", expanded=True):
-        r1, r2 = st.columns(2)
-        with r1:
-            A = synced_input("Amplitude A (m)", "w_A", 0.001, 0.1, 0.020, 0.001, "%.3f", HELP_A)
-        with r2:
-            f_trav = synced_input("Travelling frequency f (Hz)", "w_f", 1.0, 500.0, 50.0, 1.0,
-                                  "%.1f", HELP_F)
-        r3, r4 = st.columns(2)
-        with r3:
-            phi_deg = synced_input("Initial phase φ (°)", "w_phi", 0.0, 360.0, 0.0, 1.0, "%.0f",
-                                   HELP_PHI)
-        with r4:
-            dphi_deg = synced_input("Phase difference Δφ (°)", "w_dphi", 0.0, 360.0, 90.0, 1.0,
-                                    "%.0f", HELP_DPHI)
-        r5, r6 = st.columns(2)
-        with r5:
-            n_mode = int(synced_input("Standing mode n", "w_n", 1, 10, 2, 1, "%.0f", HELP_N))
-        with r6:
-            snap = synced_input("Snapshot time (fraction of one period)", "w_tf", 0.0, 1.0, 0.25,
-                                0.01, "%.2f", HELP_TF)
-        direction = st.radio("Travelling direction", ["Right (+x)", "Left (−x)"], horizontal=True,
-                             key="w_dir")
+                 "Amplitude, travelling frequency, initial phase, direction, and the snapshot time.",
+                 expanded=True):
+        A = synced_input("Amplitude A (m)", "w_A", 0.000001, 0.1, 0.020, 0.000001, "%.6f", HELP_A)
+        f_trav = synced_input("Travelling frequency f₁ (Hz)", "w_f", 1.0, 500.0, 50.0, 1.0,
+                              "%.1f", HELP_F)
+        phi_deg = synced_input("Initial phase φ (°)", "w_phi", 0.0, 360.0, 0.0, 1.0, "%.0f", HELP_PHI)
+        snap = synced_input("Snapshot time (fraction of one period)", "w_tf", 0.0, 1.0, 0.25, 0.01,
+                            "%.2f", HELP_TF)
+        direction = st.radio("Travelling direction", [DIR_R, DIR_L], horizontal=True, key="w_dir")
+
+    with section("Superposition, beats and probe", "Input",
+                 "Phase difference for the superposition, an optional second frequency for beats, "
+                 "and the probe position.", expanded=True):
+        dphi_deg = synced_input("Phase difference Δφ (°)", "w_dphi", 0.0, 360.0, 90.0, 1.0, "%.0f",
+                                HELP_DPHI)
+        f2_on = st.checkbox("Add a second frequency f₂ (beats)", key="w_f2_on",
+                            help="Superposes a second wave of different frequency. The sum shows beats.")
+        if f2_on:
+            f2 = synced_input("Second frequency f₂ (Hz)", "w_f2", 1.0, 500.0, 112.0, 1.0, "%.1f",
+                              HELP_F2)
+        else:
+            f2 = f_trav
+        x_in = synced_input("Probe position x (m)", "w_x", 0.0, 5.0, 0.25, 0.01, "%.2f", HELP_X)
+
+    with section("Standing modes", "Input",
+                 "Mode number n and the boundary condition that sets the standing-wave frequencies.",
+                 expanded=True):
+        n_mode = int(synced_input("Standing mode n", "w_n", 1, 10, 2, 1, "%.0f", HELP_N))
+        bc = st.radio("Boundary condition", [BC_CC, BC_CO], horizontal=True, key="w_bc",
+                      disabled=not is_long, help=HELP_BC)
 
 with section("Plot settings", "Input",
              "Choose which plots are drawn, then press Apply plot settings.", expanded=True):
     with st.form("waves_plots_form"):
         c_a, c_b, c_c, c_d, c_e, c_f = st.columns(6)
-        show_snap = c_a.checkbox("Travelling snapshot", value=True, key="pl_snap",
-                                 help="Displacement along the string at one instant.")
+        show_snap = c_a.checkbox("Snapshot", value=True, key="pl_snap",
+                                 help="The wave along the medium at one instant.")
         show_space = c_b.checkbox("Space–time diagram", value=True, key="pl_space",
                                   help="Displacement as a colour map over x and t.")
-        show_modes = c_c.checkbox("Mode shapes and standing snapshot", value=True, key="pl_modes",
-                                  help="Fixed-end mode shapes, with nodes and antinodes labelled.")
-        show_super = c_d.checkbox("Superposition", value=True, key="pl_super",
-                                  help="Two travelling waves and their sum.")
-        show_power = c_e.checkbox("Power plots", value=True, key="pl_power",
-                                  help="Power against time, power along the string, and energy transfer.")
+        show_modes = c_c.checkbox("Standing modes", value=True, key="pl_modes",
+                                  help="Mode shapes and the standing-wave snapshot, with nodes and antinodes.")
+        show_super = c_d.checkbox("Superposition and beats", value=True, key="pl_super",
+                                  help="Two waves, their sum, and the beat envelope.")
+        show_probe = c_e.checkbox("Probe, power and transfer", value=True, key="pl_probe",
+                                  help="Local history at the probe, power along the medium, and energy transfer.")
         show_energy = c_f.checkbox("Energy against time", value=True, key="pl_energy",
                                    help="Kinetic, potential and total energy of the standing mode.")
         st.form_submit_button("Apply plot settings", type="primary", width="stretch")
@@ -230,16 +298,20 @@ with section("Plot settings", "Input",
 # Validation
 # ----------------------------------------------------------------
 errors = []
-if T_ten <= 0:
+if not is_long and T_ten <= 0:
     errors.append("Tension must be above 0 N. Enter T, for example 40 N.")
-if mu <= 0:
+if not is_long and mu <= 0:
     errors.append("Linear density must be above 0 kg/m. Enter μ, for example 0.01 kg/m.")
+if is_long and (B_kpa <= 0 or rho <= 0 or S_area <= 0):
+    errors.append("Bulk modulus, density and tube area must all be above 0.")
 if L <= 0:
     errors.append("Length must be above 0 m. Enter L, for example 1 m.")
 if A <= 0:
     errors.append("Amplitude must be above 0 m. Enter A, for example 0.02 m.")
 if f_trav <= 0:
     errors.append("Frequency must be above 0 Hz. Enter f, for example 50 Hz.")
+if f2_on and f2 <= 0:
+    errors.append("The second frequency must be above 0 Hz.")
 if errors:
     for msg_ in errors:
         st.error(msg_)
@@ -248,367 +320,574 @@ if errors:
 # ----------------------------------------------------------------
 # Derived quantities
 # ----------------------------------------------------------------
-v = np.sqrt(T_ten / mu)
+if is_long:
+    K = B_kpa * 1000.0              # bulk modulus, Pa
+    S = S_area
+    lin = rho * S                   # mass per unit length of the tube
+    v = float(np.sqrt(K / rho))
+else:
+    K = T_ten                       # tension, N
+    S = 1.0
+    lin = mu
+    v = float(np.sqrt(T_ten / mu))
+Kt = K * S                          # stiffness used for energy
+Z = K / v                           # impedance per unit area
+d = 1 if direction == DIR_R else -1
+dir_txt = "right" if d > 0 else "left"
+bc_open = is_long and bc == BC_CO
+bc_txt = ("closed–open (displacement node at x = 0, antinode at x = L)" if bc_open
+          else ("closed–closed (displacement nodes at both ends)" if is_long
+                else "fixed at both ends (string)"))
+
 w = 2.0 * np.pi * f_trav
 k = w / v
 lam = v / f_trav
 Tp = 1.0 / f_trav
-
-f_n = n_mode * v / (2.0 * L)
-w_n = 2.0 * np.pi * f_n
-lam_n = 2.0 * L / n_mode
-Tn = 1.0 / f_n
-
 phi = np.radians(phi_deg)
 dphi = np.radians(dphi_deg)
-d = 1 if direction.startswith("Right") else -1
-direction_txt = "right" if d > 0 else "left"
+
+kn = (2 * n_mode - 1) * np.pi / (2.0 * L) if bc_open else n_mode * np.pi / L
+wn = v * kn
+fn = wn / (2.0 * np.pi)
+Tn = 1.0 / fn
+lam_n = 2.0 * np.pi / kn
+
+x_p = min(x_in, L)
+clamped = x_in > L
 t_tr = snap * Tp
 t_st = snap * Tn
 
-P_avg = 0.5 * mu * v * w**2 * A**2          # magnitude of the average power, W
-P_signed = d * P_avg                         # signed average (positive = towards +x)
-P_peak = 2.0 * P_avg                         # peak instantaneous power of the travelling wave
-E_std = mu * w_n**2 * A**2 * L              # total energy of the standing mode, J
-P_st_peak = T_ten * A**2 * (n_mode * np.pi / L) * w_n   # peak of the standing-wave power, W
-x_quarter = L / (4.0 * n_mode)              # a point where standing power is largest
+P_avg = 0.5 * Z * w**2 * A**2 * S      # average power of the travelling wave, W
+P_signed = d * P_avg
+I_avg = 0.5 * Z * w**2 * A**2          # average intensity per unit area, W/m²
+E_std = lin * wn**2 * A**2 * L         # total energy of the standing mode, J
 
-# Superposition of two identical travelling waves (same direction)
-A_r = 2.0 * A * abs(np.cos(dphi / 2.0))
-tg_one = np.linspace(0.0, Tp, 400, endpoint=False)
-xs_s = np.linspace(0.0, 3.0 * lam, 61)
-Xs, Ts_s = np.meshgrid(xs_s, tg_one)
-S_num = travelling(Xs, Ts_s, A, k, w, phi, d) + travelling(Xs, Ts_s, A, k, w, phi + dphi, d)
-amp_num = float(np.max(np.abs(S_num)))
+# Second frequency and beats
+beat_on = f2_on and abs(f_trav - f2) > 1e-9
+w2 = 2.0 * np.pi * f2 if f2_on else w
+k2 = w2 / v
+dk = k - k2
+dw = w - w2
+f_beat = abs(f_trav - f2) if f2_on else 0.0
+lam_beat = v / f_beat if beat_on else float("nan")
+wbar = 0.5 * (w + w2)
+kbar = 0.5 * (k + k2)
+v_p = wbar / kbar                           # phase velocity of the mean wave
+v_g = dw / dk if abs(dk) > 1e-12 else float("nan")   # group velocity of the envelope
+phi2 = phi + dphi
+
+xmax_snap = 2.0 * max(lam, L) if is_long else 3.0 * lam
+xmax2 = max(3.0 * lam, min(1.2 * lam_beat, 40.0)) if beat_on else 3.0 * lam
+
+
+def sup_u(x, t):
+    """Sum of wave 1 (f₁, φ) and wave 2 (f₂ or f₁, φ + Δφ)."""
+    u1 = A * gfun(k * x - d * w * t + phi, is_long)
+    u2 = A * gfun(k2 * x - d * w2 * t + phi2, is_long)
+    return u1 + u2
+
+
+def envelope(x, t):
+    """Exact envelope 2A|cos((Δk·x − d·Δω·t − Δφ)/2)|."""
+    return 2.0 * A * np.abs(np.cos(0.5 * (dk * x - d * dw * t - dphi)))
+
+
+# Probe values at the snapshot times
+u1p, ut1p, ux1p = trav_fields(x_p, t_tr, A, k, w, phi, d, is_long)
+us_p, uts_p, uxs_p = stand_fields(x_p, t_st, A, kn, wn)
+P_t_p = -K * S * ux1p * ut1p
+P_s_p = -K * S * uxs_p * uts_p
+sec_t_p = sec_field(ux1p, K, is_long)
+sec_s_p = sec_field(uxs_p, K, is_long)
+
+# ----------------------------------------------------------------
+# Live preview beside the inputs
+# ----------------------------------------------------------------
+with preview_slot:
+    xs_pv = np.linspace(0.0, xmax2, 700)
+    y1_pv = A * gfun(k * xs_pv - d * w * t_tr + phi, is_long)
+    y2_pv = A * gfun(k2 * xs_pv - d * w2 * t_tr + phi2, is_long)
+    with st.container(border=True):
+        fig_pv, ax_pv = plt.subplots(figsize=(6.2, 3.9), dpi=120)
+        ax_pv.plot(xs_pv, y1_pv, color=C_WAVE, lw=1.3, alpha=0.6, label="Wave 1")
+        ax_pv.plot(xs_pv, y2_pv, color=C_SECOND, lw=1.3, alpha=0.6,
+                   label="Wave 2" + (" (f₂)" if f2_on else " (same f, Δφ)"))
+        ax_pv.plot(xs_pv, y1_pv + y2_pv, color=p["text"], lw=2.4, label="Sum")
+        ax_pv.axhline(0, color=p["border"], lw=0.8)
+        ax_pv.set_ylim(-2.3 * A, 2.3 * A)
+        style_ax(ax_pv, "Position x (m)", "u (m)", f"t = {t_tr:.4f} s")
+        style_legend(ax_pv, loc="upper right", fontsize=8)
+        fig_pv.tight_layout()
+        show(fig_pv)
+    st.caption(f"v = {v:.2f} m/s · λ = {lam:.4f} m · f₁ = {f_trav:g} Hz"
+               + (f" · f₂ = {f2:g} Hz" if f2_on else "")
+               + f" · mode n = {n_mode}, f_n = {fn:.2f} Hz")
 
 # ----------------------------------------------------------------
 # Result sections
 # ----------------------------------------------------------------
 with section("Result status", "Essential",
-             "The wave speed, the travelling-wave wavelength, and the frequency of the chosen "
-             "standing mode.", expanded=False):
-    st.success(f"**Travelling wave** moving {direction_txt} at v = {v:.2f} m/s, "
-               f"λ = {lam:.4f} m, f = {f_trav:g} Hz. **Standing mode n = {n_mode}** "
-               f"at f_n = {f_n:.3f} Hz.")
+             "The wave speed, the wavelength, the mode frequency, and any warnings about the probe "
+             "or the beats.", expanded=False):
+    kind = "Longitudinal" if is_long else "Transverse"
+    st.success(f"**{kind} travelling wave** moving {dir_txt} at v = {v:.2f} m/s, "
+               f"λ = {lam:.4f} m, f₁ = {f_trav:g} Hz. **Standing mode n = {n_mode}** with "
+               f"{bc_txt}: f_n = {fn:.3f} Hz.")
+    if beat_on:
+        st.info(f"Two frequencies: the sum beats at {f_beat:.3f} Hz, and the beat packet has a "
+                f"spatial length of {lam_beat:.3f} m.")
+    if clamped:
+        st.warning(f"The probe was set beyond the medium length L = {L:.2f} m, so it is drawn at L.")
 
 with section("Summary values", "Essential",
              "Wave speed, wavelength, frequencies and power at a glance.", expanded=True):
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Wave speed v (m/s)", fmt(v, 2), help="v = √(T/μ)")
-    k2.metric("Wavelength λ (m)", fmt(lam, 4), help="λ = v/f")
+    k1, k2c, k3, k4 = st.columns(4)
+    k1.metric("Wave speed v (m/s)", fmt(v, 2),
+              help="v = √(T/μ) for a string, v = √(B/ρ) for sound.")
+    k2c.metric("Wavelength λ (m)", fmt(lam, 4), help="λ = v/f")
     k3.metric("Angular frequency ω (rad/s)", fmt(w, 3), help="ω = 2πf")
-    k4.metric("Average power ⟨P⟩ (W)", fmt(P_avg, 4), help="⟨P⟩ = ½ μ v ω² A²")
+    k4.metric("Average power ⟨P⟩ (W)", fmt(P_avg, 4),
+              help="⟨P⟩ = ½ Z ω² A² S, with Z = K/v. For sound, ⟨P⟩ = ⟨I⟩S.")
     j1, j2, j3, j4 = st.columns(4)
     j1.metric("Wave number k (rad/m)", fmt(k, 3), help="k = 2π/λ")
-    j2.metric("Mode frequency f_n (Hz)", fmt(f_n, 3), help="f_n = n v / 2L")
-    j3.metric("Standing-mode energy (J)", fmt(E_std, 6), help="E = μ ω_n² A² L")
-    j4.metric("Nodes in mode n", str(n_mode + 1), help="Including the two fixed ends.")
+    j2.metric("Mode frequency f_n (Hz)", fmt(fn, 3), help="f_n = n v/2L (closed–closed), (2n−1) v/4L (closed–open)")
+    j3.metric("Standing-mode energy (J)", fmt(E_std, 6), help="E = lin · ω_n² A² L")
+    nodes_s, antis_s = nodes_antinodes(kn, L)
+    j4.metric("Displacement nodes in 0 ≤ x ≤ L", str(len(nodes_s)),
+              help="Includes any end nodes.")
+    if is_long:
+        st.caption(f"Average intensity ⟨I⟩ = ½ρvω²A² = {I_avg:.4e} W/m² · pressure amplitude "
+                   f"B·k·A = {K * k * A:.4e} Pa.")
 
 # ----------------------------------------------------------------
-# ANALYSIS SECTIONS
+# ANALYSIS
 # ----------------------------------------------------------------
 st.divider()
 
-tab_trav, tab_stand, tab_sup, tab_energy, tab_eq = st.tabs([
+tab_trav, tab_stand, tab_sup, tab_energy, tab_checks, tab_eq = st.tabs([
     "🔴 Travelling Wave",
     "🔵 Standing Waves",
-    "🟠 Superposition",
-    "🟢 Power & Energy",
+    "🟠 Superposition & Beats",
+    "🟢 Probe, Power & Energy",
+    "✅ Checks",
     "⚪ Derivations & Equations",
 ])
 
+# ---------------------------- Travelling tab ------------------------
 with tab_trav:
-    with section("1. Snapshot of the travelling wave", "Essential",
-                 "The displacement along the string at one instant, with the envelope ±A. "
-                 "The whole pattern moves at speed v.", expanded=False):
+    with section("1. Snapshot of the wave", "Essential",
+                 ("The displacement along the string at one instant, with the envelope ±A. The "
+                  "purple line is the probe." if not is_long else
+                  "Grey dots are equilibrium particle positions; coloured dots show where they are "
+                  "displaced by ξ(x, t). Red = compression (ΔP > 0), blue = rarefaction (ΔP < 0). "
+                  "Below, ξ and ΔP share one x-axis, so the 90° phase shift is visible."),
+                 expanded=False):
         if not show_snap:
-            off_msg("Travelling snapshot")
-        else:
-            xs = np.linspace(0.0, 3.0 * lam, 900)
-            ys = travelling(xs, t_tr, A, k, w, phi, d)
+            off_msg("Snapshot")
+        elif not is_long:
+            xs = np.linspace(0.0, xmax_snap, 900)
+            ys, _, _ = trav_fields(xs, t_tr, A, k, w, phi, d, False)
             with st.container(border=True):
                 fig, ax = plt.subplots(figsize=(10, 4.6), dpi=120)
                 ax.plot(xs, ys, color=C_WAVE, lw=2.6, label="y(x, t)")
                 ax.plot(xs, np.full_like(xs, A), ls="--", color=p["dim"], lw=1.2, label="Envelope ±A")
                 ax.plot(xs, np.full_like(xs, -A), ls="--", color=p["dim"], lw=1.2)
                 ax.axhline(0, color=p["border"], lw=1.0)
+                ax.axvline(x_p, color=C_PROBE, lw=1.6, label=f"Probe x = {x_p:.3f} m")
                 ax.set_ylim(-1.3 * A, 1.3 * A)
                 style_ax(ax, "Position x (m)", "Displacement y (m)",
-                         f"Travelling wave at t = {t_tr:.4f} s, moving {direction_txt}")
+                         f"Travelling wave at t = {t_tr:.4f} s, moving {dir_txt}")
                 style_legend(ax, loc="upper right", fontsize=9)
                 fig.tight_layout()
                 show(fig)
-            st.caption(f"One wavelength λ = {lam:.4f} m is shown as a full cycle. "
-                       f"Every point repeats after the period T = {Tp:.4f} s.")
+        else:
+            xs = np.linspace(0.0, xmax_snap, 900)
+            xe = np.linspace(0.0, xmax_snap, 90)
+            xi_s, _, ux_s = trav_fields(xs, t_tr, A, k, w, phi, d, True)
+            dp_s = sec_field(ux_s, K, True)
+            xi_e, _, ux_e = trav_fields(xe, t_tr, A, k, w, phi, d, True)
+            dp_e = sec_field(ux_e, K, True)
+            max_xi = float(np.max(np.abs(xi_e)))
+            scale = 0.4 * (xe[1] - xe[0]) / max_xi if max_xi > 0 else 0.0
+            xd = xe + scale * xi_e
+            colours = [C_NODE if val >= 0 else C_BLUE for val in dp_e]
+            with st.container(border=True):
+                fig = plt.figure(figsize=(10, 7.4), dpi=120)
+                gs = fig.add_gridspec(3, 1, height_ratios=[0.8, 1, 1], hspace=0.45)
+                axs = fig.add_subplot(gs[0])
+                axd = fig.add_subplot(gs[1], sharex=axs)
+                axp = fig.add_subplot(gs[2], sharex=axs)
+                axs.scatter(xe, np.zeros_like(xe), s=14, color="#94A3B8", zorder=2,
+                            label="Equilibrium")
+                axs.scatter(xd, np.zeros_like(xd), s=48, color=colours, zorder=3,
+                            label="Displaced particles")
+                axs.axvline(x_p, color=C_PROBE, lw=1.6)
+                axs.set_ylim(-1, 1)
+                axs.set_yticks([])
+                axs.set_xlim(0, xmax_snap)
+                style_ax(axs, "", "", "Particle strip (red = compression, blue = rarefaction)")
+                axs.tick_params(labelbottom=False)
+                axd.plot(xs, xi_s, color=C_WAVE, lw=2.4, label="ξ(x, t)")
+                axd.axhline(0, color=p["border"], lw=1.0)
+                axd.axvline(x_p, color=C_PROBE, lw=1.6)
+                style_ax(axd, "", "ξ (m)", "Displacement ξ(x, t)")
+                axd.tick_params(labelbottom=False)
+                axp.plot(xs, dp_s, color=C_SECOND, lw=2.4, label="ΔP(x, t)")
+                axp.axhline(0, color=p["border"], lw=1.0)
+                axp.axvline(x_p, color=C_PROBE, lw=1.6)
+                style_ax(axp, "Position x (m)", "ΔP (Pa)", "Gauge pressure ΔP(x, t): peaks where ξ = 0")
+                fig.tight_layout()
+                show(fig)
+            st.caption(f"Particle dots are drawn with displacement scaled ×{scale:,.0f} so the motion "
+                       f"is visible. The true amplitude is A = {A:.2e} m.")
 
     with section("2. Space–time diagram", "Important",
-                 "Displacement as a colour map over position and time. Diagonal bands are "
-                 "crests and troughs moving at speed v, and their tilt shows the direction.",
-                 expanded=False):
+                 "Displacement as a colour map over position and time. Diagonal bands move at speed v, "
+                 "and their tilt shows the direction. The purple line is the probe.", expanded=False):
         if not show_space:
             off_msg("Space–time diagram")
         else:
-            xg2 = np.linspace(0.0, 3.0 * lam, 400)
+            xg2 = np.linspace(0.0, xmax_snap, 400)
             tg2 = np.linspace(0.0, 2.0 * Tp, 320)
-            Z = travelling(xg2[None, :], tg2[:, None], A, k, w, phi, d)
+            Zst, _, _ = trav_fields(xg2[None, :], tg2[:, None], A, k, w, phi, d, is_long)
             with st.container(border=True):
                 fig, ax = plt.subplots(figsize=(10, 5.2), dpi=120)
-                im = ax.imshow(Z, extent=[0, 3.0 * lam, 0, 2.0 * Tp], origin="lower",
+                im = ax.imshow(Zst, extent=[0, xmax_snap, 0, 2.0 * Tp], origin="lower",
                                aspect="auto", cmap="RdBu_r", vmin=-A, vmax=A)
+                ax.axvline(x_p, color=C_PROBE, lw=1.8)
                 cb = fig.colorbar(im, ax=ax)
-                cb.set_label("y (m)")
+                cb.set_label("u (m)")
                 style_ax(ax, "Position x (m)", "Time t (s)", "Space–time displacement")
                 ax.grid(False)
                 fig.tight_layout()
                 show(fig)
 
+# ---------------------------- Standing tab --------------------------
 with tab_stand:
-    with section("3. Mode shapes on the string", "Essential",
-                 "Fixed-end modes sin(nπx/L). The chosen mode is drawn thick. Its nodes (zero "
-                 "displacement) are marked N, and its antinodes (largest swing) are marked AN.",
-                 expanded=False):
+    with section("3. Mode shapes and boundary conditions", "Essential",
+                 "Mode shapes for the chosen boundary condition. The chosen mode is drawn thick, with "
+                 "displacement nodes (N) and antinodes (AN) labelled. For sound, the dashed curve is the "
+                 "pressure shape, which is largest where the displacement is zero.", expanded=False):
         if not show_modes:
-            off_msg("Mode shapes")
+            off_msg("Standing modes")
         else:
             xl = np.linspace(0.0, L, 600)
-            shown_modes = sorted({1, 2, 3, 4, n_mode})
+            shown = sorted({1, 2, 3, 4, n_mode})
             with st.container(border=True):
                 fig, ax = plt.subplots(figsize=(10, 4.8), dpi=120)
-                for i, m in enumerate(shown_modes):
+                for i, m in enumerate(shown):
+                    km = (2 * m - 1) * np.pi / (2.0 * L) if bc_open else m * np.pi / L
                     is_cur = m == n_mode
-                    ax.plot(xl, np.sin(m * np.pi * xl / L),
-                            color=MODE_COLORS[i % len(MODE_COLORS)],
+                    fm = v * km / (2.0 * np.pi)
+                    ax.plot(xl, np.sin(km * xl), color=MODE_COLORS[i % len(MODE_COLORS)],
                             lw=3.0 if is_cur else 1.2, alpha=1.0 if is_cur else 0.5,
-                            label=f"n = {m}" + ("  (chosen)" if is_cur else ""))
-                nodes = np.arange(0, n_mode + 1) * L / n_mode
-                antis = (np.arange(n_mode) + 0.5) * L / n_mode
+                            label=f"n = {m}, f = {fm:.1f} Hz" + ("  (chosen)" if is_cur else ""))
+                nodes, antis = nodes_antinodes(kn, L)
                 ax.plot(nodes, np.zeros_like(nodes), "o", color=C_NODE, ms=8, zorder=5,
-                        label="Nodes (N)")
-                ax.plot(antis, np.sin(n_mode * np.pi * antis / L), "^", color=C_AN, ms=9,
-                        zorder=5, label="Antinodes (AN)")
+                        label="Displacement nodes (N)")
+                ax.plot(antis, np.sin(kn * antis), "^", color=C_AN, ms=9, zorder=5,
+                        label="Displacement antinodes (AN)")
                 for xn in nodes:
                     ax.annotate("N", (xn, 0), textcoords="offset points", xytext=(0, -18),
                                 ha="center", fontsize=10, fontweight="bold", color=C_NODE)
                 for xa in antis:
-                    ya = np.sin(n_mode * np.pi * xa / L)
+                    ya = float(np.sin(kn * xa))
                     ax.annotate("AN", (xa, ya), textcoords="offset points",
                                 xytext=(0, 10) if ya >= 0 else (0, -18),
                                 ha="center", fontsize=10, fontweight="bold", color=C_AN)
+                if is_long:
+                    ax.plot(xl, np.cos(kn * xl), ls="--", color=C_SECOND, lw=2.0,
+                            label="Pressure shape cos(k_n x), chosen mode")
+                ax.axvline(x_p, color=C_PROBE, lw=1.4)
                 ax.axhline(0, color=p["border"], lw=1.0)
                 ax.set_ylim(-1.45, 1.45)
-                style_ax(ax, "Position x (m)", "Normalised shape sin(nπx/L)", "Fixed-end mode shapes")
-                style_legend(ax, loc="upper right", fontsize=9)
+                style_ax(ax, "Position x (m)", "Normalised shape", f"Mode shapes: {bc_txt.split(' (')[0]}")
+                style_legend(ax, loc="upper right", fontsize=8.5)
                 fig.tight_layout()
                 show(fig)
 
     with section("4. Standing-wave snapshot", "Essential",
-                 "y(x, t) = 2A sin(nπx/L) cos(ω_n t). Every point oscillates in step, and the "
-                 "envelope shows the largest swing at each position. Nodes and antinodes are labelled.",
-                 expanded=False):
+                 "The displacement (top) and the secondary field (bottom) at one instant. Displacement "
+                 "nodes are where the secondary field is largest: for sound, pressure antinodes; for a "
+                 "string, slope antinodes.", expanded=False):
         if not show_modes:
-            off_msg("Standing snapshot")
+            off_msg("Standing modes")
         else:
-            xl2 = np.linspace(0.0, L, 900)
-            y_st = standing(xl2, t_st, A, L, n_mode, w_n)
-            env = 2.0 * A * np.sin(n_mode * np.pi * xl2 / L)
-            nodes = np.arange(0, n_mode + 1) * L / n_mode
-            antis = (np.arange(n_mode) + 0.5) * L / n_mode
+            xg = np.linspace(0.0, L, 900)
+            us, _, uxs = stand_fields(xg, t_st, A, kn, wn)
+            secs = sec_field(uxs, K, is_long)
+            env = 2.0 * A * np.abs(np.sin(kn * xg))
+            amp_sec = 2.0 * A * kn * (K if is_long else 1.0)
+            nodes, antis = nodes_antinodes(kn, L)
+            sec_name = "pressure" if is_long else "slope"
             with st.container(border=True):
-                fig, ax = plt.subplots(figsize=(10, 4.8), dpi=120)
-                ax.plot(xl2, y_st, color=C_WAVE, lw=2.6, label=f"y(x, t) at t = {t_st:.4f} s")
-                ax.plot(xl2, env, ls="--", color=p["dim"], lw=1.2, label="Envelope ±2A sin(nπx/L)")
-                ax.plot(xl2, -env, ls="--", color=p["dim"], lw=1.2)
-                ax.plot(nodes, np.zeros_like(nodes), "o", color=C_NODE, ms=8, zorder=5, label="Nodes")
-                ax.plot(antis, standing(antis, t_st, A, L, n_mode, w_n), "^", color=C_AN,
-                        ms=9, zorder=5, label="Antinodes")
+                fig, (axu, axq) = plt.subplots(2, 1, figsize=(10, 7.0), dpi=120, sharex=True)
+                axu.plot(xg, us, color=C_WAVE, lw=2.6, label=f"u(x, t) at t = {t_st:.4f} s")
+                axu.plot(xg, env, ls="--", color=p["dim"], lw=1.2, label="Envelope ±2A|sin k_n x|")
+                axu.plot(xg, -env, ls="--", color=p["dim"], lw=1.2)
+                axu.plot(nodes, np.zeros_like(nodes), "o", color=C_NODE, ms=8, zorder=5,
+                         label="Displacement nodes")
+                ua = 2.0 * A * np.sin(kn * antis) * np.cos(wn * t_st)
+                axu.plot(antis, ua, "^", color=C_AN, ms=9, zorder=5, label="Displacement antinodes")
                 for xn in nodes:
-                    ax.annotate("node", (xn, 0), textcoords="offset points", xytext=(0, -18),
-                                ha="center", fontsize=9.5, fontweight="bold", color=C_NODE)
+                    axu.annotate("node", (xn, 0), textcoords="offset points", xytext=(0, -18),
+                                 ha="center", fontsize=9.5, fontweight="bold", color=C_NODE)
+                for xa, yv in zip(antis, ua):
+                    axu.annotate("antinode", (xa, yv), textcoords="offset points",
+                                 xytext=(0, 10) if yv >= 0 else (0, -18),
+                                 ha="center", fontsize=9.5, fontweight="bold", color=C_AN)
+                axu.axhline(0, color=p["border"], lw=1.0)
+                axu.axvline(x_p, color=C_PROBE, lw=1.4)
+                axu.set_ylim(-2.6 * A, 2.6 * A)
+                style_ax(axu, "", "Displacement u (m)", "Standing wave: displacement")
+                style_legend(axu, loc="upper right", fontsize=9)
+
+                axq.plot(xg, secs, color=C_SECOND, lw=2.6,
+                         label="ΔP(x, t) = −B ∂ξ/∂x" if is_long else "Slope ∂y/∂x")
+                axq.axhline(0, color=p["border"], lw=1.0)
+                axq.axvline(x_p, color=C_PROBE, lw=1.4)
+                sec_nodes = sec_field(2.0 * A * kn * np.cos(kn * nodes) * np.cos(wn * t_st), K, is_long)
+                for xn, yv in zip(nodes, sec_nodes):
+                    axq.annotate(f"{sec_name} AN", (xn, yv), textcoords="offset points",
+                                 xytext=(0, 10) if yv >= 0 else (0, -18),
+                                 ha="center", fontsize=9, fontweight="bold", color=C_SECOND)
                 for xa in antis:
-                    ya = standing(xa, t_st, A, L, n_mode, w_n)
-                    ax.annotate("antinode", (xa, ya), textcoords="offset points",
-                                xytext=(0, 10) if ya >= 0 else (0, -18),
-                                ha="center", fontsize=9.5, fontweight="bold", color=C_AN)
-                ax.axhline(0, color=p["border"], lw=1.0)
-                ax.set_ylim(-2.6 * A, 2.6 * A)
-                style_ax(ax, "Position x (m)", "Displacement y (m)", "Standing wave snapshot")
-                style_legend(ax, loc="upper right", fontsize=9)
+                    axq.annotate(f"{sec_name} N", (xa, 0), textcoords="offset points", xytext=(0, -18),
+                                 ha="center", fontsize=9, fontweight="bold", color=C_NODE)
+                axq.set_ylim(-1.3 * amp_sec, 1.3 * amp_sec)
+                style_ax(axq, "Position x (m)", "ΔP (Pa)" if is_long else "Slope (1/m)",
+                         f"Secondary field: {sec_name}")
+                style_legend(axq, loc="upper right", fontsize=9)
                 fig.tight_layout()
                 show(fig)
             st.markdown(results_table(["Quantity", "Value"], [
-                ("Mode frequency f_n = n·v/(2L) (Hz)", [f"{f_n:.3f}"], True),
-                ("Standing wavelength λ_n = 2L/n (m)", [f"{lam_n:.4f}"], False),
+                ("Mode frequency f_n (Hz)", [f"{fn:.3f}"], True),
+                ("Standing wavelength λ_n (m)", [f"{lam_n:.4f}"], False),
                 ("Period of the mode (s)", [f"{Tn:.5f}"], False),
-                ("Nodes, including the two fixed ends", [str(n_mode + 1)], False),
-                ("Antinodes", [str(n_mode)], False),
+                ("Displacement nodes in 0 ≤ x ≤ L", [str(len(nodes))], False),
+                ("Displacement antinodes", [str(len(antis))], False),
+                ("Boundary condition", [bc_txt], False),
             ]), unsafe_allow_html=True)
 
+# ---------------------------- Superposition tab ---------------------
 with tab_sup:
-    with section("5. Superposition of two travelling waves", "Core",
-                 "Two identical waves moving the same way, offset by Δφ. Their sum has "
-                 "amplitude 2A|cos(Δφ/2)|: in step they reinforce, and out of step they cancel.",
-                 expanded=False):
+    with section("5. Superposition snapshot", "Core",
+                 "Two waves, their sum, and the envelope. Without a second frequency the envelope is "
+                 "fixed; with f₂ it sweeps along the medium and the sum beats.", expanded=False):
         if not show_super:
-            off_msg("Superposition")
+            off_msg("Superposition and beats")
         else:
-            xs2 = np.linspace(0.0, 3.0 * lam, 900)
-            y1 = travelling(xs2, t_tr, A, k, w, phi, d)
-            y2 = travelling(xs2, t_tr, A, k, w, phi + dphi, d)
+            xs2 = np.linspace(0.0, xmax2, 2000)
+            y1 = A * gfun(k * xs2 - d * w * t_tr + phi, is_long)
+            y2 = A * gfun(k2 * xs2 - d * w2 * t_tr + phi2, is_long)
+            ysum = y1 + y2
+            E_env = envelope(xs2, t_tr)
             with st.container(border=True):
                 fig, ax = plt.subplots(figsize=(10, 4.8), dpi=120)
-                ax.plot(xs2, y1, color=C_WAVE, lw=1.4, alpha=0.7, label="Wave 1")
-                ax.plot(xs2, y2, color=C_SECOND, lw=1.4, alpha=0.7,
-                        label=f"Wave 2 (Δφ = {dphi_deg:.0f}°)")
-                ax.plot(xs2, y1 + y2, color=p["text"], lw=2.8, label="Sum")
+                ax.plot(xs2, y1, color=C_WAVE, lw=1.2, alpha=0.6, label="Wave 1 (f₁)")
+                ax.plot(xs2, y2, color=C_SECOND, lw=1.2, alpha=0.6,
+                        label=f"Wave 2 ({'f₂' if f2_on else 'f₁'}, Δφ = {dphi_deg:.0f}°)")
+                ax.plot(xs2, ysum, color=p["text"], lw=2.2, label="Sum")
+                ax.plot(xs2, E_env, ls="--", color=p["dim"], lw=1.4, label="Beat envelope")
+                ax.plot(xs2, -E_env, ls="--", color=p["dim"], lw=1.4)
+                ax.axvline(x_p, color=C_PROBE, lw=1.4, label="Probe")
                 ax.axhline(0, color=p["border"], lw=1.0)
-                ax.set_ylim(-2.3 * A, 2.3 * A)
-                style_ax(ax, "Position x (m)", "Displacement y (m)",
-                         f"Superposition at t = {t_tr:.4f} s")
-                style_legend(ax, loc="upper right", fontsize=9)
+                ax.set_ylim(-2.4 * A, 2.4 * A)
+                style_ax(ax, "Position x (m)", "u (m)", f"Superposition at t = {t_tr:.4f} s")
+                style_legend(ax, loc="upper right", fontsize=8.5)
                 fig.tight_layout()
                 show(fig)
-            st.markdown(results_table(["Quantity", "Value"], [
-                ("Amplitude of one wave A (m)", [f"{A:.4f}"], False),
-                ("Predicted amplitude 2A|cos(Δφ/2)| (m)", [f"{A_r:.5f}"], True),
-                ("Numerical amplitude of the sum (m)", [f"{amp_num:.5f}"], True),
-                ("Intensity ratio (sum/single)²", [f"{(A_r / A) ** 2:.3f}"], False),
-            ]), unsafe_allow_html=True)
+            rows_sup = [
+                ("Wave 1 frequency f₁ (Hz)", [f"{f_trav:g}"], False),
+                ("Wave 2 frequency (Hz)", [f"{f2:g}" if f2_on else f"{f_trav:g} (same)"], False),
+                ("Phase difference Δφ (°)", [f"{dphi_deg:.0f}"], False),
+                ("Envelope maximum 2A (m)", [f"{2 * A:.5f}"], True),
+                ("Envelope at the probe at this time (m)",
+                 [f"{float(envelope(x_p, t_tr)):.5f}"], False),
+                ("Numerical maximum of |sum| on the plot (m)", [f"{float(np.max(np.abs(ysum))):.5f}"], False),
+            ]
+            if not f2_on:
+                rows_sup.insert(4, ("Predicted amplitude 2A|cos(Δφ/2)| (m)",
+                                    [f"{2 * A * abs(np.cos(dphi / 2)):.5f}"], True))
+            st.markdown(results_table(["Quantity", "Value"], rows_sup), unsafe_allow_html=True)
 
-with tab_energy:
-    with section("6. Power at a point against time (travelling wave)", "Essential",
-                 "Instantaneous power at x = 0. It never changes sign, it peaks at 2⟨P⟩, and "
-                 "its average is ⟨P⟩. The dashed line marks the average.", expanded=False):
-        if not show_power:
-            off_msg("Power plots")
-        else:
-            tpw = np.linspace(0.0, 2.0 * Tp, 800)
-            p0 = travelling_power(0.0, tpw, T_ten, A, k, w, phi, d)
-            lo = min(0.0, float(p0.min()))
-            hi = max(0.0, float(p0.max()))
-            pad = 0.15 * max(hi - lo, 1e-12)
-            with st.container(border=True):
-                fig, ax = plt.subplots(figsize=(10, 4.8), dpi=120)
-                ax.fill_between(tpw, p0, 0, color=C_WAVE, alpha=0.15)
-                ax.plot(tpw, p0, color=C_WAVE, lw=2.6, label="Instantaneous power P(0, t)")
-                ax.axhline(P_signed, ls="--", color=C_SECOND, lw=1.8,
-                           label=f"Average ⟨P⟩ = {P_signed:.4f} W")
-                ax.axhline(0, color=p["border"], lw=1.0)
-                ax.set_ylim(lo - pad, hi + pad)
-                style_ax(ax, "Time t (s)", "Power P (W)", "Power at x = 0 over two periods")
-                style_legend(ax, loc="upper right", fontsize=9)
-                fig.tight_layout()
-                show(fig)
-            st.caption("The power oscillates at twice the wave frequency. The string pushes its "
-                       "neighbour sideways with force T·∂y/∂x, and the rate of work is that force "
-                       "times the transverse speed ∂y/∂t. The two factors peak at different "
-                       "moments, so the power swings between 0 and 2⟨P⟩ and averages ⟨P⟩.")
-
-    with section("7. Power along the string at one instant", "Essential",
-                 "Left: the travelling wave's power at every point. Right: the standing wave's "
-                 "power, with nodes and antinodes labelled. Positive means energy flows toward +x.",
+    with section("6. Beats, phase velocity and group velocity", "Important",
+                 "The fast carrier moves at the phase velocity v_p. The slow envelope, the beat packet, "
+                 "moves at the group velocity v_g. Set f₂ away from f₁ to see the beat packet.",
                  expanded=False):
-        if not show_power:
-            off_msg("Power plots")
+        if not beat_on:
+            st.info("Turn on the second frequency f₂ and set it away from f₁ to see beats. With equal "
+                    "frequencies the envelope is fixed, so the group velocity is undefined.")
         else:
-            xp_t = np.linspace(0.0, 2.0 * lam, 600)
-            pt_snap = travelling_power(xp_t, t_tr, T_ten, A, k, w, phi, d)
+            win = 2.0 / f_beat
+            tb = np.linspace(0.0, win, 20000)
+            yb = sup_u(x_p, tb)
+            Eb = envelope(x_p, tb)
+            with st.container(border=True):
+                fig, ax = plt.subplots(figsize=(10, 4.6), dpi=120)
+                ax.plot(tb, yb, color="#94A3B8", lw=0.9, label="Sum at the probe")
+                ax.plot(tb, Eb, color=C_WAVE, lw=2.4, label="Envelope at the probe")
+                ax.plot(tb, -Eb, color=C_WAVE, lw=2.4)
+                ax.axhline(0, color=p["border"], lw=1.0)
+                style_ax(ax, "Time t (s)", "u at the probe (m)",
+                         f"Beats at x = {x_p:.3f} m: envelope period {1 / f_beat:.3f} s")
+                style_legend(ax, loc="upper right", fontsize=9)
+                fig.tight_layout()
+                show(fig)
+            st.markdown(results_table(["Quantity", "Value", "Meaning"], [
+                ("Phase velocity v_p = ω̄/k̄ (m/s)", [f"{abs(v_p):.4f}", "speed of the fast carrier"], True),
+                ("Group velocity v_g = Δω/Δk (m/s)", [f"{abs(v_g):.4f}", "speed of the beat packet"], True),
+                ("Wave speed v = √(T/μ) or √(B/ρ) (m/s)", [f"{v:.4f}", "speed in the medium"], False),
+                ("Beat frequency |f₁ − f₂| (Hz)", [f"{f_beat:.4f}", "envelope repeats this often"], False),
+                ("Beat spatial length v/|f₁ − f₂| (m)", [f"{lam_beat:.4f}", "distance between envelope nodes"], False),
+            ]), unsafe_allow_html=True)
+            st.caption("On a string or in air at these frequencies the medium is non-dispersive: the speed "
+                       "does not depend on frequency. So v_p = v_g = v. A dispersive medium, such as a stiff "
+                       "string, would make them differ.")
+
+# ---------------------------- Probe, power, energy tab --------------
+with tab_energy:
+    with section("7. Probe history: one period at x_p", "Essential",
+                 "Displacement, particle velocity, the secondary field and the power at the probe, over one "
+                 "period of the travelling wave. The dashed line marks the snapshot time.", expanded=False):
+        if not show_probe:
+            off_msg("Probe, power and transfer")
+        else:
+            tt = np.linspace(0.0, Tp, 400)
+            ut_, utt_, uxt_ = trav_fields(x_p, tt, A, k, w, phi, d, is_long)
+            sect_ = sec_field(uxt_, K, is_long)
+            Pt_ = -K * S * uxt_ * utt_
+            panels = [
+                (ut_, C_WAVE, "Displacement u (m)" if True else "", "u(t) at probe"),
+                (utt_, C_NODE, "Velocity ∂u/∂t (m/s)", "Particle or string velocity"),
+                (sect_, C_SECOND, "ΔP (Pa)" if is_long else "Slope ∂y/∂x (1/m)",
+                 "Pressure" if is_long else "Slope"),
+                (Pt_, C_AN, "Power P (W)", "Power P = −K·S·∂u/∂x·∂u/∂t"),
+            ]
+            with st.container(border=True):
+                fig, axes = plt.subplots(2, 2, figsize=(11, 7), dpi=120)
+                for ax, (yy, col, ylab, ttl) in zip(axes.flatten(), panels):
+                    ax.plot(tt, yy, color=col, lw=2.2)
+                    ax.axhline(0, color=p["border"], lw=1.0)
+                    ax.axvline(t_tr, color=p["dim"], ls="--", lw=1.0)
+                    style_ax(ax, "Time t (s)", ylab, ttl)
+                fig.suptitle(f"Probe at x = {x_p:.3f} m over one period", fontsize=12,
+                             fontweight="bold", color=p["text"])
+                fig.tight_layout()
+                show(fig)
+            st.markdown(results_table(["Local quantity", "Travelling wave", "Standing mode"], [
+                ("Displacement u (m)", [f"{float(u1p):.6g}", f"{float(us_p):.6g}"], True),
+                ("Velocity ∂u/∂t (m/s)", [f"{float(ut1p):.6g}", f"{float(uts_p):.6g}"], False),
+                ("Slope or strain ∂u/∂x (1/m)", [f"{float(ux1p):.6g}", f"{float(uxs_p):.6g}"], False),
+                ("Secondary field " + ("ΔP (Pa)" if is_long else "(slope)"),
+                 [f"{float(sec_t_p):.6g}", f"{float(sec_s_p):.6g}"], False),
+                ("Instantaneous power P (W)", [f"{float(P_t_p):.6g}", f"{float(P_s_p):.6g}"], True),
+            ]), unsafe_allow_html=True)
+            st.caption(f"Values at the snapshot times t = {t_tr:.4f} s (travelling) and t = {t_st:.4f} s "
+                       "(standing). For sound, the power is intensity times the tube area S.")
+
+    with section("8. Power along the medium at one instant", "Essential",
+                 "Left: the travelling wave's power at every point. Right: the standing mode's power, "
+                 "with nodes and antinodes labelled. Positive means flow towards +x. The purple line "
+                 "is the probe.", expanded=False):
+        if not show_probe:
+            off_msg("Probe, power and transfer")
+        else:
+            xp_t = np.linspace(0.0, xmax_snap, 800)
+            pt_snap = -K * S * trav_fields(xp_t, t_tr, A, k, w, phi, d, is_long)[2] * \
+                trav_fields(xp_t, t_tr, A, k, w, phi, d, is_long)[1]
             xp_s = np.linspace(0.0, L, 800)
-            ps_snap = standing_power(xp_s, t_st, T_ten, A, L, n_mode, w_n)
+            _, uts_s, uxs_s = stand_fields(xp_s, t_st, A, kn, wn)
+            ps_snap = -K * S * uxs_s * uts_s
+            nodes, antis = nodes_antinodes(kn, L)
             with st.container(border=True):
                 fig, (axl, axr) = plt.subplots(1, 2, figsize=(13, 4.8), dpi=120)
                 axl.fill_between(xp_t, pt_snap, 0, color=C_WAVE, alpha=0.15)
                 axl.plot(xp_t, pt_snap, color=C_WAVE, lw=2.4, label="P(x, t)")
-                axl.axhline(P_signed, ls="--", color=C_SECOND, lw=1.8, label="⟨P⟩")
+                axl.axhline(P_signed * S if False else P_signed, ls="--", color=C_SECOND, lw=1.8,
+                            label="⟨P⟩")
                 axl.axhline(0, color=p["border"], lw=1.0)
+                axl.axvline(x_p, color=C_PROBE, lw=1.6)
                 style_ax(axl, "Position x (m)", "Power P (W)", f"Travelling wave, t = {t_tr:.4f} s")
                 style_legend(axl, loc="upper right", fontsize=9)
 
                 axr.plot(xp_s, ps_snap, color=C_SECOND, lw=2.4, label="P(x, t)")
                 axr.axhline(0, color=p["border"], lw=1.0, label="⟨P⟩ = 0")
-                nodes_p = np.arange(0, n_mode + 1) * L / n_mode
-                antis_p = (np.arange(n_mode) + 0.5) * L / n_mode
-                for xn in nodes_p:
+                for xn in nodes:
                     axr.axvline(xn, color=C_NODE, ls=":", lw=1.2)
                     axr.annotate("node", (xn, 0), textcoords="offset points", xytext=(3, 6),
                                  fontsize=9, color=C_NODE, fontweight="bold")
-                for xa in antis_p:
+                for xa in antis:
                     axr.axvline(xa, color=C_AN, ls=":", lw=1.2)
                     axr.annotate("antinode", (xa, 0), textcoords="offset points", xytext=(3, 6),
                                  fontsize=9, color=C_AN, fontweight="bold")
-                axr.set_ylim(-1.25 * P_st_peak, 1.25 * P_st_peak)
-                style_ax(axr, "Position x (m)", "Power P (W)", f"Standing wave, t = {t_st:.4f} s")
+                axr.axvline(x_p, color=C_PROBE, lw=1.6)
+                peak_st = float(np.max(np.abs(ps_snap))) if np.max(np.abs(ps_snap)) > 0 else 1.0
+                axr.set_ylim(-1.25 * peak_st, 1.25 * peak_st)
+                style_ax(axr, "Position x (m)", "Power P (W)", f"Standing mode, t = {t_st:.4f} s")
                 style_legend(axr, loc="upper right", fontsize=9)
                 fig.tight_layout()
                 show(fig)
-            st.caption("In the standing wave, power is zero at every node and every antinode. "
-                       "Between them, energy moves toward a node in one half of each segment and "
-                       "away from it in the other half, so the net flow is zero.")
+            st.caption("In the standing mode, power is zero at every node and antinode. Between them, "
+                       "energy moves towards a node in one half of each segment and away in the other half, "
+                       "so the net flow is zero.")
 
-    with section("8. How energy is transferred", "Important",
-                 "The running total of energy that passes x = 0. For the travelling wave it grows "
-                 "in a straight line at ⟨P⟩, so energy keeps moving along the string.",
-                 expanded=False):
-        if not show_power:
-            off_msg("Power plots")
+    with section("9. Energy transfer through the probe", "Important",
+                 "The running total of energy that passes the probe. For the travelling wave it grows in a "
+                 "straight line at ⟨P⟩, so energy keeps moving along the medium.", expanded=False):
+        if not show_probe:
+            off_msg("Probe, power and transfer")
         else:
             tc = np.linspace(0.0, 3.0 * Tp, 1500)
-            pc = travelling_power(0.0, tc, T_ten, A, k, w, phi, d)
+            _, utc, uxc = trav_fields(x_p, tc, A, k, w, phi, d, is_long)
+            pc = -K * S * uxc * utc
             Ec = cumulative(pc, tc)
             with st.container(border=True):
                 fig, ax = plt.subplots(figsize=(10, 4.8), dpi=120)
-                ax.plot(tc, Ec, color=C_WAVE, lw=2.6, label="Energy passed x = 0 (running total)")
-                ax.plot(tc, P_signed * tc, ls="--", color=C_SECOND, lw=1.8,
-                        label="⟨P⟩ · t (steady-state rate)")
+                ax.plot(tc, Ec, color=C_WAVE, lw=2.6, label="Energy passed the probe (running total)")
+                ax.plot(tc, P_signed * tc, ls="--", color=C_SECOND, lw=1.8, label="⟨P⟩ · t")
                 ax.axhline(0, color=p["border"], lw=1.0)
-                style_ax(ax, "Time t (s)", "Energy E (J)", "Energy delivered past x = 0")
+                style_ax(ax, "Time t (s)", "Energy E (J)", "Energy delivered past the probe")
                 style_legend(ax, loc="upper left", fontsize=9)
                 fig.tight_layout()
                 show(fig)
             st.markdown(results_table(["Quantity", "Value"], [
-                ("Energy passed x = 0 per period, ⟨P⟩·T (J)", [f"{P_signed * Tp:.6f}"], True),
-                ("Energy passed x = 0 per second, ⟨P⟩ (J/s)", [f"{P_signed:.4f}"], False),
-                ("Energy per wavelength, ⟨P⟩·λ/v (J)", [f"{P_signed * lam / v:.6f}"], False),
+                ("Energy passed the probe per period, ⟨P⟩·T (J)", [f"{P_signed * Tp:.6g}"], True),
+                ("Energy passed per second, ⟨P⟩ (W)", [f"{P_signed:.6g}"], False),
+                ("Energy per wavelength, ⟨P⟩·λ/v (J)", [f"{P_signed * lam / v:.6g}"], False),
             ]), unsafe_allow_html=True)
-            st.caption("Each point on the string moves up and down but does not travel along "
-                       "the string. The energy does: it moves forward as each section of string "
-                       "pulls on the next, at speed v.")
 
-    with section("9. Power of the standing wave against time", "Important",
-                 "At a point a quarter of the way from a node to an antinode, the power swings "
-                 "positive and negative with zero average. Power is zero at nodes and antinodes.",
-                 expanded=False):
-        if not show_power:
-            off_msg("Power plots")
+    with section("10. Power at the probe against time (standing mode)", "Important",
+                 "The standing mode's power at the probe swings positive and negative, with zero average. "
+                 "Energy sloshes back and forth without any net transport.", expanded=False):
+        if not show_probe:
+            off_msg("Probe, power and transfer")
         else:
             tps = np.linspace(0.0, 2.0 * Tn, 800)
-            ps_q = standing_power(x_quarter, tps, T_ten, A, L, n_mode, w_n)
+            _, utsp, uxsp = stand_fields(x_p, tps, A, kn, wn)
+            psp = -K * S * uxsp * utsp
             with st.container(border=True):
-                fig, ax = plt.subplots(figsize=(10, 4.8), dpi=120)
-                ax.fill_between(tps, ps_q, 0, color=C_SECOND, alpha=0.15)
-                ax.plot(tps, ps_q, color=C_SECOND, lw=2.6,
-                        label=f"P(x, t) at x = L/4n = {x_quarter:.3f} m")
+                fig, ax = plt.subplots(figsize=(10, 4.6), dpi=120)
+                ax.fill_between(tps, psp, 0, color=C_SECOND, alpha=0.15)
+                ax.plot(tps, psp, color=C_SECOND, lw=2.6, label=f"P(x_p, t), x_p = {x_p:.3f} m")
                 ax.axhline(0, color=p["border"], lw=1.2, label="Average ⟨P⟩ = 0")
-                ax.set_ylim(-1.25 * P_st_peak, 1.25 * P_st_peak)
-                style_ax(ax, "Time t (s)", "Power P (W)", "Standing-wave power at one point")
+                style_ax(ax, "Time t (s)", "Power P (W)", "Standing-mode power at the probe")
                 style_legend(ax, loc="upper right", fontsize=9)
                 fig.tight_layout()
                 show(fig)
-            st.caption("Energy sloshes back and forth: it flows toward the node for half a "
-                       "period and back again for the other half. Nothing is transported on "
-                       "average, which is why a standing wave carries no net power.")
 
-    with section("10. Energy in the standing mode", "Important",
-                 "Kinetic energy (from the velocity) and potential energy (from the slope) "
-                 "trade places each period. Their sum stays at μω_n²A²L.", expanded=False):
+    with section("11. Energy in the standing mode", "Important",
+                 "Kinetic energy (from the velocity) and potential energy (from the slope or compression) "
+                 "trade places each period. Their sum stays at lin·ω_n²A²L.", expanded=False):
         if not show_energy:
             off_msg("Energy against time")
         else:
             tt = np.linspace(0.0, Tn, 240)
-            xe = np.linspace(0.0, L, 801)
+            xe_ = np.linspace(0.0, L, 801)
             KE_t = np.empty_like(tt)
             PE_t = np.empty_like(tt)
             for i, ti in enumerate(tt):
-                KE_t[i], PE_t[i] = standing_energy(xe, ti, A, L, n_mode, w_n, T_ten, mu)
+                KE_t[i], PE_t[i] = energy_standing(xe_, ti, A, kn, wn, lin, Kt)
             with st.container(border=True):
                 fig, ax = plt.subplots(figsize=(10, 4.8), dpi=120)
                 ax.plot(tt, KE_t, color=C_SECOND, lw=2.2, label="Kinetic energy")
@@ -619,123 +898,162 @@ with tab_energy:
                 fig.tight_layout()
                 show(fig)
 
-    with section("11. Conservation and accuracy checks", "Core",
-                 "Independent checks: the wave equation by finite differences, the power average, "
-                 "the energy transferred per period, the standing-wave net power, the node count, "
-                 "energy conservation, and the superposition amplitude and identity.", expanded=False):
-        # (a) wave equation residual on a finite-difference space–time grid
-        nxc, ntc = 600, 600
-        xc = np.linspace(0.0, 3.0 * lam, nxc)
-        tc2 = np.linspace(0.0, Tp, ntc, endpoint=False)
-        dxc, dtc = xc[1] - xc[0], tc2[1] - tc2[0]
-        Xg, Tg = np.meshgrid(xc, tc2)
-        Yg = travelling(Xg, Tg, A, k, w, phi, d)
-        Ytt = np.gradient(np.gradient(Yg, dtc, axis=0), dtc, axis=0)
-        Yxx = np.gradient(np.gradient(Yg, dxc, axis=1), dxc, axis=1)
+# ---------------------------- Checks tab ----------------------------
+with tab_checks:
+    with section("12. Conservation and accuracy checks", "Core",
+                 "Independent checks: the wave equation by finite differences, the power formula against "
+                 "finite differences, the average power, the peak secondary field, the standing energy, "
+                 "node count, and the superposition identity and velocities.", expanded=True):
+        # (a) wave equation residual on a finite-difference grid
+        xc = np.linspace(0.0, 3.0 * lam, 600)
+        tcg = np.linspace(0.0, Tp, 600, endpoint=False)
+        dxc, dtc = xc[1] - xc[0], tcg[1] - tcg[0]
+        Xg, Tg = np.meshgrid(xc, tcg)
+        Ug = trav_fields(Xg, Tg, A, k, w, phi, d, is_long)[0]
+        Utt = np.gradient(np.gradient(Ug, dtc, axis=0), dtc, axis=0)
+        Uxx = np.gradient(np.gradient(Ug, dxc, axis=1), dxc, axis=1)
         inner = (slice(4, -4), slice(4, -4))
-        res_wave = float(np.max(np.abs((Ytt - v**2 * Yxx)[inner]))
-                         / (v**2 * np.max(np.abs(Yxx[inner]))))
+        res_wave = float(np.max(np.abs((Utt - v**2 * Uxx)[inner])) / (v**2 * np.max(np.abs(Uxx[inner]))))
 
-        # (b) average power at x = 0 from the power formula, averaged over one period
-        Pow = travelling_power(0.0, tg_one, T_ten, A, k, w, phi, d)
-        P_num = float(np.mean(Pow))
+        # (b) average power, numerical average over a period at the probe
+        tg = np.linspace(0.0, Tp, 4000, endpoint=False)
+        P_num_series = trav_fields(x_p, tg, A, k, w, phi, d, is_long)
+        P_num_series = -K * S * P_num_series[2] * P_num_series[1]
+        P_num = float(np.mean(P_num_series))
         err_pow = abs(P_num - P_signed) / abs(P_signed)
 
-        # (c) energy passed x = 0 in one period: integral of P vs ⟨P⟩·T
-        tcum = np.linspace(0.0, Tp, 4001)
-        E_period_num = float(trap(travelling_power(0.0, tcum, T_ten, A, k, w, phi, d), tcum))
-        E_period_an = P_signed * Tp
-        err_Ep = abs(E_period_num - E_period_an) / abs(E_period_an)
+        # (c) power formula against finite differences of u
+        def u_at(x, t):
+            return trav_fields(x, t, A, k, w, phi, d, is_long)[0]
 
-        # (d) standing-wave net power over one period at a quarter point should be zero
-        ts_s = np.linspace(0.0, Tn, 4001)
-        net_st = float(trap(standing_power(x_quarter, ts_s, T_ten, A, L, n_mode, w_n), ts_s))
-        net_ok = abs(net_st) < 1e-3 * P_st_peak * Tn
+        tg_fd = np.linspace(0.0, Tp, 200, endpoint=False)
+        hx = 1e-4 * lam
+        ht = 1e-4 * Tp
+        ux_fd = (u_at(x_p + hx, tg_fd) - u_at(x_p - hx, tg_fd)) / (2 * hx)
+        ut_fd = (u_at(x_p, tg_fd + ht) - u_at(x_p, tg_fd - ht)) / (2 * ht)
+        P_fd = -K * S * ux_fd * ut_fd
+        P_an_fd = trav_fields(x_p, tg_fd, A, k, w, phi, d, is_long)
+        P_an_fd = -K * S * P_an_fd[2] * P_an_fd[1]
+        err_fd = float(np.max(np.abs(P_fd - P_an_fd)) / np.max(np.abs(P_an_fd)))
 
-        # (e) interior nodes of the standing mode, counted on a grid between the ends
+        # (d) peak secondary field at the probe
+        sec_series = sec_field(trav_fields(x_p, tg, A, k, w, phi, d, is_long)[2], K, is_long)
+        sec_peak_num = float(np.max(np.abs(sec_series)))
+        sec_peak_an = (K if is_long else 1.0) * k * A
+        err_sec = abs(sec_peak_num - sec_peak_an) / sec_peak_an
+
+        # (e) standing power averages to zero over a period at the probe
+        tsn = np.linspace(0.0, Tn, 4000, endpoint=False)
+        _, utsn, uxsn = stand_fields(x_p, tsn, A, kn, wn)
+        ps_series = -K * S * uxsn * utsn
+        net_st = float(np.mean(ps_series))
+        net_ok = abs(net_st) < 1e-3 * float(np.max(np.abs(ps_series)) + 1e-300)
+
+        # (f) interior displacement nodes of the standing mode
         xf = (np.arange(4000) + 0.5) * L / 4000
-        Yf = np.sin(n_mode * np.pi * xf / L)
-        n_int = int(np.count_nonzero(np.sign(Yf[:-1]) * np.sign(Yf[1:]) < 0))
+        sf = np.sin(kn * xf)
+        n_int = int(np.count_nonzero(sf[:-1] * sf[1:] < 0))
 
-        # (f) standing energy from the string integrals, at t = 0 and t = T/8
+        # (g) standing energy from the integrals
         xe2 = np.linspace(0.0, L, 2001)
-        KE0, PE0 = standing_energy(xe2, 0.0, A, L, n_mode, w_n, T_ten, mu)
-        KE1, PE1 = standing_energy(xe2, Tn / 8.0, A, L, n_mode, w_n, T_ten, mu)
+        KE0, PE0 = energy_standing(xe2, 0.0, A, kn, wn, lin, Kt)
+        KE1, PE1 = energy_standing(xe2, Tn / 8.0, A, kn, wn, lin, Kt)
         E0, E1 = KE0 + PE0, KE1 + PE1
         err_E = abs(E0 - E_std) / E_std
         err_cons = abs(E1 - E0) / E0
 
-        # (g) superposition amplitude
-        amp_err = abs(amp_num - A_r)
+        # (h) superposition identity
+        xg2 = np.linspace(0.0, xmax2, 200)
+        tg2 = np.linspace(0.0, Tp, 120)
+        X2, T2 = np.meshgrid(xg2, tg2)
+        lhs = sup_u(X2, T2)
+        rhs = 2.0 * A * np.cos(0.5 * (dk * X2 - d * dw * T2 - dphi)) * \
+            gfun(kbar * X2 - d * wbar * T2 + phi + 0.5 * dphi, is_long)
+        err_id = float(np.max(np.abs(lhs - rhs)) / (2.0 * A))
 
-        # (h) left + right travelling waves = 2A sin(kx) cos(ωt)
-        xq = np.linspace(0.0, 3.0 * lam, 300)
-        tq = np.linspace(0.0, Tp, 200)
-        Xq, Tq = np.meshgrid(xq, tq)
-        lr = travelling(Xq, Tq, A, k, w, 0.0, +1) + travelling(Xq, Tq, A, k, w, 0.0, -1)
-        err_id = float(np.max(np.abs(lr - 2.0 * A * np.sin(k * Xq) * np.cos(w * Tq))))
+        # (i) phase and group velocity
+        err_vp = abs(v_p - v) / v
 
         rows_chk = [
-            ("Wave equation y_tt = v²·y_xx (finite differences, relative residual)",
+            ("Wave equation u_tt = v²·u_xx (finite differences, relative residual)",
              ["0", f"{res_wave:.2e}", check_mark(res_wave < 2e-3)], True),
-            ("Average power ⟨P⟩ (W), numerical average of P(0, t) over a period",
-             [f"{P_signed:.4f}", f"{P_num:.4f}", check_mark(err_pow < 0.01)], False),
-            ("Energy passed x = 0 per period (J), integral of P vs ⟨P⟩·T",
-             [f"{E_period_an:.6f}", f"{E_period_num:.6f}", check_mark(err_Ep < 0.01)], False),
-            ("Standing wave: net power over a period at a quarter point (J)",
+            ("Average power ⟨P⟩ (W): numerical average at the probe vs formula",
+             [f"{P_signed:.6g}", f"{P_num:.6g}", check_mark(err_pow < 0.01)], False),
+            ("Power formula −K·S·∂u/∂x·∂u/∂t vs finite differences (max relative error)",
+             ["0", f"{err_fd:.2e}", check_mark(err_fd < 1e-4)], False),
+            ("Peak secondary field " + ("K·k·A (Pa)" if is_long else "k·A (1/m)"),
+             [f"{sec_peak_an:.6g}", f"{sec_peak_num:.6g}", check_mark(err_sec < 0.01)], False),
+            ("Standing mode: net power over a period at the probe (W)",
              ["0", f"{net_st:.2e}", check_mark(net_ok)], False),
-            ("Interior nodes of mode n (should be n − 1)",
+            ("Interior displacement nodes (should be n − 1)",
              [str(n_mode - 1), str(n_int), check_mark(n_int == n_mode - 1)], False),
-            ("Standing energy μω_n²A²L (J), from the string integrals",
+            ("Standing energy lin·ω_n²·A²·L (J), from the integrals",
              [f"{E_std:.6e}", f"{E0:.6e}", check_mark(err_E < 1e-3)], False),
-            ("Energy conserved: total at t = T/8 equals total at t = 0 (J)",
+            ("Energy conserved: total at T/8 equals total at t = 0 (J)",
              [f"{E0:.6e}", f"{E1:.6e}", check_mark(err_cons < 1e-3)], False),
-            ("Superposition amplitude 2A|cos(Δφ/2)| (m)",
-             [f"{A_r:.5f}", f"{amp_num:.5f}", check_mark(amp_err < 1e-3 * A)], False),
-            ("Left + right waves = 2A sin(kx) cos(ωt), maximum error (m)",
+            ("Superposition identity: sum = 2A cos(Δk·x/2…)·carrier (max error / 2A)",
              ["0", f"{err_id:.2e}", check_mark(err_id < 1e-9)], False),
+            ("Phase velocity v_p = ω̄/k̄ equals v (relative error)",
+             ["0", f"{err_vp:.2e}", check_mark(err_vp < 1e-9)], False),
         ]
+        if beat_on:
+            err_vg = abs(v_g - v) / v
+            rows_chk.append(("Group velocity v_g = Δω/Δk equals v (relative error)",
+                             ["0", f"{err_vg:.2e}", check_mark(err_vg < 1e-9)], False))
         st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"], rows_chk),
                     unsafe_allow_html=True)
-        st.caption("The power rows use the formula P = −T·∂y/∂x·∂y/∂t, integrated numerically, "
-                   "so they test the algebra behind ⟨P⟩ = ½μvω²A². The energy checks use the string "
-                   "integrals, not the closed-form total. The wave-equation residual measures "
-                   "discretisation error only.")
+        st.caption("The power checks use P = −K·S·∂u/∂x·∂u/∂t, which for sound is the intensity times S. "
+                   "The energy checks use the integrals of kinetic and potential energy. The superposition "
+                   "identity is checked on a grid against the closed form.")
 
+# ---------------------------- Derivations tab -----------------------
 with tab_eq:
     with section("Full equation list", "Optional",
-                 "Every equation used on this page.", expanded=False):
-        st.markdown("**1. Wave equation**")
-        st.latex(r"\frac{\partial^2 y}{\partial t^2} = v^2\,\frac{\partial^2 y}{\partial x^2}, \qquad v = \sqrt{\frac{T}{\mu}}")
-        st.markdown("**2. Travelling wave**")
-        st.latex(r"y(x,t) = A\sin(kx - \omega t + \varphi), \qquad k = \frac{2\pi}{\lambda}, \quad \omega = 2\pi f, \quad v = \frac{\omega}{k} = f\lambda")
-        st.markdown("**3. Instantaneous power along the string**")
-        st.latex(r"P(x,t) = -T\,\frac{\partial y}{\partial x}\,\frac{\partial y}{\partial t}")
-        st.markdown("**4. Power of the travelling wave**")
-        st.latex(r"P(x,t) = d\,T A^2 k\omega\cos^2(kx - d\omega t + \varphi), \qquad \langle P\rangle = \tfrac{1}{2}\mu v\omega^2 A^2")
-        st.markdown("**5. Standing wave with fixed ends**")
-        st.latex(r"y(x,t) = 2A\sin\!\left(\frac{n\pi x}{L}\right)\cos(\omega_n t), \qquad f_n = \frac{n v}{2L}, \qquad \lambda_n = \frac{2L}{n}")
-        st.markdown("**6. Power of the standing wave**")
-        st.latex(r"P(x,t) = T A^2\frac{n\pi}{L}\,\omega_n\,\sin\!\left(\frac{2n\pi x}{L}\right)\sin(2\omega_n t), \qquad \langle P\rangle = 0")
-        st.markdown("**7. Nodes and antinodes**")
-        st.latex(r"\text{nodes: } x_j = \frac{jL}{n}\ (j = 0,\dots,n), \qquad \text{antinodes: } x_j = \frac{(2j+1)L}{2n}")
-        st.markdown("**8. Superposition of two identical waves**")
-        st.latex(r"y_1 + y_2 = 2A\cos\!\left(\frac{\Delta\varphi}{2}\right)\sin\!\left(kx - \omega t + \varphi + \frac{\Delta\varphi}{2}\right)")
-        st.latex(r"A_{\text{resultant}} = 2A\left|\cos\frac{\Delta\varphi}{2}\right|")
-        st.markdown("**9. Energy of the standing mode**")
-        st.latex(r"E_k = \tfrac{1}{2}\mu\int_0^L \left(\frac{\partial y}{\partial t}\right)^2 dx, \qquad E_p = \tfrac{1}{2}T\int_0^L \left(\frac{\partial y}{\partial x}\right)^2 dx, \qquad E = \mu\,\omega_n^2 A^2 L")
-        st.markdown("**10. Symbols and units**")
+                 "Every equation used on this page, for both wave types.", expanded=False):
+        st.markdown("**1. Wave equation (both types)**")
+        st.latex(r"\frac{\partial^2 u}{\partial t^2} = v^2\,\frac{\partial^2 u}{\partial x^2}, \qquad v = \sqrt{\frac{K}{\rho_{\text{eff}}}}")
+        st.markdown("**2. Transverse wave on a string**")
+        st.latex(r"v = \sqrt{\frac{T}{\mu}}, \qquad y(x,t) = A\sin(kx - \omega t + \varphi)")
+        st.markdown("**3. Longitudinal wave in a medium**")
+        st.latex(r"v = \sqrt{\frac{B}{\rho}}, \qquad \xi(x,t) = A\cos(kx - \omega t + \varphi)")
+        st.latex(r"\Delta P(x,t) = -B\frac{\partial\xi}{\partial x} = BkA\sin(kx - \omega t + \varphi)")
+        st.markdown("**4. Instantaneous power (string) and intensity (sound)**")
+        st.latex(r"P = -T\,\frac{\partial y}{\partial x}\frac{\partial y}{\partial t}, \qquad I = -B\,\frac{\partial \xi}{\partial x}\frac{\partial \xi}{\partial t} = \Delta P\,\frac{\partial \xi}{\partial t}")
+        st.markdown("**5. Average power and intensity**")
+        st.latex(r"\langle P\rangle = \tfrac{1}{2}\mu v\omega^2A^2 \;\text{(string)}, \qquad \langle I\rangle = \tfrac{1}{2}\rho v\omega^2A^2, \quad \langle P\rangle = \langle I\rangle S \;\text{(sound)}")
+        st.markdown("**6. Superposition with two frequencies**")
+        st.latex(r"u_1 + u_2 = 2A\cos\!\left(\frac{\Delta k\,x - \Delta\omega\,t - \Delta\varphi}{2}\right)\,g\!\left(\bar k x - \bar\omega t + \varphi + \tfrac{\Delta\varphi}{2}\right)")
+        st.markdown("Here $g = \\sin$ for a string and $g = \\cos$ for sound. The envelope is $2A|\\cos(\\cdot)|$, so the beat frequency is $|f_1 - f_2|$.")
+        st.markdown("**7. Phase and group velocity**")
+        st.latex(r"v_p = \frac{\bar\omega}{\bar k}, \qquad v_g = \frac{\Delta\omega}{\Delta k}")
+        st.markdown("For a non-dispersive medium, $\\omega = vk$, so $v_p = v_g = v$.")
+        st.markdown("**8. Standing modes**")
+        st.latex(r"\text{closed–closed: } k_n = \frac{n\pi}{L}, \quad f_n = \frac{nv}{2L}")
+        st.latex(r"\text{closed–open: } k_n = \frac{(2n-1)\pi}{2L}, \quad f_n = \frac{(2n-1)v}{4L}")
+        st.latex(r"u(x,t) = 2A\sin(k_n x)\cos(\omega_n t)")
+        st.markdown("**9. Pressure and displacement in a standing sound wave**")
+        st.latex(r"\Delta P(x,t) = -2AB\,k_n\cos(k_n x)\cos(\omega_n t)")
+        st.markdown("Displacement nodes ($\\sin k_n x = 0$) are pressure antinodes ($\\cos k_n x = \\pm 1$), and the reverse.")
+        st.markdown("**10. Standing-mode power and energy**")
+        st.latex(r"P(x,t) = K S A^2 k_n\omega_n\sin(2k_n x)\sin(2\omega_n t), \qquad \langle P\rangle = 0")
+        st.latex(r"E = \text{lin}\cdot\omega_n^2A^2L, \qquad \text{lin} = \mu \text{ (string)},\; \rho S \text{ (sound)}")
+        st.markdown("**11. Symbols and units**")
         st.markdown(
             "| Symbol | Meaning | Unit |\n"
             "|---|---|---|\n"
             "| $T$ | string tension | N |\n"
-            "| $\\mu$ | linear density | kg/m |\n"
+            "| $\\mu$ | linear density of the string | kg/m |\n"
+            "| $B$ | bulk modulus | Pa |\n"
+            "| $\\rho$ | density of the medium | kg/m³ |\n"
+            "| $S$ | tube cross-section | m² |\n"
             "| $v$ | wave speed | m/s |\n"
             "| $A$ | amplitude | m |\n"
             "| $k$, $\\omega$ | wave number, angular frequency | rad/m, rad/s |\n"
-            "| $\\lambda$, $f$ | wavelength, frequency | m, Hz |\n"
+            "| $u$, $\\xi$, $y$ | displacement | m |\n"
+            "| $\\Delta P$ | acoustic pressure | Pa |\n"
             "| $P$, $\\langle P\\rangle$ | instantaneous and average power | W |\n"
-            "| $L$ | string length (fixed ends) | m |\n"
+            "| $I$, $\\langle I\\rangle$ | instantaneous and average intensity | W/m² |\n"
+            "| $L$ | length of the medium | m |\n"
             "| $n$ | mode number | dimensionless |\n"
         )
 
