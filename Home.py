@@ -1,6 +1,8 @@
-"""PhysSim — Physics Simulations Lab home page with Van der Waals Gas flagship hero and visual catalog."""
+"""PhysSim — Physics Simulations Lab home page with featured cards and a visual catalog."""
 
 from __future__ import annotations
+
+import math
 
 import streamlit as st
 from lib.ui import apply_css, badge_html, get_palette, render_footer, theme_toggle
@@ -19,6 +21,7 @@ MONOGRAM_SVG = (
     '</svg>'
 )
 
+# Featured cards, shown side by side (65 : 35)
 FLAGSHIP = {
     "title": "Van der Waals Real Gas",
     "icon": "🧪",
@@ -32,67 +35,19 @@ FLAGSHIP = {
     "file": "pages/van_der_Waals_gas.py",
 }
 
-
-def card_thumbnail_svg(key: str, p: dict[str, str]) -> str:
-    """Return a clean, theme-aware mini-plot SVG thumbnail for each simulation card."""
-    bg = p["surface_alt"]
-    bd = p["border"]
-    pr = p["primary"]
-    wm = p["accent_warm"]
-    mu = p["muted"]
-    tx = p["text"]
-    wrap = (
-        f'<svg viewBox="0 0 260 92" width="100%" xmlns="http://www.w3.org/2000/svg" '
-        f'style="background:{bg};border:1px solid {bd};border-radius:8px;display:block;margin-bottom:0.65rem;">'
-    )
-    if key == "fourier":
-        body = (
-            f'<line x1="16" y1="46" x2="244" y2="46" stroke="{bd}" stroke-width="1"/>'
-            f'<polyline points="20,46 20,20 95,20 95,72 170,72 170,20 240,20" fill="none" stroke="{mu}" stroke-width="1.3" stroke-dasharray="3 2"/>'
-            f'<path d="M20,46 C26,14 34,26 57,20 C80,14 89,14 95,46 C101,78 109,66 132,72 C155,78 164,78 170,46 C176,14 184,26 207,20 C225,15 234,15 240,22" '
-            f'fill="none" stroke="{pr}" stroke-width="2.2"/>'
-        )
-    elif key == "collisions":
-        body = (
-            f'<line x1="16" y1="74" x2="244" y2="74" stroke="{bd}" stroke-width="1.2"/>'
-            f'<line x1="65" y1="46" x2="112" y2="46" stroke="{pr}" stroke-width="2"/>'
-            f'<polygon points="112,46 104,42 104,50" fill="{pr}"/>'
-            f'<circle cx="65" cy="46" r="14" fill="{pr}" stroke="{tx}" stroke-width="1"/>'
-            f'<line x1="195" y1="46" x2="152" y2="46" stroke="{wm}" stroke-width="2"/>'
-            f'<polygon points="152,46 160,42 160,50" fill="{wm}"/>'
-            f'<circle cx="195" cy="46" r="12" fill="{wm}" stroke="{tx}" stroke-width="1"/>'
-            f'<text x="130" y="34" fill="#EF4444" font-size="12" font-weight="700" text-anchor="middle">×</text>'
-        )
-    elif key == "projectile":
-        body = (
-            f'<line x1="16" y1="76" x2="244" y2="76" stroke="{bd}" stroke-width="1.2"/>'
-            f'<path d="M22,76 Q105,4 195,76 Q218,52 242,76" fill="none" stroke="#22C55E" stroke-width="1.4" stroke-dasharray="4 3"/>'
-            f'<path d="M22,76 Q85,18 148,76 Q168,55 188,76" fill="none" stroke="{pr}" stroke-width="2.3"/>'
-            f'<circle cx="188" cy="76" r="3.5" fill="{wm}"/>'
-        )
-    elif key == "pendulum":
-        body = (
-            f'<line x1="130" y1="12" x2="130" y2="82" stroke="{bd}" stroke-width="1.2" stroke-dasharray="3 3"/>'
-            f'<line x1="130" y1="14" x2="182" y2="62" stroke="{tx}" stroke-width="2.0"/>'
-            f'<circle cx="130" cy="14" r="3.2" fill="{mu}"/>'
-            f'<path d="M130,36 A22,22 0 0,0 146,29" fill="none" stroke="#EF4444" stroke-width="1.6"/>'
-            f'<circle cx="182" cy="62" r="9" fill="{pr}" stroke="{tx}" stroke-width="1"/>'
-            f'<line x1="182" y1="62" x2="160" y2="76" stroke="#22C55E" stroke-width="2"/>'
-        )
-    else:  # heat
-        body = (
-            f'<defs><linearGradient id="wallg" x1="0" y1="0" x2="1" y2="0">'
-            f'<stop offset="0%" stop-color="#DC2626" stop-opacity="0.85"/>'
-            f'<stop offset="100%" stop-color="#2563EB" stop-opacity="0.85"/></linearGradient></defs>'
-            f'<rect x="78" y="16" width="104" height="60" fill="url(#wallg)" stroke="{tx}" stroke-width="1.2" rx="3"/>'
-            f'<line x1="36" y1="32" x2="224" y2="32" stroke="{tx}" stroke-width="1.8"/>'
-            f'<line x1="36" y1="46" x2="224" y2="46" stroke="{tx}" stroke-width="1.8"/>'
-            f'<line x1="36" y1="60" x2="224" y2="60" stroke="{tx}" stroke-width="1.8"/>'
-            f'<polygon points="224,46 216,42 216,50" fill="{tx}"/>'
-            f'<line x1="78" y1="22" x2="182" y2="70" stroke="{wm}" stroke-width="2" stroke-dasharray="3 2"/>'
-        )
-    return wrap + body + "</svg>"
-
+WAVES_FEATURE = {
+    "key": "waves",
+    "title": "Waves: String and Sound",
+    "icon": "🌊",
+    "topic": "Waves",
+    "difficulty": "Intermediate",
+    "desc": (
+        "Transverse waves on a string and longitudinal sound waves: standing modes for four boundary "
+        "conditions, reflection, impedance, dispersion, beats, damping and power transfer."
+    ),
+    "highlights": "4 Boundary Conditions · 11 Presets · Beats & Dispersion",
+    "file": "pages/waves.py",
+}
 
 SIMS = [
     {
@@ -149,7 +104,7 @@ DIFFICULTY_LEVEL = {
 }
 
 # ---------------------------------------------------------------------------
-# Theme Toggle FIRST so CSS & palette reflect active mode immediately
+# Theme toggle first so CSS and palette reflect the active mode immediately
 # ---------------------------------------------------------------------------
 top_l, top_r = st.columns([5, 1])
 with top_r:
@@ -235,14 +190,85 @@ apply_css(HOME_CSS)
 with top_l:
     st.markdown(
         f'<div class="ps-brand-row">{MONOGRAM_SVG}<h1 class="ps-brand-name">PhysSim</h1></div>'
-        '<p class="ps-hero-sub">Interactive physics simulations for thermodynamics, signals, mechanics, and heat transfer. '
+        '<p class="ps-hero-sub">Interactive physics simulations for thermodynamics, signals, mechanics, waves, and heat transfer. '
         'Adjust parameters, inspect live plots, and verify the underlying equations.</p>',
         unsafe_allow_html=True,
     )
 
-# ---------------------------------------------------------------------------
-# Flagship Hero Card: Van der Waals Real Gas
-# ---------------------------------------------------------------------------
+
+def card_thumbnail_svg(key: str, p: dict[str, str]) -> str:
+    """Return a clean, theme-aware mini-plot SVG thumbnail for each simulation card."""
+    bg = p["surface_alt"]
+    bd = p["border"]
+    pr = p["primary"]
+    wm = p["accent_warm"]
+    mu = p["muted"]
+    tx = p["text"]
+    wrap = (
+        f'<svg viewBox="0 0 260 92" width="100%" xmlns="http://www.w3.org/2000/svg" '
+        f'style="background:{bg};border:1px solid {bd};border-radius:8px;display:block;margin-bottom:0.65rem;">'
+    )
+    if key == "fourier":
+        body = (
+            f'<line x1="16" y1="46" x2="244" y2="46" stroke="{bd}" stroke-width="1"/>'
+            f'<polyline points="20,46 20,20 95,20 95,72 170,72 170,20 240,20" fill="none" stroke="{mu}" stroke-width="1.3" stroke-dasharray="3 2"/>'
+            f'<path d="M20,46 C26,14 34,26 57,20 C80,14 89,14 95,46 C101,78 109,66 132,72 C155,78 164,78 170,46 C176,14 184,26 207,20 C225,15 234,15 240,22" '
+            f'fill="none" stroke="{pr}" stroke-width="2.2"/>'
+        )
+    elif key == "collisions":
+        body = (
+            f'<line x1="16" y1="74" x2="244" y2="74" stroke="{bd}" stroke-width="1.2"/>'
+            f'<line x1="65" y1="46" x2="112" y2="46" stroke="{pr}" stroke-width="2"/>'
+            f'<polygon points="112,46 104,42 104,50" fill="{pr}"/>'
+            f'<circle cx="65" cy="46" r="14" fill="{pr}" stroke="{tx}" stroke-width="1"/>'
+            f'<line x1="195" y1="46" x2="152" y2="46" stroke="{wm}" stroke-width="2"/>'
+            f'<polygon points="152,46 160,42 160,50" fill="{wm}"/>'
+            f'<circle cx="195" cy="46" r="12" fill="{wm}" stroke="{tx}" stroke-width="1"/>'
+            f'<text x="130" y="34" fill="#EF4444" font-size="12" font-weight="700" text-anchor="middle">×</text>'
+        )
+    elif key == "projectile":
+        body = (
+            f'<line x1="16" y1="76" x2="244" y2="76" stroke="{bd}" stroke-width="1.2"/>'
+            f'<path d="M22,76 Q105,4 195,76 Q218,52 242,76" fill="none" stroke="#22C55E" stroke-width="1.4" stroke-dasharray="4 3"/>'
+            f'<path d="M22,76 Q85,18 148,76 Q168,55 188,76" fill="none" stroke="{pr}" stroke-width="2.3"/>'
+            f'<circle cx="188" cy="76" r="3.5" fill="{wm}"/>'
+        )
+    elif key == "pendulum":
+        body = (
+            f'<line x1="130" y1="12" x2="130" y2="82" stroke="{bd}" stroke-width="1.2" stroke-dasharray="3 3"/>'
+            f'<line x1="130" y1="14" x2="182" y2="62" stroke="{tx}" stroke-width="2.0"/>'
+            f'<circle cx="130" cy="14" r="3.2" fill="{mu}"/>'
+            f'<path d="M130,36 A22,22 0 0,0 146,29" fill="none" stroke="#EF4444" stroke-width="1.6"/>'
+            f'<circle cx="182" cy="62" r="9" fill="{pr}" stroke="{tx}" stroke-width="1"/>'
+            f'<line x1="182" y1="62" x2="160" y2="76" stroke="#22C55E" stroke-width="2"/>'
+        )
+    elif key == "waves":
+        pts = " ".join(
+            f"{16 + i * 4:.1f},{46 - 22 * math.sin(2 * math.pi * i * 4 / 112):.1f}"
+            for i in range(58)
+        )
+        body = (
+            f'<line x1="16" y1="46" x2="244" y2="46" stroke="{bd}" stroke-width="1"/>'
+            f'<line x1="16" y1="24" x2="244" y2="24" stroke="{bd}" stroke-width="1" stroke-dasharray="3 3"/>'
+            f'<line x1="16" y1="68" x2="244" y2="68" stroke="{bd}" stroke-width="1" stroke-dasharray="3 3"/>'
+            f'<polyline points="{pts}" fill="none" stroke="{pr}" stroke-width="2.2"/>'
+            f'<polygon points="236,46 228,42 228,50" fill="{wm}"/>'
+        )
+    else:  # heat
+        body = (
+            f'<defs><linearGradient id="wallg" x1="0" y1="0" x2="1" y2="0">'
+            f'<stop offset="0%" stop-color="#DC2626" stop-opacity="0.85"/>'
+            f'<stop offset="100%" stop-color="#2563EB" stop-opacity="0.85"/></linearGradient></defs>'
+            f'<rect x="78" y="16" width="104" height="60" fill="url(#wallg)" stroke="{tx}" stroke-width="1.2" rx="3"/>'
+            f'<line x1="36" y1="32" x2="224" y2="32" stroke="{tx}" stroke-width="1.8"/>'
+            f'<line x1="36" y1="46" x2="224" y2="46" stroke="{tx}" stroke-width="1.8"/>'
+            f'<line x1="36" y1="60" x2="224" y2="60" stroke="{tx}" stroke-width="1.8"/>'
+            f'<polygon points="224,46 216,42 216,50" fill="{tx}"/>'
+            f'<line x1="78" y1="22" x2="182" y2="70" stroke="{wm}" stroke-width="2" stroke-dasharray="3 2"/>'
+        )
+    return wrap + body + "</svg>"
+
+
 VDW_PREVIEW_SVG = (
     f'<svg viewBox="0 0 280 150" width="100%" xmlns="http://www.w3.org/2000/svg" '
     f'style="background:{p["surface_alt"]};border:1px solid {p["border"]};border-radius:10px;display:block;">'
@@ -257,9 +283,13 @@ VDW_PREVIEW_SVG = (
     '</svg>'
 )
 
-with st.container(border=True):
-    fh_left, fh_right = st.columns([2.1, 1.0])
-    with fh_left:
+# ---------------------------------------------------------------------------
+# Featured row: Van der Waals (65%) beside Waves (35%)
+# ---------------------------------------------------------------------------
+fh_left, fh_right = st.columns([65, 35], gap="medium")
+
+with fh_left:
+    with st.container(border=True):
         flag_badges = (
             badge_html("Flagship", "Essential")
             + " "
@@ -274,17 +304,36 @@ with st.container(border=True):
             f'<div class="ps-flagship-meta">{FLAGSHIP["highlights"]}</div>',
             unsafe_allow_html=True,
         )
-        if st.button("Open Van der Waals Gas", key="open_flagship_vdw", type="primary"):
+        if st.button("Open Van der Waals gas", key="open_flagship_vdw", type="primary"):
             st.switch_page(FLAGSHIP["file"])
-    with fh_right:
         st.markdown(VDW_PREVIEW_SVG, unsafe_allow_html=True)
 
+with fh_right:
+    with st.container(border=True):
+        wave_badges = (
+            badge_html("Featured", "Essential")
+            + " "
+            + badge_html(WAVES_FEATURE["topic"], "Core")
+            + " "
+            + badge_html(WAVES_FEATURE["difficulty"], "Important")
+        )
+        st.markdown(
+            f'<div style="margin-bottom:0.35rem;">{wave_badges}</div>'
+            f'<div class="ps-flagship-title"><span>{WAVES_FEATURE["icon"]}</span><span>{WAVES_FEATURE["title"]}</span></div>'
+            f'<p class="ps-flagship-desc">{WAVES_FEATURE["desc"]}</p>'
+            f'<div class="ps-flagship-meta">{WAVES_FEATURE["highlights"]}</div>',
+            unsafe_allow_html=True,
+        )
+        if st.button("Open Waves", key="open_featured_waves", type="primary", use_container_width=True):
+            st.switch_page(WAVES_FEATURE["file"])
+        st.markdown(card_thumbnail_svg(WAVES_FEATURE["key"], p), unsafe_allow_html=True)
+
 # ---------------------------------------------------------------------------
-# Simulation Catalog Grid (with mini-plot thumbnails)
+# Simulation catalog grid
 # ---------------------------------------------------------------------------
 st.markdown('<div class="ps-section-label">Simulation Catalog</div>', unsafe_allow_html=True)
 
-topics = ["All", "Signals", "Mechanics", "Heat", "Gases"]
+topics = ["All", "Signals", "Mechanics", "Heat"]
 selected_topic = st.radio(
     "Filter by topic",
     options=topics,
@@ -293,11 +342,10 @@ selected_topic = st.radio(
     key="home_topic_filter",
 )
 
-all_catalog = SIMS + [FLAGSHIP]
 if selected_topic == "All":
     filtered_sims = SIMS
 else:
-    filtered_sims = [s for s in all_catalog if s["topic"] == selected_topic]
+    filtered_sims = [s for s in SIMS if s["topic"] == selected_topic]
 
 st.write("")
 
@@ -312,7 +360,7 @@ for row_start in range(0, len(filtered_sims), cols_per_row):
                 diff_badge = badge_html(
                     sim["difficulty"], DIFFICULTY_LEVEL.get(sim["difficulty"], "Input")
                 )
-                thumb = card_thumbnail_svg(sim.get("key", ""), p) if "key" in sim else VDW_PREVIEW_SVG
+                thumb = card_thumbnail_svg(sim["key"], p)
                 st.markdown(
                     thumb
                     + f'<div class="ps-card-title"><span>{sim["icon"]}</span><span>{sim["title"]}</span></div>'
