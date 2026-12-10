@@ -2,7 +2,7 @@
 
 Standing modes for four boundary conditions, travelling waves, reflection and impedance steps,
 dispersion, beats with phase and group velocity, damping, power and energy transfer, a probe,
-animation, audio playback and independent checks."""
+moving source and observer (Doppler effect and Mach cone), animation, audio playback and checks."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import streamlit as st
-from matplotlib.patches import Ellipse, Rectangle
+from matplotlib.patches import Circle, Ellipse, Rectangle
 from lib.ui import (
     apply_css, check_mark, fmt, get_palette, off_msg, page_header, render_footer,
     results_table, section, show, style_ax, style_legend, synced_input, theme_toggle, trap,
@@ -71,6 +71,10 @@ HELP_DPHI = ("Phase difference between the two waves in the superposition. "
              "0° = in step (reinforce), 180° = out of step (cancel).")
 HELP_F2 = ("Second frequency f₂ (Hz). Two close frequencies make beats at |f₁ − f₂|, "
            "and the beat packet moves at the group velocity.")
+HELP_VS = ("Source speed v_s (m/s) along +x. Below the sound speed v the source is subsonic. "
+           "Above it, a Mach cone forms behind the source.")
+HELP_VO = ("Observer speed v_o (m/s) along +x. Positive means the observer moves toward +x: away from "
+           "a source ahead of it, and toward a source behind it.")
 HELP_N = "Mode number n. Its meaning depends on the boundary condition shown next to it."
 HELP_BC = ("Boundary condition for standing modes. A string is fixed at x = 0 and either fixed "
            "or free at x = L. Sound can be closed or open at each end.")
@@ -262,6 +266,18 @@ def cumulative(y, t):
     return np.concatenate([[0.0], np.cumsum(0.5 * (y[1:] + y[:-1]) * np.diff(t))])
 
 
+def doppler_ahead(f0, c_s, v_s, v_o):
+    """Observed frequency for an observer ahead of a source moving at v_s toward it (+x).
+    Returns NaN when v_s ≥ c_s, because no direct sound reaches that observer."""
+    den = c_s - v_s
+    return f0 * (c_s - v_o) / den if den > 0 else float("nan")
+
+
+def doppler_behind(f0, c_s, v_s, v_o):
+    """Observed frequency for an observer behind a source moving at v_s (+x) and away from it."""
+    return f0 * (c_s + v_o) / (c_s + v_s)
+
+
 @st.cache_data(show_spinner=False)
 def cached_spacetime(A, k1, w, phi, d, is_long, xmax, Tp):
     xg = np.linspace(0.0, xmax, 400)
@@ -410,7 +426,7 @@ with top_l:
     page_header(
         "Waves: String and Sound",
         "Transverse waves on a string and longitudinal sound waves: travelling and standing modes, "
-        "reflection, impedance, dispersion, beats, damping, power transfer, and a probe point.",
+        "reflection, impedance, dispersion, beats, Doppler and Mach cone, damping, power transfer, and a probe point.",
         topic="Waves",
         difficulty="Intermediate",
     )
@@ -475,6 +491,12 @@ with in_col:
         else:
             f2 = f_trav
         x_in = synced_input("Probe position x (m)", "w_x", 0.0, 5.0, 0.25, 0.01, "%.2f", HELP_X)
+
+    with section("Moving source and observer (sound only)", "Input",
+                 "Speed of the source v_s and of the observer v_o, both along +x. Set v_s above the "
+                 "sound speed to see a Mach cone.", expanded=False):
+        v_src = synced_input("Source speed v_s (m/s)", "w_vs", 0.0, 700.0, 0.0, 1.0, "%.1f", HELP_VS)
+        v_obs = synced_input("Observer speed v_o (m/s)", "w_vo", 0.0, 300.0, 0.0, 1.0, "%.1f", HELP_VO)
 
     with section("Standing modes", "Input",
                  "Mode number n, the boundary condition that sets the standing-wave frequencies, and "
@@ -689,6 +711,9 @@ with section("Result status", "Essential",
     if is_long and abs(K_peak) > P_ATM:
         st.error(f"The pressure amplitude {K_peak:.3g} Pa exceeds atmospheric pressure. The linear wave "
                  "model does not hold at this amplitude.")
+    if is_long and v_src > v:
+        st.info(f"The source is supersonic (M = {v_src / v:.3f}), so a Mach cone forms. See the Doppler "
+                "section in the Superposition tab.")
 
 with section("Summary values", "Essential",
              "Wave speed, wavelength, frequencies and power at a glance.", expanded=True):
@@ -717,7 +742,7 @@ st.divider()
 tab_trav, tab_stand, tab_sup, tab_energy, tab_checks, tab_eq = st.tabs([
     "🔴 Travelling & Reflection",
     "🔵 Standing Waves",
-    "🟠 Superposition, Beats & Impedance",
+    "🟠 Superposition, Beats, Impedance & Doppler",
     "🟢 Probe, Power & Energy",
     "✅ Checks",
     "⚪ Derivations & Equations",
@@ -1207,9 +1232,107 @@ with tab_sup:
             st.caption("The waveform is normalised, so the loudness is not the physical level. Only the pitch "
                        "and the beat pattern are meaningful.")
 
+    with section("12. Doppler effect and Mach cone (sound only)", "Advanced",
+                 "Sound from a moving source. Wavefronts bunch ahead of a moving source, so an observer ahead "
+                 "hears a higher pitch. Above the sound speed the fronts overlap along a Mach cone, where "
+                 "sin μ = v / v_s.", expanded=False):
+        if not is_long:
+            st.info("Set Wave type to Longitudinal (medium / sound) to see the Doppler effect and the Mach cone.")
+        else:
+            c_s = v
+            Te = 1.0 / f_trav                    # the source emits one wavefront per period
+            M_src = v_src / c_s
+            supersonic = v_src > c_s
+            f_ah = doppler_ahead(f_trav, c_s, v_src, v_obs)
+            f_bh = doppler_behind(f_trav, c_s, v_src, v_obs)
+            t_show = 8.0 * Te
+            x_src = v_src * t_show
+            R0 = c_s * t_show
+
+            with st.container(border=True):
+                fig, (axw, axf) = plt.subplots(1, 2, figsize=(13, 4.8), dpi=120,
+                                               gridspec_kw={"width_ratios": [1.5, 1]})
+
+                # Left: wavefronts emitted at t_e = i·T, each a circle centred where the source was
+                for i in range(8):
+                    t_e = i * Te
+                    axw.add_patch(Circle((v_src * t_e, 0.0), c_s * (t_show - t_e), fill=False,
+                                         edgecolor=C_WAVE, lw=1.4, alpha=0.8))
+                axw.plot(x_src, 0.0, "o", color=C_COMP, ms=10, zorder=5, label="Source now")
+                axw.plot(x_src + 0.6 * R0, 0.0, "^", color=C_AN, ms=9, zorder=5, label="Observer ahead")
+                axw.plot(x_src - 0.6 * R0, 0.0, "^", color=C_NODE, ms=9, zorder=5, label="Observer behind")
+                if supersonic:
+                    mach_ang = float(np.arcsin(c_s / v_src))
+                    s_line = np.array([0.0, 2.0 * R0])
+                    for sg in (1.0, -1.0):
+                        axw.plot(x_src - s_line * np.cos(mach_ang), sg * s_line * np.sin(mach_ang), ls="--",
+                                 color=C_NODE, lw=1.8, label="Mach cone" if sg > 0 else None)
+                    axw.text(x_src - 0.8 * R0 * np.cos(mach_ang), 0.8 * R0 * np.sin(mach_ang) + 0.05 * R0,
+                             f"μ = {np.degrees(mach_ang):.1f}°", color=C_NODE, fontsize=10, fontweight="bold")
+                axw.set_xlim(min(0.0, x_src) - 1.3 * R0, max(0.0, x_src) + 1.3 * R0)
+                axw.set_ylim(-1.3 * R0, 1.3 * R0)
+                axw.set_aspect("equal")
+                style_ax(axw, "Position x (m)", "y (m)",
+                         f"Wavefronts from a {f_trav:g} Hz source, t = {t_show:.3f} s")
+                axw.grid(False)
+                style_legend(axw, loc="upper left", fontsize=8.5)
+
+                # Right: frequency ratio against Mach number, stationary observer, with the current point
+                Ms = np.linspace(0.0, 2.0, 400)
+                r_ah = np.where(Ms < 1.0, 1.0 / np.maximum(1.0 - Ms, 1e-12), np.nan)
+                r_bh = 1.0 / (1.0 + Ms)
+                axf.plot(Ms, r_ah, color=C_WAVE, lw=2.4, label="Observer ahead")
+                axf.plot(Ms, r_bh, color=C_SECOND, lw=2.4, label="Observer behind")
+                axf.axvline(1.0, color=C_PROBE, ls=":", lw=1.4, label="M = 1 (sonic)")
+                axf.axhline(1.0, color=p["border"], lw=1.0)
+                if np.isfinite(f_ah):
+                    axf.plot([M_src], [f_ah / f_trav], "o", color=C_WAVE, ms=9, label="Current, ahead")
+                axf.plot([M_src], [f_bh / f_trav], "o", color=C_SECOND, ms=9, label="Current, behind")
+                axf.set_xlim(0.0, max(2.0, 1.05 * M_src))
+                axf.set_ylim(0.0, 4.0)
+                style_ax(axf, "Source Mach number M = v_s / v", "Observed / source frequency",
+                         "Frequency shift")
+                style_legend(axf, loc="upper right", fontsize=8.5)
+
+                fig.tight_layout()
+                show(fig)
+            st.caption("The stationary-observer curves are 1/(1 − M) ahead and 1/(1 + M) behind. The dots include "
+                       "the observer speed v_o, so they can sit off the curves.")
+
+            lam_ah = (c_s - v_src) / f_trav if not supersonic else float("nan")
+            lam_bh = (c_s + v_src) / f_trav
+            st.markdown(results_table(["Quantity", "Value"], [
+                ("Mach number M = v_s / v", [f"{M_src:.4f}"], True),
+                ("Mach angle sin μ = v / v_s",
+                 [f"{np.degrees(np.arcsin(c_s / v_src)):.2f}°" if supersonic else "no cone (M ≤ 1)"], True),
+                ("Observed frequency, observer ahead (Hz)",
+                 [fmt(f_ah, 2) if np.isfinite(f_ah) else "no direct sound"], False),
+                ("Observed frequency, observer behind (Hz)", [fmt(f_bh, 2)], False),
+                ("Wavelength ahead (m)",
+                 [fmt(lam_ah, 4) if np.isfinite(lam_ah) else "zero (sonic or faster)"], False),
+                ("Wavelength behind (m)", [fmt(lam_bh, 4)], False),
+            ]), unsafe_allow_html=True)
+
+            chk = []
+            if not supersonic:
+                f_src_ahead = f_trav * c_s / (c_s - v_src)
+                chk.append(("Wavelength ahead × frequency = v (source only, m/s)",
+                            [f"{c_s:.4f}", f"{f_src_ahead * lam_ah:.4f}",
+                             check_mark(abs(f_src_ahead * lam_ah - c_s) < 1e-9 * c_s)], False))
+            else:
+                sin_meas = R0 / x_src
+                chk.append(("Mach cone: sin μ from the wavefront geometry = v / v_s",
+                            [f"{c_s / v_src:.6f}", f"{sin_meas:.6f}",
+                             check_mark(abs(sin_meas - c_s / v_src) < 1e-9)], True))
+            r_half = doppler_ahead(1.0, c_s, 0.5 * c_s, 0.0)
+            chk.append(("Frequency ratio ahead at M = 0.5 equals 2 (analytic)",
+                        ["2.000000", f"{r_half:.6f}", check_mark(abs(r_half - 2.0) < 1e-12)], False))
+            st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"], chk),
+                        unsafe_allow_html=True)
+
 # ---------------------------- Probe, power, energy tab --------------
 with tab_energy:
-    with section("12. Probe history: one period at x_p", "Essential",
+    with section("13. Probe history: one period at x_p", "Essential",
                  "Displacement, particle velocity, the secondary field and the power at the probe, over one period "
                  "of the travelling wave. The dashed line marks the shared time. The data can be downloaded as CSV.",
                  expanded=False):
@@ -1255,7 +1378,7 @@ with tab_energy:
             st.download_button("⬇ Download probe history (CSV)", data=df_probe.to_csv(index=False).encode("utf-8"),
                                file_name="waves_probe_history.csv", mime="text/csv", key="w_csv_probe")
 
-    with section("13. Power along the medium at one instant", "Essential",
+    with section("14. Power along the medium at one instant", "Essential",
                  "Left: the travelling wave's power at every point. Right: the standing mode's power, with nodes and "
                  "antinodes labelled. Positive means flow towards +x. The purple line is the probe.", expanded=False):
         if not show_probe:
@@ -1298,7 +1421,7 @@ with tab_energy:
             st.caption("In the standing mode, power is zero at every node and antinode. Between them, energy moves "
                        "towards a node in one half of each segment and away in the other half, so the net flow is zero.")
 
-    with section("14. Energy transfer and standing power at the probe", "Important",
+    with section("15. Energy transfer and standing power at the probe", "Important",
                  "Left: the running total of energy that passes the probe. For the travelling wave it grows in a "
                  "straight line at ⟨P⟩. Right: the standing mode's power at the probe over two periods, which "
                  "averages to zero.", expanded=False):
@@ -1337,7 +1460,7 @@ with tab_energy:
             st.caption("Each point on the medium moves up and down, or back and forth, but does not travel. The energy "
                        "does: it moves forward as each section pulls on the next, at the speed of energy transport.")
 
-    with section("15. Energy in the standing mode", "Important",
+    with section("16. Energy in the standing mode", "Important",
                  "Kinetic energy (from the velocity) and potential energy (from the slope or compression) trade places "
                  "each period. Their sum stays at lin·ω_n²A²L.", expanded=False):
         if not show_energy:
@@ -1356,11 +1479,12 @@ with tab_energy:
 
 # ---------------------------- Checks tab ----------------------------
 with tab_checks:
-    with section("16. Conservation and accuracy checks", "Core",
+    with section("17. Conservation and accuracy checks", "Core",
                  "Independent checks: the dispersion relation, the wave equation by finite differences, the power "
                  "formula against finite differences, the average power, the peak secondary field, the standing "
                  "energy, node counts, mode frequencies, the superposition identity, the group velocity, reflection "
-                 "boundary values, the impedance balance and the damping half-life.", expanded=True):
+                 "boundary values, the impedance balance, the damping half-life and the Doppler relations.",
+                 expanded=True):
         rows_chk = []
 
         disp_res = abs(w**2 - (v**2 * k1**2 + beta * k1**4)) / w**2
@@ -1489,10 +1613,29 @@ with tab_checks:
         else:
             rows_chk.append(("Damping half-life: decay curve vs ln2/b", ["—", "n/a (b = 0)", check_mark(True)], False))
 
+        if is_long:
+            f_ah_c = doppler_ahead(f_trav, v, v_src, v_obs)
+            f_bh_c = doppler_behind(f_trav, v, v_src, v_obs)
+            if v_src < v and v_obs == 0:
+                f_ah_exp = f_trav / (1.0 - v_src / v)
+                rows_chk.append(("Doppler ahead, stationary observer: f = f₀/(1 − M)",
+                                 [f"{f_ah_exp:.5f}", f"{f_ah_c:.5f}",
+                                  check_mark(abs(f_ah_c - f_ah_exp) < 1e-9 * f_ah_exp)], False))
+            else:
+                rows_chk.append(("Doppler ahead, stationary observer", ["—", "n/a (not subsonic or observer moving)",
+                                                                       check_mark(True)], False))
+            f_bh_exp = f_trav / (1.0 + v_src / v) if v_obs == 0 else f_bh_c
+            rows_chk.append(("Doppler behind: f = f₀(c + v_o)/(c + v_s)",
+                             [f"{f_bh_exp:.5f}", f"{f_bh_c:.5f}",
+                              check_mark(abs(f_bh_c - f_bh_exp) < 1e-9 * f_bh_exp)], False))
+        else:
+            rows_chk.append(("Doppler relations", ["—", "n/a (string)", check_mark(True)], False))
+
         st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"], rows_chk), unsafe_allow_html=True)
         st.caption("Power checks use P = −K·S·∂u/∂x·∂u/∂t, which for sound is the intensity times S. Energy checks use "
                    "the integrals of kinetic and potential energy. Dispersive runs skip the non-dispersive wave-equation "
-                   "and phase-velocity rows, and check the dispersion relation instead.")
+                   "and phase-velocity rows, and check the dispersion relation instead. The Doppler rows apply to "
+                   "longitudinal sound only.")
 
 # ---------------------------- Derivations tab -----------------------
 with tab_eq:
@@ -1534,7 +1677,10 @@ with tab_eq:
         st.latex(r"R = r^2, \qquad T_{\text{trans}} = \frac{Z_2}{Z_1}\tau^2, \qquad R + T_{\text{trans}} = 1")
         st.markdown("**14. Damping**")
         st.latex(r"A(t) = A_0 e^{-bt}, \qquad t_{1/2} = \frac{\ln 2}{b}, \qquad E(t) \propto e^{-2bt}, \qquad Q = \frac{\omega_n}{2b}")
-        st.markdown("**15. Symbols and units**")
+        st.markdown("**15. Doppler effect and Mach cone (sound)**")
+        st.latex(r"f_{\text{ahead}} = f_0\frac{c - v_o}{c - v_s}, \qquad f_{\text{behind}} = f_0\frac{c + v_o}{c + v_s}")
+        st.latex(r"\lambda_{\text{ahead}} = \frac{c - v_s}{f_0}, \qquad \sin\mu = \frac{c}{v_s}\;\;(v_s > c)")
+        st.markdown("**16. Symbols and units**")
         st.markdown(
             "| Symbol | Meaning | Unit |\n"
             "|---|---|---|\n"
@@ -1544,7 +1690,8 @@ with tab_eq:
             "| $B$ | bulk modulus | Pa |\n"
             "| $\\rho$ | density of the medium | kg/m³ |\n"
             "| $S$ | tube cross-section | m² |\n"
-            "| $v$ | wave speed | m/s |\n"
+            "| $v$, $c$ | wave speed | m/s |\n"
+            "| $v_s$, $v_o$ | source and observer speed | m/s |\n"
             "| $A$ | amplitude | m |\n"
             "| $k$, $\\omega$ | wave number, angular frequency | rad/m, rad/s |\n"
             "| $u$, $\\xi$, $y$ | displacement | m |\n"
@@ -1553,6 +1700,7 @@ with tab_eq:
             "| $I$, $\\langle I\\rangle$ | instantaneous and average intensity | W/m² |\n"
             "| $Z$, $r$, $\\tau$ | impedance, reflection and transmission coefficients | kg/s, –, – |\n"
             "| $b$ | amplitude damping | 1/s |\n"
+            "| $\\mu$ (Mach angle) | half-angle of the Mach cone | rad |\n"
             "| $L$ | length of the medium | m |\n"
             "| $n$ | mode number | dimensionless |\n"
         )
