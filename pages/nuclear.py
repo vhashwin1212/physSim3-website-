@@ -263,34 +263,29 @@ def build_chain(start, steps):
     return chain
 
 
-def expm_taylor(A):
-    """Matrix exponential by scaling and squaring with a Taylor series."""
-    n = np.linalg.norm(A, np.inf)
-    s = max(0, int(np.ceil(np.log2(n / 0.5)))) if n > 0 else 0
-    As = A / (2.0 ** s)
-    E = np.eye(A.shape[0])
-    term = np.eye(A.shape[0])
-    for k in range(1, 25):
-        term = term @ As / k
-        E = E + term
-    for _ in range(s):
-        E = E @ E
-    return E
-
-
 def chain_N(chain, N0, t_years):
-    """Atoms of each nuclide in the chain at each time (years), from the Bateman equations solved exactly."""
+    """Atoms of each nuclide in the chain at each time (years), from the closed-form Bateman solution.
+    No matrix exponential is used, so stiff chains (rates spanning many orders of magnitude) stay accurate."""
+    lam = np.array([LN2 * YEAR / DECAY[c]["t"] if DECAY[c]["t"] else 0.0 for c in chain])   # per year
+    # Break exact ties between equal decay constants, which would divide by zero in the formula
+    for i in range(len(lam)):
+        for j in range(i):
+            if lam[i] > 0 and abs(lam[i] - lam[j]) <= 1e-12 * lam[i]:
+                lam[i] = lam[i] * (1.0 + 1e-9)
+    t = np.atleast_1d(np.asarray(t_years, dtype=float))
     n = len(chain)
-    lam = [LN2 * YEAR / DECAY[c]["t"] if DECAY[c]["t"] else 0.0 for c in chain]   # per year
-    M = np.zeros((n, n))
-    for i in range(n):
-        M[i, i] = -lam[i]
-        if i > 0:
-            M[i, i - 1] = lam[i - 1]
-    t_years = np.atleast_1d(np.asarray(t_years, dtype=float))
-    out = np.zeros((n, t_years.size))
-    for j, tj in enumerate(t_years):
-        out[:, j] = expm_taylor(M * tj)[:, 0] * N0
+    out = np.zeros((n, t.size))
+    out[0] = N0 * np.exp(-lam[0] * t)
+    for m in range(1, n):
+        coef = N0 * np.prod(lam[:m])
+        s = np.zeros_like(t)
+        for i in range(m + 1):
+            den = 1.0
+            for j in range(m + 1):
+                if j != i:
+                    den *= (lam[j] - lam[i])
+            s += np.exp(-lam[i] * t) / den
+        out[m] = coef * s
     return out
 
 
