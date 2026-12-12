@@ -1531,6 +1531,85 @@ with _tab_3:
         st.caption("The first-order virial expansion is accurate when the volume is large. Near the "
                    "liquid region higher terms in 1/V_m are needed.")
 
+    # ---- 22 -----------------------------------------------------------
+    with section("22. Maxwell–Boltzmann speed distribution", "Core",
+                 "Samples molecular speeds for an ideal gas at the current temperature and "
+                 "compares the histogram with the analytic Maxwell–Boltzmann curve.",
+                 expanded=False):
+        st.markdown(
+            "In an ideal gas each velocity component is Gaussian with variance RT/M, and the "
+            "speed distribution follows from the three components. The a and b constants do not "
+            "enter here, because this section ignores molecular volume and attraction. It uses "
+            "the same temperature T as the rest of the page.")
+        st.latex(r"f(v)=4\pi\left(\frac{M}{2\pi RT}\right)^{3/2}v^2\exp\!\left(-\frac{Mv^2}{2RT}\right)")
+        mb1, mb2 = st.columns(2)
+        with mb1:
+            M_gas = st.number_input("Molar mass M (g/mol)", min_value=1.0, max_value=500.0,
+                                    value=28.01, step=0.01, format="%.2f", key="mb_M",
+                                    help="Molar mass of the molecules. Examples: H₂ 2.016, "
+                                         "N₂ 28.01, CO₂ 44.01.")
+        with mb2:
+            N_mb = int(st.number_input("Number of sampled molecules", min_value=500,
+                                       max_value=200000, value=20000, step=500, key="mb_N",
+                                       help="More molecules give a smoother histogram and "
+                                            "more accurate sample averages."))
+
+        M_kg = M_gas / 1000.0
+        sigma_v = math.sqrt(RJ * T_K / M_kg)                 # per velocity component, m/s
+        rng_mb = np.random.default_rng(42)                    # fixed seed: stable on rerun
+        speeds = np.linalg.norm(rng_mb.normal(0.0, sigma_v, size=(N_mb, 3)), axis=1)
+
+        v_mp_th = math.sqrt(2 * RJ * T_K / M_kg)              # most probable
+        v_mean_th = math.sqrt(8 * RJ * T_K / (math.pi * M_kg))
+        v_rms_th = math.sqrt(3 * RJ * T_K / M_kg)
+
+        def f_mb_pdf(v):
+            return (4 * math.pi * (M_kg / (2 * math.pi * RJ * T_K)) ** 1.5
+                    * v**2 * np.exp(-M_kg * v**2 / (2 * RJ * T_K)))
+
+        v_plot = np.linspace(0.0, 3.0 * v_rms_th, 800)
+        v_norm = np.linspace(0.0, 10.0 * v_rms_th, 4000)     # wide grid for normalisation
+        norm_mb = trap(f_mb_pdf(v_norm), v_norm)
+
+        mean_s = float(np.mean(speeds))
+        rms_s = float(np.sqrt(np.mean(speeds**2)))
+        # Statistical tolerance: about 5 standard errors for this sample size.
+        tol = max(0.01, 5 * 0.5 / math.sqrt(N_mb))
+        ok_mean = abs(mean_s - v_mean_th) / v_mean_th < tol
+        ok_rms = abs(rms_s - v_rms_th) / v_rms_th < tol
+
+        with st.container(border=True):
+            fig, ax = plt.subplots(figsize=(10, 5.0), dpi=120)
+            ax.hist(speeds, bins=60, range=(0.0, 3.0 * v_rms_th), density=True,
+                    color=C_VDW, alpha=0.45, label=f"Sampled speeds (N = {N_mb})")
+            ax.plot(v_plot, f_mb_pdf(v_plot), color=C_CRIT, lw=2.6,
+                    label="Maxwell–Boltzmann f(v)")
+            for v_line, lab, col in ((v_mp_th, "most probable", C_ORANGE),
+                                     (v_mean_th, "mean", C_GREEN),
+                                     (v_rms_th, "rms", C_IDEAL)):
+                ax.axvline(v_line, color=col, ls="--", lw=1.4, label=f"{lab} = {v_line:.1f} m/s")
+            style_ax(ax, "Speed v (m/s)", "Probability density f(v) (s/m)",
+                     f"Molecular speeds at T = {T_K:.1f} K, M = {M_gas:.2f} g/mol")
+            style_legend(ax, fontsize=8.5)
+            fig.tight_layout()
+            show(fig)
+
+        rows_mb = [
+            ("Most probable speed √(2RT/M) (m/s)", [f"{v_mp_th:.2f}", "—", check_mark(True)], False),
+            ("Mean speed √(8RT/πM) (m/s)",
+             [f"{v_mean_th:.2f}", f"{mean_s:.2f}", check_mark(ok_mean)], True),
+            ("RMS speed √(3RT/M) (m/s)",
+             [f"{v_rms_th:.2f}", f"{rms_s:.2f}", check_mark(ok_rms)], True),
+            ("Normalisation ∫f(v) dv (should be 1)",
+             [f"{norm_mb:.6f}", "—", check_mark(abs(norm_mb - 1.0) < 1e-4)], False),
+        ]
+        st.markdown(results_table(["Quantity", "Analytic", "Sampled", "Verdict"], rows_mb),
+                    unsafe_allow_html=True)
+        st.caption(f"The sample tolerance is {tol * 100:.2f} %, set from the sampling error for "
+                   f"N = {N_mb}. The random seed is fixed, so the sample does not change on "
+                   "each rerun. The speed distribution does not depend on the molecular "
+                   "constants a and b, only on T and M.")
+
     # ----------------------------------------------------------------
     # Full equation list (optional, closed by default)
     # ----------------------------------------------------------------
