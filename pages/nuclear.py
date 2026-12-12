@@ -1,6 +1,5 @@
-"""Nuclear physics: the nucleus, alpha, beta and gamma radiation, decay chains you choose from about a hundred
-nuclides, a proton-neutron chart, binding energy from the semi-empirical mass formula and from atomic masses,
-and fission and fusion."""
+"""Nuclear physics: the nucleus, alpha, beta and gamma radiation, decay chains, the proton-neutron chart,
+binding energy from the semi-empirical mass formula and from atomic masses, and fission and fusion."""
 
 from __future__ import annotations
 
@@ -16,7 +15,7 @@ import matplotlib.pyplot as plt
 import streamlit as st
 from matplotlib.patches import Circle
 from lib.ui import (
-    apply_css, check_mark, fmt, get_palette, page_header, render_footer,
+    apply_css, check_mark, get_palette, page_header, render_footer,
     results_table, section, show, style_ax, style_legend, synced_input, theme_toggle,
 )
 
@@ -33,13 +32,13 @@ M_N = 1.008665                  # neutron, u
 M_E_MEV = 0.51099895            # electron rest energy, MeV
 M_ALPHA_MEV = 3727.379          # alpha particle rest energy, MeV
 YEAR = 3.15576e7                # s
-Y, DAY, HOUR, MIN = YEAR, 86400.0, 3600.0, 60.0   # time units in seconds
+Y, DAY, HOUR, MIN = YEAR, 86400.0, 3600.0, 60.0
 LN2 = np.log(2.0)
-R_0 = 1.2                       # fm, radius constant in R = R0 A^(1/3)
+R_0 = 1.2                       # fm
 SEMF = dict(aV=15.75, aS=17.8, aC=0.711, aA=23.7, aP=11.2)   # MeV
-COAL_J_PER_KG = 3.0e7           # approximate, for comparison only
+COAL_J_PER_KG = 3.0e7
+CI_BQ = 3.7e10
 MAGIC = [2, 8, 20, 28, 50, 82, 126]
-CI_BQ = 3.7e10                  # becquerels per curie
 
 C_A = "#0072B2"                 # alpha
 C_B = "#E69F00"                 # beta minus
@@ -50,7 +49,7 @@ C_HI = "#7C3AED"
 MODE_COL = {"α": C_A, "β⁻": C_B, "β⁺": C_POS, "stable": C_G}
 
 HELP_B = "Magnetic field B (T). The radius of a charged particle's path is r = p/(qB), so a stronger field bends it more."
-HELP_M = "Sample mass (g) of the starting radionuclide. The number of atoms N₀ = m·N_A/A, using A as the molar mass."
+HELP_M = "Sample mass (g). The number of atoms is N₀ = m·N_A/A, using the mass number A as the molar mass."
 
 ELEMENTS = [
     "H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne", "Na", "Mg", "Al", "Si", "P", "S", "Cl", "Ar", "K", "Ca",
@@ -63,10 +62,9 @@ ELEM_Z = {el: i + 1 for i, el in enumerate(ELEMENTS)}
 
 # Nuclide data: name -> (atomic mass in u or None, half-life in s or None if stable,
 #                        decay mode or None, daughter name or None).
-# Masses and half-lives are rounded values from standard tables. Check them before graded use.
+# Values are rounded from standard tables. Check them against AME and NUBASE before graded use.
 # Each nuclide follows its main decay branch only.
 NUC = {
-    # Light nuclides
     "H-1": (1.007825, None, None, None),
     "H-2": (2.014102, None, None, None),
     "H-3": (3.016049, 12.32 * Y, "β⁻", "He-3"),
@@ -98,7 +96,6 @@ NUC = {
     "Ar-40": (39.962383, None, None, None),
     "K-40": (39.963999, 1.248e9 * Y, "β⁻", "Ca-40"),
     "Ca-40": (39.962591, None, None, None),
-    # Iron to lead region, medical and reactor nuclides
     "Fe-56": (55.934937, None, None, None),
     "Co-60": (59.933817, 5.271 * Y, "β⁻", "Ni-60"),
     "Ni-60": (59.930786, None, None, None),
@@ -116,7 +113,6 @@ NUC = {
     "Xe-131": (130.905082, None, None, None),
     "Cs-137": (136.907089, 30.08 * Y, "β⁻", "Ba-137"),
     "Ba-137": (136.905827, None, None, None),
-    # Fission products
     "Kr-92": (91.926156, 1.84, "β⁻", "Rb-92"),
     "Rb-92": (91.919729, 4.49, "β⁻", "Sr-92"),
     "Sr-92": (91.911038, 2.66 * HOUR, "β⁻", "Y-92"),
@@ -126,7 +122,6 @@ NUC = {
     "La-141": (140.910949, 3.93 * HOUR, "β⁻", "Ce-141"),
     "Ce-141": (140.908276, 32.5 * DAY, "β⁻", "Pr-141"),
     "Pr-141": (140.907653, None, None, None),
-    # Uranium-238 series
     "U-238": (238.050788, 4.468e9 * Y, "α", "Th-234"),
     "Th-234": (234.043601, 24.10 * DAY, "β⁻", "Pa-234m"),
     "Pa-234m": (234.043308, 70.2, "β⁻", "U-234"),
@@ -142,7 +137,6 @@ NUC = {
     "Bi-210": (209.984120, 5.012 * DAY, "β⁻", "Po-210"),
     "Po-210": (209.982874, 138.4 * DAY, "α", "Pb-206"),
     "Pb-206": (205.974465, None, None, None),
-    # Thorium-232 series
     "Th-232": (232.038054, 1.405e10 * Y, "α", "Ra-228"),
     "Ra-228": (228.031070, 5.75 * Y, "β⁻", "Ac-228"),
     "Ac-228": (228.031021, 6.15 * HOUR, "β⁻", "Th-228"),
@@ -154,7 +148,6 @@ NUC = {
     "Bi-212": (211.991287, 60.55 * MIN, "β⁻", "Po-212"),
     "Po-212": (211.990688, 0.299e-6, "α", "Pb-208"),
     "Pb-208": (207.976650, None, None, None),
-    # Uranium-235 series
     "U-235": (235.043929, 7.04e8 * Y, "α", "Th-231"),
     "Th-231": (231.036298, 25.52 * HOUR, "β⁻", "Pa-231"),
     "Pa-231": (231.035884, 3.276e4 * Y, "α", "Ac-227"),
@@ -169,22 +162,8 @@ NUC = {
     "Pb-207": (206.975897, None, None, None),
 }
 
-# Derived lookup tables used throughout the page
 MASS = {k: v[0] for k, v in NUC.items() if v[0] is not None}
 DECAY = {k: dict(t=v[1], mode=v[2], next=v[3]) for k, v in NUC.items()}
-
-
-def parse_nuc(name):
-    """Return (Z, A) from a name such as 'Fe-56' or 'Pa-234m'."""
-    m = re.match(r"([A-Za-z]+)-(\d+)", name)
-    return ELEM_Z[m.group(1)], int(m.group(2))
-
-
-def sort_key(name):
-    return parse_nuc(name)
-
-
-UNSTABLE = sorted([k for k, v in DECAY.items() if v["t"] is not None], key=sort_key)
 
 REACTIONS = {
     "Fusion: D + T → He-4 + n": dict(
@@ -199,12 +178,25 @@ REACTIONS = {
 # ----------------------------------------------------------------
 # Helpers
 # ----------------------------------------------------------------
+def parse_nuc(name):
+    """Return (Z, A) from a name such as 'Fe-56' or 'Pa-234m'."""
+    m = re.match(r"([A-Za-z]+)-(\d+)", name)
+    return ELEM_Z[m.group(1)], int(m.group(2))
+
+
+def sort_key(name):
+    return parse_nuc(name)
+
+
+NUC_SORTED = sorted(NUC, key=sort_key)
+UNSTABLE = sorted([k for k, v in DECAY.items() if v["t"] is not None], key=sort_key)
+
+
 def mass_of(name):
     return M_N if name == "n" else MASS[name]
 
 
 def mode_label(name):
-    """Stable nuclides are labelled 'stable'; others by their decay mode."""
     d = DECAY[name]
     return "stable" if d["t"] is None else d["mode"]
 
@@ -303,11 +295,8 @@ def chain_N(chain, N0, t_years):
 
 
 def draw_chart(ax, chain, window=None, modes_shown=None, title="Proton–neutron chart"):
-    """Proton-neutron chart: Z (protons) against N (neutrons).
-
-    window: (N_min, N_max, Z_min, Z_max) to zoom, or None for the whole table.
-    modes_shown: list of mode labels to draw ('stable', 'α', 'β⁻', 'β⁺'), or None for all.
-    chain: nuclides joined by decay arrows and ringed on the chart."""
+    """Proton-neutron chart: Z against N. window = (N_min, N_max, Z_min, Z_max) to zoom.
+    modes_shown filters by decay mode. The chain is ringed and joined by decay arrows."""
     names = list(NUC)
     Z_all = np.array([parse_nuc(n)[0] for n in names])
     A_all = np.array([parse_nuc(n)[1] for n in names])
@@ -325,8 +314,7 @@ def draw_chart(ax, chain, window=None, modes_shown=None, title="Proton–neutron
         ax.scatter(N_all[i], Z_all[i], s=110, color=MODE_COL[modes_all[i]],
                    edgecolors=p["border"], linewidths=0.6, zorder=3)
         if window is not None:
-            ax.annotate(names[i], (N_all[i], Z_all[i]), textcoords="offset points",
-                        xytext=(6, 5), fontsize=8.5)
+            ax.annotate(names[i], (N_all[i], Z_all[i]), textcoords="offset points", xytext=(6, 5), fontsize=8.5)
 
     for m in MAGIC:
         ax.axvline(m, color=p["dim"], lw=0.7, ls="--", alpha=0.5, zorder=1)
@@ -393,60 +381,84 @@ with top_l:
         topic="Nuclear",
         difficulty="Intermediate",
     )
-st.caption("Units: masses in u (atomic) · energies in MeV · radii in fm · activity in Bq · "
-           "sample mass in g · time in the most natural unit.")
 
 # ----------------------------------------------------------------
-# INPUTS
+# Controls: one compact block
 # ----------------------------------------------------------------
-NUC_SORTED = sorted(NUC, key=sort_key)
+with section("Controls", "Input",
+             "Pick the nucleus for the picture, the radionuclide that starts the chain, and how many decays to follow.",
+             expanded=True):
+    r1a, r1b, r1c = st.columns(3)
+    with r1a:
+        nuc_name = st.selectbox("Nucleus (picture and binding)", NUC_SORTED, index=NUC_SORTED.index("Fe-56"),
+                                key="n_nuc")
+    with r1b:
+        start = st.selectbox("Starting radionuclide (decay chain)", UNSTABLE, index=UNSTABLE.index("U-238"),
+                             key="d_start")
+    with r1c:
+        steps = int(st.number_input("Decays to follow", min_value=1, max_value=12, value=6, step=1, key="d_steps"))
 
-with section("Nucleus", "Input",
-             "Choose a nucleus. It sets the picture, its place on the chart, and the binding energy in the "
-             "Nucleus and Binding tabs.", expanded=True):
-    nuc_name = st.selectbox("Nucleus", NUC_SORTED, index=NUC_SORTED.index("Fe-56"), key="n_nuc")
-    Zc, Ac = parse_nuc(nuc_name)
-    Nc = Ac - Zc
-    st.caption(f"{nuc_name}: Z = {Zc} protons, N = {Nc} neutrons, A = {Ac} nucleons.")
-
-with section("Decay chain", "Input",
-             "Choose any radionuclide as the start. The page follows its decay path, with each daughter decaying "
-             "in turn, for as many decays as you select. The chain stops at a stable nuclide.", expanded=True):
-    c1, c2 = st.columns(2)
-    with c1:
-        start = st.selectbox("Starting radionuclide", UNSTABLE, index=UNSTABLE.index("U-238"), key="d_start")
-        steps = int(st.number_input("Number of decays to follow", min_value=1, max_value=12,
-                                    value=6, step=1, key="d_steps"))
-    with c2:
-        m_g = synced_input("Sample mass (g)", "d_m", 0.001, 1000.0, 1.0, 0.001, "%.3f", HELP_M)
-        span = st.slider("Plot time up to 10^x years", -3.0, 12.0, 7.0, 0.5, key="d_span")
+    r2a, r2b = st.columns(2)
+    with r2a:
+        m_g = st.number_input("Sample mass (g)", min_value=0.001, max_value=1000.0, value=1.0, step=0.1,
+                              format="%.3f", key="d_m", help=HELP_M)
+    with r2b:
         t_view_log = st.slider("View time: 10^x years", -10.0, 12.0, 1.0, 0.1, key="d_tv")
 
+Zc, Ac = parse_nuc(nuc_name)
+Nc = Ac - Zc
+st.caption(f"{nuc_name}: Z = {Zc} protons, N = {Nc} neutrons, A = {Ac} nucleons.")
 chain = build_chain(start, steps)
 A0 = parse_nuc(start)[1]
 N0 = m_g / A0 * NA                       # atoms in the sample
 t_view = 10.0 ** t_view_log              # years
 
+# Plot span from the longest half-life in the chain, so the curves always fit
+t_chain_years = [DECAY[c]["t"] / YEAR for c in chain if DECAY[c]["t"]]
+span = float(np.clip(np.log10(5.0 * max(t_chain_years)) if t_chain_years else 0.0, -6.0, 12.0))
+t_grid = np.logspace(-10, span, 600)
+
 # ----------------------------------------------------------------
-# ANALYSIS TABS
+# Headline plot: the decay of the chain (first visual on the page)
+# ----------------------------------------------------------------
+Nall = chain_N(chain, N0, t_grid) / N0
+with section(f"Decay of the chain from {start}", "Essential",
+             "Each curve is the fraction of the original atoms in one nuclide. Parents fall, and daughters rise "
+             "and then fall. The dotted line is the view time you chose.", expanded=True):
+    with st.container(border=True):
+        fig, ax = plt.subplots(figsize=(10, 4.8), dpi=120)
+        colours = [C_A, C_B, C_G, C_POS, C_HI, C_NEU, "#56B4E9", "#CC79A7", "#009E73", "#D55E00",
+                   "#0072B2", "#E69F00", "#7C3AED"]
+        for i, nm in enumerate(chain):
+            ax.semilogx(t_grid, Nall[i], lw=2.2, color=colours[i % len(colours)],
+                        label=f"{nm} ({mode_label(nm)})")
+        ax.axvline(t_view, color=p["text"], ls=":", lw=1.4, label=f"View time {t_view:.3g} y")
+        ax.set_ylim(0, 1.05)
+        style_ax(ax, "Time t (years, log scale)", "Fraction of original atoms N/N₀", "Decay chain")
+        style_legend(ax, loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize=8.5)
+        fig.tight_layout()
+        show(fig)
+    if DECAY[chain[-1]]["t"] is not None:
+        st.info(f"The chain shows {steps} decays and is cut at {chain[-1]}. Increase 'Decays to follow' to go further.")
+    else:
+        st.caption(f"The chain ends at the stable nuclide {chain[-1]}.")
+
+# ----------------------------------------------------------------
+# Four tabs
 # ----------------------------------------------------------------
 st.divider()
-tab_nuc, tab_rad, tab_decay, tab_pn, tab_bind, tab_fuse, tab_checks, tab_eq = st.tabs([
-    "🔴 Nucleus",
-    "🟠 Radiation",
-    "🟢 Decay chains",
-    "🟤 Proton–neutron chart",
-    "🔵 Binding energy",
-    "🟣 Fission & fusion",
-    "✅ Checks",
-    "⚪ Equations",
+tab_nuc, tab_decay, tab_energy, tab_checks = st.tabs([
+    "🔬 Nucleus & chart",
+    "☢️ Decay",
+    "⚡ Energy",
+    "✅ Checks & equations",
 ])
 
-# ---------------------------- Nucleus tab ---------------------------
+# ---------------------------- Tab 1: nucleus and chart --------------
 with tab_nuc:
     with section("1. The nucleus: size and composition", "Essential",
                  "A nucleus is a tight ball of protons (red) and neutrons (grey). Its radius grows as A^(1/3), "
-                 "so the density of nucleons is almost the same for every nucleus.", expanded=True):
+                 "so the nucleon density is almost the same for every nucleus.", expanded=True):
         R_fm = R_0 * Ac ** (1 / 3)
         rng = np.random.default_rng(3)
         pts = []
@@ -488,15 +500,157 @@ with tab_nuc:
             ("Nucleon density A / (4/3 π R³) (nucleons/fm³)", [f"{density:.4f}"], True),
             ("Radius ratio R(2A)/R(A)", [f"{R_0 * (2 * Ac) ** (1 / 3) / R_fm:.4f}"], False),
         ]), unsafe_allow_html=True)
-        st.caption("The density is about 0.14 nucleons per fm³ for every nucleus. Doubling A multiplies the radius "
-                   "by 2^(1/3) ≈ 1.26, not 2, which is why the nucleus is close to incompressible.")
+        st.caption("The density is about 0.14 nucleons per fm³ for every nucleus. Doubling A multiplies the radius by "
+                   "2^(1/3) ≈ 1.26, not 2, which is why the nucleus is close to incompressible.")
 
-# ---------------------------- Radiation tab -------------------------
-with tab_rad:
-    with section("2. Alpha, beta and gamma radiation", "Essential",
-                 "Three kinds of radiation come from unstable nuclei. Alpha is a helium nucleus, beta is an electron "
-                 "or positron, and gamma is a photon. Their charge and mass set how far they travel and what stops them.",
+    with section("2. Proton–neutron chart of the nuclides", "Essential",
+                 "Every stored nuclide is a point at (N, Z). Stable nuclides lie near the valley, and unstable ones "
+                 "decay toward it. The chosen chain is ringed. Use the filter to show only some decay modes.",
                  expanded=True):
+        modes_pick = st.multiselect("Show nuclides", ["stable", "α", "β⁻", "β⁺"],
+                                    default=["stable", "α", "β⁻", "β⁺"], key="pn_modes")
+        with st.container(border=True):
+            fig, ax = plt.subplots(figsize=(10, 7.5), dpi=120)
+            draw_chart(ax, chain, modes_shown=modes_pick, title="Proton–neutron chart of the nuclides")
+            fig.tight_layout()
+            show(fig)
+        st.caption(f"{len(NUC)} nuclides are stored. Dashed lines mark the magic numbers 2, 8, 20, 28, 50, 82 and 126. "
+                   "The dotted line is N = Z, and the dash-dot curve is an approximate valley of stability, "
+                   "Z ≈ A/(1.98 + 0.0155 A^(2/3)).")
+
+    with section("3. Browse all stored nuclides", "Supporting",
+                 "A table of every nuclide with its neutron number, half-life, decay mode, daughter and atomic mass.",
+                 expanded=False):
+        rows_df = []
+        for nm in NUC_SORTED:
+            z, a = parse_nuc(nm)
+            d = DECAY[nm]
+            rows_df.append({
+                "Nuclide": nm, "Z (protons)": z, "N (neutrons)": a - z, "A": a,
+                "Half-life": fmt_t(d["t"]), "Decay": d["mode"] or "—", "Daughter": d["next"] or "—",
+                "Atomic mass (u)": f"{MASS[nm]:.6f}" if nm in MASS else "—",
+            })
+        st.dataframe(pd.DataFrame(rows_df), hide_index=True, width="stretch")
+
+# ---------------------------- Tab 2: decay --------------------------
+with tab_decay:
+    with section("4. What is a half-life?", "Supporting",
+                 "A half-life is the time for half of the atoms in a sample to decay. It is the same for any amount of "
+                 "the nuclide, so a sample with 1000 atoms and one with a billion lose half in the same time.",
+                 expanded=True):
+        boxes = [64 // (2 ** k) for k in range(5)]
+        fig, ax = plt.subplots(figsize=(10, 2.6), dpi=120)
+        for i, b in enumerate(boxes):
+            ax.text(i, 0.55, f"{b}", ha="center", va="center", fontsize=16, fontweight="bold", color=C_A)
+            ax.text(i, 0.1, "start" if i == 0 else f"after {i} half-li{'fe' if i == 1 else 'ves'}",
+                    ha="center", va="center", fontsize=10, color=p["muted"])
+        ax.annotate("", xy=(4.4, 0.55), xytext=(-0.4, 0.55),
+                    arrowprops=dict(arrowstyle="-|>", color=C_NEU, lw=1.2))
+        ax.set_xlim(-0.6, 4.6)
+        ax.set_ylim(0, 1)
+        ax.axis("off")
+        fig.tight_layout()
+        with st.container(border=True):
+            show(fig)
+        st.caption("Each step halves the count: 64 → 32 → 16 → 8 → 4. The fraction left after n half-lives is (1/2)ⁿ.")
+
+    with section("5. Decay table at the view time", "Essential",
+                 "The atoms and activity of each nuclide in the chain at the view time you set.", expanded=True):
+        Nv = chain_N(chain, N0, np.array([t_view]))[:, 0]
+        rows = []
+        for i, nm in enumerate(chain):
+            t_h = DECAY[nm]["t"]
+            act = LN2 / t_h * Nv[i] if t_h else 0.0
+            rows.append((nm, [DECAY[nm]["mode"] or "—", fmt_t(t_h), f"{Nv[i] / N0:.3e}", f"{act:.3e}"], i == 0))
+        st.markdown(results_table(
+            ["Nuclide", "Decay", "Half-life", "N / N₀ at view time", "Activity at view time (Bq)"], rows),
+            unsafe_allow_html=True)
+        st.caption(f"Sample: {N0:.3e} atoms of {start}. Activity A = λN with λ = ln2/T½. Change the view time "
+                   "slider to see the chain evolve.")
+
+    with section("6. Chain on the proton–neutron chart (zoomed)", "Important",
+                 "Each nuclide in the chain is ringed on the chart. Alpha decay moves two steps down and left, beta minus "
+                 "one step up and left, and beta plus one step down and right. The other nuclides in the region are shown "
+                 "for context.", expanded=False):
+        Nch = [parse_nuc(n)[1] - parse_nuc(n)[0] for n in chain]
+        Zch = [parse_nuc(n)[0] for n in chain]
+        win = (max(0, min(Nch) - 5), max(Nch) + 5, max(0, min(Zch) - 5), max(Zch) + 5)
+        with st.container(border=True):
+            fig, ax = plt.subplots(figsize=(10, 5.4), dpi=120)
+            draw_chart(ax, chain, window=win, title=f"Decay chain from {start} (zoomed)")
+            fig.tight_layout()
+            show(fig)
+        st.caption("Green points are stable. The chain's arrows show each decay step and its mode.")
+
+    with section("7. Activity of a sample", "Essential",
+                 "Activity is the number of decays per second, A = λN = ln2·N/T½. Units: becquerel (1 Bq = 1 decay per "
+                 "second) and curie (1 Ci = 3.7 × 10¹⁰ Bq).", expanded=False):
+        act_nuc = st.selectbox("Nuclide for the activity", UNSTABLE, index=UNSTABLE.index(start), key="act_nuc")
+        act_m = st.number_input("Sample mass for the activity (g)", min_value=0.001, max_value=1000.0,
+                                value=1.0, step=0.1, format="%.3f", key="act_m")
+        _, A_a = parse_nuc(act_nuc)
+        t_a = DECAY[act_nuc]["t"]
+        N_a = act_m / A_a * NA
+        A_bq = LN2 / t_a * N_a
+        st.markdown(results_table(["Quantity", "Value"], [
+            ("Nuclide and half-life", [f"{act_nuc}, T½ = {fmt_t(t_a)}"], False),
+            ("Number of atoms N = m N_A / A", [f"{N_a:.4e}"], False),
+            ("Activity A = ln2·N / T½ (Bq)", [f"{A_bq:.4e}"], True),
+            ("Activity in curies (Ci)", [f"{A_bq / CI_BQ:.4e}"], True),
+        ]), unsafe_allow_html=True)
+        st.caption("Activity falls by half in each half-life, just like the number of atoms. A 1 g sample of radium-226 "
+                   "has an activity close to 1 curie, which is why the curie was originally defined from radium.")
+
+    with section("8. Half-life practice: predict, then check", "Supporting",
+                 "Guess how many half-lives it takes for a sample to fall below 10 % of its atoms, then reveal the answer.",
+                 expanded=False):
+        guess = st.number_input("Your guess: half-lives until below 10 %", min_value=0.0, max_value=20.0,
+                                value=3.0, step=0.5, key="hl_guess")
+        if st.button("Reveal the answer", key="hl_reveal"):
+            n_exact = np.log2(10.0)
+            st.success(f"The fraction left is (1/2)ⁿ. Below 10 % means (1/2)ⁿ < 0.1, so n > log₂(10) = {n_exact:.3f} "
+                       f"half-lives. Your guess was {guess:g}.")
+            if abs(guess - n_exact) <= 0.5:
+                st.info("Close: you were within half a half-life.")
+            else:
+                st.info("Try a value near 3.3. Each half-life halves the sample.")
+        else:
+            st.caption("Press the button after you have made your guess.")
+
+    with section("9. Radiocarbon dating (C-14)", "Supporting",
+                 "Living things keep a steady amount of carbon-14. After death it decays with a half-life of 5730 years, "
+                 "so the fraction left tells you the age: t = T½ · log₂(N₀/N).", expanded=False):
+        T_C14 = DECAY["C-14"]["t"] / YEAR
+        frac_left = st.slider("Fraction of carbon-14 left (%)", 1, 100, 50, 1, key="c14_frac",
+                              help="100 % = living sample. 50 % = one half-life, about 5730 years.") / 100.0
+        age_y = T_C14 * np.log2(1.0 / frac_left)
+        c14_t = np.linspace(0.0, 4.0 * T_C14, 400)
+        with st.container(border=True):
+            fig, ax = plt.subplots(figsize=(10, 4.6), dpi=120)
+            ax.plot(c14_t, 100 * 0.5 ** (c14_t / T_C14), color=C_A, lw=2.6, label="Carbon-14 remaining")
+            ax.plot([age_y], [100 * frac_left], "o", color=C_POS, ms=10, zorder=5,
+                    label=f"This sample: {age_y:,.0f} years old")
+            ax.axvline(age_y, color=C_POS, ls=":", lw=1.4)
+            ax.axhline(100 * frac_left, color=C_POS, ls=":", lw=1.4)
+            ax.axvline(T_C14, color=C_G, ls="--", lw=1.2, label="One half-life (5730 y)")
+            ax.set_ylim(0, 105)
+            style_ax(ax, "Age of the sample t (years)", "Carbon-14 remaining (%)", "Carbon-14 decay and the age of a sample")
+            style_legend(ax, loc="upper right", fontsize=9)
+            fig.tight_layout()
+            show(fig)
+        st.markdown(results_table(["Quantity", "Value"], [
+            ("Fraction of carbon-14 left", [f"{frac_left * 100:.1f} %"], False),
+            ("Estimated age t = T½ · log₂(N₀/N) (years)", [f"{age_y:,.0f}"], True),
+            ("Number of half-lives passed", [f"{np.log2(1.0 / frac_left):.3f}"], False),
+        ]), unsafe_allow_html=True)
+        st.caption("Assumes the sample started with the same carbon-14 fraction as living matter and has been closed to "
+                   "exchange since. Real dating corrects for changes in atmospheric carbon-14.")
+
+# ---------------------------- Tab 3: energy -------------------------
+with tab_energy:
+    with section("10. Alpha, beta and gamma radiation", "Essential",
+                 "Alpha is a helium nucleus, beta is an electron or positron, and gamma is a photon. Their charge and mass "
+                 "set how far they travel and what stops them.", expanded=True):
         st.markdown(results_table(
             ["Radiation", "Charge", "Nature", "Typical range", "Stopped by", "Ionising power"], [
                 ("α (alpha)", ["+2e", "He-4 nucleus, 3727 MeV", "few cm in air", "paper or skin", "very high"], True),
@@ -505,12 +659,12 @@ with tab_rad:
                                     "a few mm of aluminium, then annihilation γ", "moderate"], False),
                 ("γ (gamma)", ["0", "photon, massless", "hundreds of m in air", "thick lead or concrete", "low"], False),
             ]), unsafe_allow_html=True)
-        st.caption("Ranges are typical orders of magnitude. β⁺ annihilates with an electron to make two 0.511 MeV "
-                   "gamma photons. Gamma rays are neutral, so a magnetic field does not bend them.")
+        st.caption("Ranges are typical orders of magnitude. β⁺ annihilates with an electron to make two 0.511 MeV gamma "
+                   "photons. Gamma rays are neutral, so a magnetic field does not bend them.")
 
-    with section("3. Bending in a magnetic field", "Important",
-                 "A charged particle moves on a circle of radius r = p/(qB), with pc = √(E_k² + 2E_k mc²). "
-                 "Heavier and more highly charged particles bend less.", expanded=False):
+    with section("11. Bending in a magnetic field", "Important",
+                 "A charged particle moves on a circle of radius r = p/(qB), with pc = √(E_k² + 2E_k mc²). Heavier and more "
+                 "highly charged particles bend less.", expanded=False):
         B_field = synced_input("Magnetic field B (T)", "n_B", 0.01, 5.0, 0.5, 0.01, "%.2f", HELP_B)
         Ek = np.linspace(0.05, 10.0, 400)
 
@@ -529,7 +683,6 @@ with tab_rad:
             style_legend(ax, loc="upper right", fontsize=9)
             fig.tight_layout()
             show(fig)
-
         r_a = radius(5.0, M_ALPHA_MEV, 2)
         r_b = radius(1.0, M_E_MEV, 1)
         st.markdown(results_table(["Quantity", "Value"], [
@@ -537,181 +690,13 @@ with tab_rad:
             ("Radius of a 1 MeV electron in this field (m)", [f"{r_b:.5f}"], True),
             ("Ratio of the two radii", [f"{r_a / r_b:.1f}"], False),
         ]), unsafe_allow_html=True)
-        st.caption("The alpha is about 7000 times heavier than the electron and carries twice its charge, so at the "
-                   "same energy it bends far less. Gamma rays would stay on a straight line in any field.")
+        st.caption("The alpha is about 7000 times heavier than the electron and carries twice its charge, so at the same "
+                   "energy it bends far less. Gamma rays would stay on a straight line in any field.")
 
-# ---------------------------- Decay tab -----------------------------
-with tab_decay:
-    with section("0. What is a half-life?", "Supporting",
-                 "A half-life is the time for half of the atoms in a sample to decay. It is the same for any amount of "
-                 "the nuclide, so a sample with 1000 atoms and one with a billion lose half in the same time.",
+    with section("12. Binding energy and the semi-empirical mass formula", "Essential",
+                 "The binding energy B is the energy needed to split a nucleus into separate protons and neutrons. The "
+                 "semi-empirical mass formula (SEMF) estimates it from A and Z. A measured atomic mass gives the measured value.",
                  expanded=True):
-        n_steps = np.arange(0, 5)
-        boxes = [2 ** 6 // (2 ** k) for k in n_steps]        # 64, 32, 16, 8, 4 atoms
-        fig, ax = plt.subplots(figsize=(10, 2.8), dpi=120)
-        for i, b in enumerate(boxes):
-            ax.text(i, 0.55, f"{b}", ha="center", va="center", fontsize=16, fontweight="bold", color=C_A)
-            ax.text(i, 0.1, f"after {i} half-li{'fe' if i == 1 else 'ves'}" if i else "start",
-                    ha="center", va="center", fontsize=10, color=p["muted"])
-        ax.annotate("", xy=(4.4, 0.55), xytext=(-0.4, 0.55), arrowprops=dict(arrowstyle="-|>", color=C_NEU, lw=1.2))
-        ax.set_xlim(-0.6, 4.6)
-        ax.set_ylim(0, 1)
-        ax.axis("off")
-        fig.tight_layout()
-        with st.container(border=True):
-            show(fig)
-        st.caption("Each step, half of the atoms left decay, so the count halves: 64 → 32 → 16 → 8 → 4. "
-                   "The number of half-lives passed is the exponent, and the fraction left is (1/2)ⁿ.")
-
-    with section("4. Radioactive decay of the chain you chose", "Essential",
-                 "N(t) = N₀ e^(−λt) for one nuclide. Along a chain each daughter is fed by its parent and loses atoms "
-                 "by its own decay. The plot shows the fraction of the original atoms in each nuclide.", expanded=True):
-        t_grid = np.logspace(-10, span, 600)
-        Nall = chain_N(chain, N0, t_grid) / N0
-        Nv = chain_N(chain, N0, np.array([t_view]))[:, 0]
-
-        with st.container(border=True):
-            fig, ax = plt.subplots(figsize=(10, 5.0), dpi=120)
-            colours = [C_A, C_B, C_G, C_POS, C_HI, C_NEU, "#56B4E9", "#CC79A7", "#009E73", "#D55E00",
-                       "#0072B2", "#E69F00", "#7C3AED"]
-            for i, nm in enumerate(chain):
-                ax.semilogx(t_grid, Nall[i], lw=2.2, color=colours[i % len(colours)],
-                            label=f"{nm} ({mode_label(nm)})")
-            ax.axvline(t_view, color=p["text"], ls=":", lw=1.4, label=f"View time {fmt_t(t_view * YEAR)}")
-            ax.set_ylim(0, 1.05)
-            style_ax(ax, "Time t (years, log scale)", "Fraction of original atoms N/N₀", f"Decay chain from {start}")
-            style_legend(ax, loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize=8.5)
-            fig.tight_layout()
-            show(fig)
-
-        rows = []
-        for i, nm in enumerate(chain):
-            t_h = DECAY[nm]["t"]
-            act = LN2 / t_h * Nv[i] if t_h else 0.0
-            rows.append((nm, [DECAY[nm]["mode"] or "—", fmt_t(t_h), f"{Nv[i] / N0:.3e}", f"{act:.3e}"], i == 0))
-        st.markdown(results_table(
-            ["Nuclide", "Decay", "Half-life", "N / N₀ at view time", "Activity at view time (Bq)"], rows),
-            unsafe_allow_html=True)
-        st.caption(f"Sample: {N0:.3e} atoms of {start}. Activity A = λN with λ = ln2/T½. Change the view time "
-                   "slider to see the chain evolve.")
-
-    with section("5. Chain on the proton–neutron chart (zoomed)", "Important",
-                 "Each nuclide in the chain is ringed on the chart. Alpha decay moves two steps down and left, beta "
-                 "minus one step up and left, and beta plus one step down and right.", expanded=False):
-        Nch = [parse_nuc(n)[1] - parse_nuc(n)[0] for n in chain]
-        Zch = [parse_nuc(n)[0] for n in chain]
-        win = (max(0, min(Nch) - 5), max(Nch) + 5, max(0, min(Zch) - 5), max(Zch) + 5)
-        with st.container(border=True):
-            fig, ax = plt.subplots(figsize=(10, 5.4), dpi=120)
-            draw_chart(ax, chain, window=win, title=f"Decay chain from {start} (zoomed)")
-            fig.tight_layout()
-            show(fig)
-        st.caption("Green points are stable, and the chart shows the other nuclides in the same region for context.")
-
-    with section("6. Activity of a sample", "Essential",
-                 "Activity is the number of decays per second, A = λN = ln2·N/T½. Its common units are the becquerel "
-                 "(1 Bq = 1 decay per second) and the curie (1 Ci = 3.7 × 10¹⁰ Bq).", expanded=False):
-        act_nuc = st.selectbox("Nuclide for the activity", UNSTABLE, index=UNSTABLE.index(start), key="act_nuc")
-        act_m = synced_input("Sample mass for the activity (g)", "act_m", 0.001, 1000.0, 1.0, 0.001, "%.3f", HELP_M)
-        Z_a, A_a = parse_nuc(act_nuc)
-        t_a = DECAY[act_nuc]["t"]
-        N_a = act_m / A_a * NA
-        A_bq = LN2 / t_a * N_a
-        st.markdown(results_table(["Quantity", "Value"], [
-            ("Nuclide and half-life", [f"{act_nuc}, T½ = {fmt_t(t_a)}"], False),
-            ("Number of atoms N = m N_A / A", [f"{N_a:.4e}"], False),
-            ("Activity A = ln2·N / T½ (Bq)", [f"{A_bq:.4e}"], True),
-            ("Activity in curies (Ci)", [f"{A_bq / CI_BQ:.4e}"], True),
-        ]), unsafe_allow_html=True)
-        st.caption("Activity falls by half in each half-life, just like the number of atoms. A 1 g sample of radium-226 "
-                   "has an activity close to 1 curie, which is why the curie was originally defined from radium.")
-
-    with section("7. Half-life practice: predict, then check", "Supporting",
-                 "Guess how many half-lives it takes for a sample to fall below 10 % of its atoms. Then press the button "
-                 "to see the answer.", expanded=False):
-        guess = st.number_input("Your guess: half-lives until below 10 %", min_value=0.0, max_value=20.0,
-                                value=3.0, step=0.5, key="hl_guess")
-        if st.button("Reveal the answer", key="hl_reveal"):
-            n_exact = np.log2(10.0)
-            st.success(f"The fraction left is (1/2)ⁿ. Below 10 % means (1/2)ⁿ < 0.1, so n > log₂(10) = {n_exact:.3f} "
-                       f"half-lives. Your guess was {guess:g}.")
-            if abs(guess - n_exact) <= 0.5:
-                st.info("Close: you were within half a half-life.")
-            else:
-                st.info("Try again with a value near 3.3, and remember each half-life halves the sample.")
-        else:
-            st.caption("Press the button after you have made your guess.")
-
-    with section("8. Radiocarbon dating (C-14)", "Supporting",
-                 "Living things keep a steady amount of carbon-14. After death it decays with a half-life of 5730 years, "
-                 "so the fraction left tells you how old the sample is: t = T½ · log₂(N₀/N).", expanded=False):
-        T_C14 = DECAY["C-14"]["t"] / YEAR
-        frac_left = st.slider("Fraction of carbon-14 left in the sample (%)", 1, 100, 50, 1,
-                              key="c14_frac", help="100 % = a living sample. 50 % = one half-life, about 5730 years.") / 100.0
-        age_y = T_C14 * np.log2(1.0 / frac_left)
-
-        c14_t = np.linspace(0.0, 4.0 * T_C14, 400)
-        c14_frac = 0.5 ** (c14_t / T_C14)
-
-        with st.container(border=True):
-            fig, ax = plt.subplots(figsize=(10, 4.6), dpi=120)
-            ax.plot(c14_t, 100 * c14_frac, color=C_A, lw=2.6, label="Carbon-14 remaining")
-            ax.plot([age_y], [100 * frac_left], "o", color=C_POS, ms=10, zorder=5,
-                    label=f"This sample: {age_y:,.0f} years old")
-            ax.axvline(age_y, color=C_POS, ls=":", lw=1.4)
-            ax.axhline(100 * frac_left, color=C_POS, ls=":", lw=1.4)
-            ax.axvline(T_C14, color=C_G, ls="--", lw=1.2, label="One half-life (5730 y)")
-            ax.set_ylim(0, 105)
-            style_ax(ax, "Age of the sample t (years)", "Carbon-14 remaining (%)",
-                     "Carbon-14 decay and the age of a sample")
-            style_legend(ax, loc="upper right", fontsize=9)
-            fig.tight_layout()
-            show(fig)
-
-        st.markdown(results_table(["Quantity", "Value"], [
-            ("Fraction of carbon-14 left", [f"{frac_left * 100:.1f} %"], False),
-            ("Estimated age t = T½ · log₂(N₀/N) (years)", [f"{age_y:,.0f}"], True),
-            ("Number of half-lives passed", [f"{np.log2(1.0 / frac_left):.3f}"], False),
-        ]), unsafe_allow_html=True)
-        st.caption("This assumes the sample started with the same carbon-14 fraction as living matter and has been "
-                   "closed to exchange since. Real dating corrects for changes in atmospheric carbon-14.")
-
-# ---------------------------- Proton-neutron tab --------------------
-with tab_pn:
-    with section("9. Proton–neutron chart of the nuclides", "Essential",
-                 "Every nuclide in the table is a point at (N, Z): N neutrons on the horizontal axis and Z protons on "
-                 "the vertical. Stable nuclides lie close to the valley, and unstable ones sit off it, decaying toward it. "
-                 "The chosen chain is ringed. Use the filter to show only some decay modes.", expanded=True):
-        modes_pick = st.multiselect("Show nuclides", ["stable", "α", "β⁻", "β⁺"],
-                                    default=["stable", "α", "β⁻", "β⁺"], key="pn_modes")
-        with st.container(border=True):
-            fig, ax = plt.subplots(figsize=(10, 8.0), dpi=120)
-            draw_chart(ax, chain, modes_shown=modes_pick, title="Proton–neutron chart of the nuclides")
-            fig.tight_layout()
-            show(fig)
-        st.caption(f"{len(NUC)} nuclides are stored. Dashed lines mark the magic numbers 2, 8, 20, 28, 50, 82 and 126. "
-                   "The dotted line is N = Z, and the dash-dot curve is an approximate valley of stability.")
-
-    with section("10. Browse all stored nuclides", "Supporting",
-                 "A table of every nuclide with its neutron number, half-life, decay mode, daughter and atomic mass.",
-                 expanded=False):
-        rows_df = []
-        for nm in NUC_SORTED:
-            z, a = parse_nuc(nm)
-            d = DECAY[nm]
-            rows_df.append({
-                "Nuclide": nm, "Z (protons)": z, "N (neutrons)": a - z, "A": a,
-                "Half-life": fmt_t(d["t"]), "Decay": d["mode"] or "—", "Daughter": d["next"] or "—",
-                "Atomic mass (u)": f"{MASS[nm]:.6f}" if nm in MASS else "—",
-            })
-        st.dataframe(pd.DataFrame(rows_df), hide_index=True, width="stretch")
-
-# ---------------------------- Binding tab ---------------------------
-with tab_bind:
-    with section("11. Binding energy and the semi-empirical mass formula", "Essential",
-                 "The binding energy B is the energy needed to split a nucleus into separate protons and neutrons. "
-                 "The semi-empirical mass formula (SEMF) estimates it from A and Z. The atomic mass gives the "
-                 "measured value.", expanded=True):
         bcol1, bcol2 = st.columns(2)
         with bcol1:
             b_A = st.number_input("Mass number A", min_value=1, max_value=260, value=56, step=1, key="b_A")
@@ -731,7 +716,6 @@ with tab_bind:
                 ("Pairing δ", [f"{terms['pairing']:+.2f}", "+ even–even, − odd–odd, 0 odd A"], False),
                 ("Total B (SEMF) (MeV)", [f"{B_semf:.2f}", f"B/A = {B_semf / b_A:.3f} MeV per nucleon"], True),
             ]), unsafe_allow_html=True)
-
             match = next((nm for nm in MASS if parse_nuc(nm) == (int(b_Z), int(b_A))), None)
             if match:
                 M_m = MASS[match]
@@ -745,14 +729,13 @@ with tab_bind:
                 st.caption("Mass defect: Δm = Z·m_H + N·m_n − M. Then B = Δm·c², with 1 u·c² = 931.494 MeV.")
             else:
                 st.info("No atomic mass is stored for this (A, Z), so only the SEMF value is shown. Stored masses are in "
-                        "the browse table in the Proton–neutron tab.")
+                        "the browse table in the chart tab.")
 
-    with section("12. Binding energy per nucleon against mass number", "Important",
-                 "Binding energy per nucleon rises steeply for light nuclei, peaks near iron (A ≈ 56), and falls slowly "
-                 "for heavy ones. Energy is released when light nuclei fuse and when heavy nuclei split.", expanded=False):
+    with section("13. Binding energy per nucleon against mass number", "Important",
+                 "Binding energy per nucleon rises steeply for light nuclei, peaks near iron (A ≈ 56), and falls slowly for "
+                 "heavy ones. Energy is released when light nuclei fuse and when heavy nuclei split.", expanded=False):
         A_grid = np.arange(4, 251)
-        Bpa = np.array([semf_terms(int(a), int(round(a / (1.98 + 0.0155 * a ** (2 / 3)))))["total"] / a
-                        for a in A_grid])
+        Bpa = np.array([semf_terms(int(a), int(round(a / (1.98 + 0.0155 * a ** (2 / 3)))))["total"] / a for a in A_grid])
         with st.container(border=True):
             fig, ax = plt.subplots(figsize=(10, 4.8), dpi=120)
             ax.plot(A_grid, Bpa, color=C_A, lw=2.6, label="SEMF along the valley of stability")
@@ -769,12 +752,9 @@ with tab_bind:
         st.caption("The curve is the SEMF on the valley of stability, with measured masses as green points. The SEMF is "
                    "less accurate for very light nuclei, where shell effects dominate.")
 
-# ---------------------------- Fission & fusion tab ------------------
-with tab_fuse:
-    with section("13. Energy released in fission and fusion", "Essential",
-                 "The energy released by a reaction is Q = (sum of reactant masses − sum of product masses) c². Compared "
-                 "per kilogram of fuel, nuclear reactions release millions of times more energy than chemical burning.",
-                 expanded=True):
+    with section("14. Energy released in fission and fusion", "Essential",
+                 "Q = (sum of reactant masses − sum of product masses) c². Per kilogram of fuel, nuclear reactions release "
+                 "millions of times more energy than chemical burning.", expanded=True):
         rows_f = []
         Q_vals = {}
         E_per_kg = {}
@@ -782,17 +762,15 @@ with tab_fuse:
             m_in = sum(n * mass_of(nm) for nm, n in rx["reac"])
             m_out = sum(n * mass_of(nm) for nm, n in rx["prod"])
             Q = (m_in - m_out) * U_MEV
-            reactions_per_kg = 1000.0 / rx["grams_per_reaction"] * NA
-            E_kg = reactions_per_kg * Q * QE
+            E_kg = 1000.0 / rx["grams_per_reaction"] * NA * Q * QE
             Q_vals[rname] = Q
             E_per_kg[rname] = E_kg
             rows_f.append((rname, [f"{Q:.3f}", f"{E_kg:.3e}", f"{E_kg / COAL_J_PER_KG:.3e}"], rx["kind"] == "fusion"))
         st.markdown(results_table(
             ["Reaction", "Q (MeV)", "Energy per kg of fuel (J)", "Ratio to coal (≈ 3 × 10⁷ J/kg)"], rows_f),
             unsafe_allow_html=True)
-
         with st.container(border=True):
-            fig, ax = plt.subplots(figsize=(10, 4.6), dpi=120)
+            fig, ax = plt.subplots(figsize=(10, 4.4), dpi=120)
             keys = list(REACTIONS)
             ax.bar(["Fusion D–T", "Fission U-235", "Coal (approx.)"],
                    [E_per_kg[keys[0]], E_per_kg[keys[1]], COAL_J_PER_KG], color=[C_G, C_A, C_B], alpha=0.85)
@@ -802,21 +780,22 @@ with tab_fuse:
             fig.tight_layout()
             show(fig)
         st.caption("D–T fusion releases about 17.6 MeV per reaction, and U-235 fission about 173 MeV in total. Both come "
-                   "from the rise of binding energy per nucleon toward iron (section 12).")
+                   "from the rise of binding energy per nucleon toward iron (section 13).")
 
-    with section("14. Why fission and fusion release energy", "Important",
-                 "Heavy nuclei split into medium-sized fragments that are more tightly bound per nucleon. Light nuclei fuse "
-                 "into a more tightly bound nucleus.", expanded=False):
+    with section("15. Why fission and fusion release energy", "Important",
+                 "Heavy nuclei split into two medium-sized fragments, which are more tightly bound per nucleon. Light nuclei "
+                 "fuse into a more tightly bound nucleus. In both cases the products have more binding energy per nucleon, "
+                 "and the difference is the energy released.", expanded=False):
         st.markdown(
             "- **Fission:** U-235 (B/A ≈ 7.6 MeV) → two fragments (B/A ≈ 8.5 MeV), so about 0.9 MeV per nucleon is released.\n"
             "- **Fusion:** D (B/A ≈ 1.1 MeV) and T (B/A ≈ 2.8 MeV) → He-4 (B/A ≈ 7.1 MeV), a large rise per nucleon.\n"
             "- **Limit:** the rise stops at iron, so fusing iron, or splitting nuclei lighter than iron, absorbs energy."
         )
 
-# ---------------------------- Checks tab ----------------------------
+# ---------------------------- Tab 4: checks and equations -----------
 with tab_checks:
-    with section("15. Conservation and accuracy checks", "Core",
-                 "Independent checks of the decay law, the chain's conservation laws and decay rules, the data table, the "
+    with section("16. Conservation and accuracy checks", "Core",
+                 "Independent checks of the decay law, the chain's conservation laws and decay rules, the stored data, the "
                  "SEMF against measured binding energies, the reaction Q values, and the radius scaling.", expanded=True):
         rows_chk = []
 
@@ -836,9 +815,8 @@ with tab_checks:
 
         ok_steps = True
         for i in range(len(chain) - 1):
-            mode = DECAY[chain[i]]["mode"]
             Zp, Ap = parse_nuc(chain[i])
-            if daughter_ZA(Zp, Ap, mode) != parse_nuc(chain[i + 1]):
+            if daughter_ZA(Zp, Ap, DECAY[chain[i]]["mode"]) != parse_nuc(chain[i + 1]):
                 ok_steps = False
         rows_chk.append(("Each step obeys the decay rule (α: A−4, Z−2; β⁻: Z+1; β⁺: Z−1)",
                          ["all steps", "all steps" if ok_steps else "mismatch", check_mark(ok_steps)], False))
@@ -860,9 +838,8 @@ with tab_checks:
 
         for key_zA, label in [((26, 56), "Fe-56"), ((82, 208), "Pb-208")]:
             nm_k = next(nm for nm in MASS if parse_nuc(nm) == key_zA)
-            M_k = MASS[nm_k]
             B_s = semf_terms(key_zA[1], key_zA[0])["total"]
-            B_e = exp_binding(key_zA[0], key_zA[1], M_k)
+            B_e = exp_binding(key_zA[0], key_zA[1], MASS[nm_k])
             rel = abs(B_s - B_e) / B_e
             rows_chk.append((f"SEMF against measured binding energy, {label} (relative error < 2 %)",
                              [f"{B_e:.2f} MeV", f"{B_s:.2f} MeV", check_mark(rel < 0.02)], False))
@@ -883,9 +860,7 @@ with tab_checks:
         st.caption("The decay checks use the exact matrix solution of the chain. The SEMF check uses the coefficients in "
                    "the code, so light nuclei can differ by much more than 2 %.")
 
-# ---------------------------- Equations tab -------------------------
-with tab_eq:
-    with section("Full equation list", "Optional", "Every equation used on this page, each shown once.", expanded=False):
+    with section("17. Equations and symbols", "Optional", "Every equation used on this page, each shown once.", expanded=False):
         st.markdown("**1. Nuclear radius and density**")
         st.latex(r"R = R_0 A^{1/3}, \qquad R_0 = 1.2\ \text{fm}, \qquad \rho_{\text{nuc}} = \frac{A}{\tfrac{4}{3}\pi R^3} \approx 0.14\ \text{nucleons/fm}^3")
         st.markdown("**2. Radioactive decay**")
@@ -895,17 +870,17 @@ with tab_eq:
         st.markdown("**4. Alpha, beta and gamma decays**")
         st.latex(r"\alpha: \;{}^{A}_{Z}X \to {}^{A-4}_{Z-2}Y + {}^{4}_{2}\text{He}, \qquad \beta^-: \;{}^{A}_{Z}X \to {}^{A}_{Z+1}Y + e^- + \bar\nu_e, \qquad \beta^+: \;{}^{A}_{Z}X \to {}^{A}_{Z-1}Y + e^+ + \nu_e")
         st.latex(r"\gamma: \;{}^{A}_{Z}X^{*} \to {}^{A}_{Z}X + \gamma")
-        st.markdown("**5. Radius of curvature in a magnetic field**")
+        st.markdown("**5. Decay rules (mass and charge)**")
+        st.latex(r"\alpha: (A, Z) \to (A-4, Z-2), \qquad \beta^-: (A, Z) \to (A, Z+1), \qquad \beta^+: (A, Z) \to (A, Z-1)")
+        st.markdown("**6. Radius of curvature in a magnetic field**")
         st.latex(r"r = \frac{p}{qB}, \qquad pc = \sqrt{E_k^2 + 2E_k\,mc^2}, \qquad r = \frac{pc\,[\text{MeV}]}{299.79\,B\,|z|}\ \text{m}")
-        st.markdown("**6. Mass defect and binding energy**")
+        st.markdown("**7. Mass defect and binding energy**")
         st.latex(r"\Delta m = Z m_H + N m_n - M, \qquad B = \Delta m\,c^2 = 931.494\,\Delta m\ \text{MeV}")
-        st.markdown("**7. Semi-empirical mass formula**")
+        st.markdown("**8. Semi-empirical mass formula**")
         st.latex(r"B = a_V A - a_S A^{2/3} - a_C\frac{Z(Z-1)}{A^{1/3}} - a_A\frac{(A-2Z)^2}{A} + \delta")
         st.latex(r"a_V = 15.75,\; a_S = 17.8,\; a_C = 0.711,\; a_A = 23.7,\; a_P = 11.2\ \text{MeV}, \qquad \delta = \pm\frac{a_P}{\sqrt{A}} \text{ or } 0")
-        st.markdown("**8. Valley of stability (approximate)**")
+        st.markdown("**9. Valley of stability (approximate)**")
         st.latex(r"Z_s \approx \frac{A}{1.98 + 0.0155\,A^{2/3}}")
-        st.markdown("**9. Decay rules (mass and charge)**")
-        st.latex(r"\alpha: (A, Z) \to (A-4, Z-2), \qquad \beta^-: (A, Z) \to (A, Z+1), \qquad \beta^+: (A, Z) \to (A, Z-1)")
         st.markdown("**10. Activity and curie**")
         st.latex(r"A = \lambda N = \frac{\ln 2}{T_{1/2}}N, \qquad 1\ \text{Ci} = 3.7\times10^{10}\ \text{Bq}")
         st.markdown("**11. Radiocarbon age**")
@@ -924,9 +899,9 @@ with tab_eq:
             "| $m$, $M$ | sample mass, molar mass | g, g/mol |\n"
             "| $M$ (atomic mass) | mass of the neutral atom | u |\n"
             "| $B$ | binding energy | MeV |\n"
+            "| $B$ (field) | magnetic flux density | T |\n"
             "| $Q$ | energy released in a reaction | MeV |\n"
             "| $E_k$, $p$ | kinetic energy, momentum | MeV, MeV/c |\n"
-            "| $B$ (field) | magnetic flux density | T |\n"
         )
 
 render_footer()
