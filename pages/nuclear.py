@@ -365,7 +365,7 @@ plt.rcParams.update({
     "axes.labelsize": 11.5, "legend.fontsize": 9.5, "xtick.labelsize": 10.5,
     "ytick.labelsize": 10.5, "figure.facecolor": p["bg"], "axes.facecolor": p["surface"],
     "text.color": p["text"], "axes.labelcolor": p["muted"], "xtick.color": p["muted"],
-    "ytick.color": p["muted"], "text.parse_math": False,
+    "ytick.color": p["muted"],
 })
 
 with top_l:
@@ -430,6 +430,8 @@ with section(f"Decay of the chain from {start}", "Essential",
         ax.axvline(t_view, color=p["text"], ls=":", lw=1.4, label=f"View time {t_view:.3g} y")
         ax.set_ylim(0, 1.05)
         style_ax(ax, "Time t (years, log scale)", "Fraction of original atoms N/N₀", "Decay chain")
+        from matplotlib.ticker import LogLocator
+        ax.xaxis.set_major_locator(LogLocator(base=10.0, numticks=8))
         style_legend(ax, loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize=8.5)
         fig.tight_layout()
         show(fig)
