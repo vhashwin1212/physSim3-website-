@@ -1,8 +1,6 @@
-"""PhysSim — Physics Simulations Lab home page with featured cards and a visual catalog."""
+"""PhysSim — Physics Simulations Lab home page with Flagship & Featured hero pair and 2x3 visual catalog."""
 
 from __future__ import annotations
-
-import math
 
 import streamlit as st
 from lib.ui import apply_css, badge_html, get_palette, render_footer, theme_toggle
@@ -21,7 +19,6 @@ MONOGRAM_SVG = (
     '</svg>'
 )
 
-# Featured cards, shown side by side (65 : 35)
 FLAGSHIP = {
     "title": "Van der Waals Real Gas",
     "icon": "🧪",
@@ -35,8 +32,7 @@ FLAGSHIP = {
     "file": "pages/van_der_Waals_gas.py",
 }
 
-WAVES_FEATURE = {
-    "key": "waves",
+FEATURED = {
     "title": "Waves: String and Sound",
     "icon": "🌊",
     "topic": "Waves",
@@ -49,6 +45,89 @@ WAVES_FEATURE = {
     "file": "pages/waves.py",
 }
 
+
+def card_thumbnail_svg(key: str, p: dict[str, str]) -> str:
+    """Return a clean, theme-aware mini-plot SVG thumbnail for each simulation card."""
+    bg = p["surface_alt"]
+    bd = p["border"]
+    pr = p["primary"]
+    wm = p["accent_warm"]
+    mu = p["muted"]
+    tx = p["text"]
+    wrap = (
+        f'<svg viewBox="0 0 260 92" width="100%" xmlns="http://www.w3.org/2000/svg" '
+        f'style="background:{bg};border:1px solid {bd};border-radius:8px;display:block;margin-bottom:0.65rem;">'
+    )
+    if key == "fourier":
+        body = (
+            f'<line x1="16" y1="46" x2="244" y2="46" stroke="{bd}" stroke-width="1"/>'
+            f'<polyline points="20,46 20,20 95,20 95,72 170,72 170,20 240,20" fill="none" stroke="{mu}" stroke-width="1.3" stroke-dasharray="3 2"/>'
+            f'<path d="M20,46 C26,14 34,26 57,20 C80,14 89,14 95,46 C101,78 109,66 132,72 C155,78 164,78 170,46 C176,14 184,26 207,20 C225,15 234,15 240,22" '
+            f'fill="none" stroke="{pr}" stroke-width="2.2"/>'
+        )
+    elif key == "nuclear":
+        body = (
+            # Left: Nucleus cluster (protons + neutrons) inside dashed nuclear boundary
+            f'<circle cx="52" cy="46" r="24" fill="none" stroke="{bd}" stroke-width="1.2" stroke-dasharray="3 2"/>'
+            f'<circle cx="44" cy="40" r="5.5" fill="#D55E00" stroke="{tx}" stroke-width="0.7"/>'
+            f'<circle cx="57" cy="37" r="5.5" fill="{mu}" stroke="{tx}" stroke-width="0.7"/>'
+            f'<circle cx="60" cy="49" r="5.5" fill="#D55E00" stroke="{tx}" stroke-width="0.7"/>'
+            f'<circle cx="47" cy="53" r="5.5" fill="{mu}" stroke="{tx}" stroke-width="0.7"/>'
+            f'<circle cx="52" cy="45" r="5.5" fill="#D55E00" stroke="{tx}" stroke-width="0.7"/>'
+            f'<circle cx="41" cy="48" r="4.8" fill="{mu}" stroke="{tx}" stroke-width="0.7"/>'
+            # Emitted decay arrow + alpha/beta particle
+            f'<line x1="72" y1="36" x2="106" y2="22" stroke="{wm}" stroke-width="2.0" stroke-dasharray="3 2"/>'
+            f'<polygon points="109,21 100,20 103,27" fill="{wm}"/>'
+            f'<circle cx="114" cy="19" r="4.2" fill="{pr}" stroke="{tx}" stroke-width="0.8"/>'
+            # Right: Mini Bateman decay curves (parent falling, daughter rising & falling)
+            f'<line x1="132" y1="74" x2="244" y2="74" stroke="{bd}" stroke-width="1.1"/>'
+            f'<line x1="132" y1="18" x2="132" y2="74" stroke="{bd}" stroke-width="1.1"/>'
+            f'<path d="M132,20 C156,24 186,52 242,71" fill="none" stroke="{pr}" stroke-width="2.2"/>'
+            f'<path d="M132,74 C150,36 178,34 242,66" fill="none" stroke="{wm}" stroke-width="1.8"/>'
+            f'<path d="M132,74 C168,72 200,52 242,26" fill="none" stroke="#009E73" stroke-width="1.7" stroke-dasharray="4 2"/>'
+        )
+    elif key == "collisions":
+        body = (
+            f'<line x1="16" y1="74" x2="244" y2="74" stroke="{bd}" stroke-width="1.2"/>'
+            f'<line x1="65" y1="46" x2="112" y2="46" stroke="{pr}" stroke-width="2"/>'
+            f'<polygon points="112,46 104,42 104,50" fill="{pr}"/>'
+            f'<circle cx="65" cy="46" r="14" fill="{pr}" stroke="{tx}" stroke-width="1"/>'
+            f'<line x1="195" y1="46" x2="152" y2="46" stroke="{wm}" stroke-width="2"/>'
+            f'<polygon points="152,46 160,42 160,50" fill="{wm}"/>'
+            f'<circle cx="195" cy="46" r="12" fill="{wm}" stroke="{tx}" stroke-width="1"/>'
+            f'<text x="130" y="34" fill="#EF4444" font-size="12" font-weight="700" text-anchor="middle">×</text>'
+        )
+    elif key == "projectile":
+        body = (
+            f'<line x1="16" y1="76" x2="244" y2="76" stroke="{bd}" stroke-width="1.2"/>'
+            f'<path d="M22,76 Q105,4 195,76 Q218,52 242,76" fill="none" stroke="#22C55E" stroke-width="1.4" stroke-dasharray="4 3"/>'
+            f'<path d="M22,76 Q85,18 148,76 Q168,55 188,76" fill="none" stroke="{pr}" stroke-width="2.3"/>'
+            f'<circle cx="188" cy="76" r="3.5" fill="{wm}"/>'
+        )
+    elif key == "pendulum":
+        body = (
+            f'<line x1="130" y1="12" x2="130" y2="82" stroke="{bd}" stroke-width="1.2" stroke-dasharray="3 3"/>'
+            f'<line x1="130" y1="14" x2="182" y2="62" stroke="{tx}" stroke-width="2.0"/>'
+            f'<circle cx="130" cy="14" r="3.2" fill="{mu}"/>'
+            f'<path d="M130,36 A22,22 0 0,0 146,29" fill="none" stroke="#EF4444" stroke-width="1.6"/>'
+            f'<circle cx="182" cy="62" r="9" fill="{pr}" stroke="{tx}" stroke-width="1"/>'
+            f'<line x1="182" y1="62" x2="160" y2="76" stroke="#22C55E" stroke-width="2"/>'
+        )
+    else:  # heat
+        body = (
+            f'<defs><linearGradient id="wallg" x1="0" y1="0" x2="1" y2="0">'
+            f'<stop offset="0%" stop-color="#DC2626" stop-opacity="0.85"/>'
+            f'<stop offset="100%" stop-color="#2563EB" stop-opacity="0.85"/></linearGradient></defs>'
+            f'<rect x="78" y="16" width="104" height="60" fill="url(#wallg)" stroke="{tx}" stroke-width="1.2" rx="3"/>'
+            f'<line x1="36" y1="32" x2="224" y2="32" stroke="{tx}" stroke-width="1.8"/>'
+            f'<line x1="36" y1="46" x2="224" y2="46" stroke="{tx}" stroke-width="1.8"/>'
+            f'<line x1="36" y1="60" x2="224" y2="60" stroke="{tx}" stroke-width="1.8"/>'
+            f'<polygon points="224,46 216,42 216,50" fill="{tx}"/>'
+            f'<line x1="78" y1="22" x2="182" y2="70" stroke="{wm}" stroke-width="2" stroke-dasharray="3 2"/>'
+        )
+    return wrap + body + "</svg>"
+
+
 SIMS = [
     {
         "key": "fourier",
@@ -58,6 +137,15 @@ SIMS = [
         "difficulty": "Intermediate",
         "desc": "Decompose periodic signals into harmonics, animate convergence, and inspect amplitude and phase spectra.",
         "file": "pages/fourier.py",
+    },
+    {
+        "key": "nuclear",
+        "title": "Nuclear Physics",
+        "icon": "☢️",
+        "topic": "Nuclear",
+        "difficulty": "Intermediate",
+        "desc": "Explore exact Bateman decay chains, the proton–neutron chart, binding energy, and fission & fusion.",
+        "file": "pages/nuclear_physics.py",
     },
     {
         "key": "collisions",
@@ -104,7 +192,7 @@ DIFFICULTY_LEVEL = {
 }
 
 # ---------------------------------------------------------------------------
-# Theme toggle first so CSS and palette reflect the active mode immediately
+# Theme Toggle FIRST so CSS & palette reflect active mode immediately
 # ---------------------------------------------------------------------------
 top_l, top_r = st.columns([5, 1])
 with top_r:
@@ -129,7 +217,7 @@ HOME_CSS = f"""
 .ps-hero-sub {{
     font-size: 1.0rem;
     color: {p['muted']};
-    max-width: 680px;
+    max-width: 720px;
     line-height: 1.5;
     margin: 0 0 1.0rem 0;
 }}
@@ -190,88 +278,17 @@ apply_css(HOME_CSS)
 with top_l:
     st.markdown(
         f'<div class="ps-brand-row">{MONOGRAM_SVG}<h1 class="ps-brand-name">PhysSim</h1></div>'
-        '<p class="ps-hero-sub">Interactive physics simulations for thermodynamics, signals, mechanics, waves, and heat transfer. '
+        '<p class="ps-hero-sub">Interactive physics simulations for thermodynamics, signals, mechanics, waves, nuclear physics, and heat transfer. '
         'Adjust parameters, inspect live plots, and verify the underlying equations.</p>',
         unsafe_allow_html=True,
     )
 
-
-def card_thumbnail_svg(key: str, p: dict[str, str]) -> str:
-    """Return a clean, theme-aware mini-plot SVG thumbnail for each simulation card."""
-    bg = p["surface_alt"]
-    bd = p["border"]
-    pr = p["primary"]
-    wm = p["accent_warm"]
-    mu = p["muted"]
-    tx = p["text"]
-    wrap = (
-        f'<svg viewBox="0 0 260 92" width="100%" xmlns="http://www.w3.org/2000/svg" '
-        f'style="background:{bg};border:1px solid {bd};border-radius:8px;display:block;margin-bottom:0.65rem;">'
-    )
-    if key == "fourier":
-        body = (
-            f'<line x1="16" y1="46" x2="244" y2="46" stroke="{bd}" stroke-width="1"/>'
-            f'<polyline points="20,46 20,20 95,20 95,72 170,72 170,20 240,20" fill="none" stroke="{mu}" stroke-width="1.3" stroke-dasharray="3 2"/>'
-            f'<path d="M20,46 C26,14 34,26 57,20 C80,14 89,14 95,46 C101,78 109,66 132,72 C155,78 164,78 170,46 C176,14 184,26 207,20 C225,15 234,15 240,22" '
-            f'fill="none" stroke="{pr}" stroke-width="2.2"/>'
-        )
-    elif key == "collisions":
-        body = (
-            f'<line x1="16" y1="74" x2="244" y2="74" stroke="{bd}" stroke-width="1.2"/>'
-            f'<line x1="65" y1="46" x2="112" y2="46" stroke="{pr}" stroke-width="2"/>'
-            f'<polygon points="112,46 104,42 104,50" fill="{pr}"/>'
-            f'<circle cx="65" cy="46" r="14" fill="{pr}" stroke="{tx}" stroke-width="1"/>'
-            f'<line x1="195" y1="46" x2="152" y2="46" stroke="{wm}" stroke-width="2"/>'
-            f'<polygon points="152,46 160,42 160,50" fill="{wm}"/>'
-            f'<circle cx="195" cy="46" r="12" fill="{wm}" stroke="{tx}" stroke-width="1"/>'
-            f'<text x="130" y="34" fill="#EF4444" font-size="12" font-weight="700" text-anchor="middle">×</text>'
-        )
-    elif key == "projectile":
-        body = (
-            f'<line x1="16" y1="76" x2="244" y2="76" stroke="{bd}" stroke-width="1.2"/>'
-            f'<path d="M22,76 Q105,4 195,76 Q218,52 242,76" fill="none" stroke="#22C55E" stroke-width="1.4" stroke-dasharray="4 3"/>'
-            f'<path d="M22,76 Q85,18 148,76 Q168,55 188,76" fill="none" stroke="{pr}" stroke-width="2.3"/>'
-            f'<circle cx="188" cy="76" r="3.5" fill="{wm}"/>'
-        )
-    elif key == "pendulum":
-        body = (
-            f'<line x1="130" y1="12" x2="130" y2="82" stroke="{bd}" stroke-width="1.2" stroke-dasharray="3 3"/>'
-            f'<line x1="130" y1="14" x2="182" y2="62" stroke="{tx}" stroke-width="2.0"/>'
-            f'<circle cx="130" cy="14" r="3.2" fill="{mu}"/>'
-            f'<path d="M130,36 A22,22 0 0,0 146,29" fill="none" stroke="#EF4444" stroke-width="1.6"/>'
-            f'<circle cx="182" cy="62" r="9" fill="{pr}" stroke="{tx}" stroke-width="1"/>'
-            f'<line x1="182" y1="62" x2="160" y2="76" stroke="#22C55E" stroke-width="2"/>'
-        )
-    elif key == "waves":
-        pts = " ".join(
-            f"{16 + i * 4:.1f},{46 - 22 * math.sin(2 * math.pi * i * 4 / 112):.1f}"
-            for i in range(58)
-        )
-        body = (
-            f'<line x1="16" y1="46" x2="244" y2="46" stroke="{bd}" stroke-width="1"/>'
-            f'<line x1="16" y1="24" x2="244" y2="24" stroke="{bd}" stroke-width="1" stroke-dasharray="3 3"/>'
-            f'<line x1="16" y1="68" x2="244" y2="68" stroke="{bd}" stroke-width="1" stroke-dasharray="3 3"/>'
-            f'<polyline points="{pts}" fill="none" stroke="{pr}" stroke-width="2.2"/>'
-            f'<polygon points="236,46 228,42 228,50" fill="{wm}"/>'
-        )
-    else:  # heat
-        body = (
-            f'<defs><linearGradient id="wallg" x1="0" y1="0" x2="1" y2="0">'
-            f'<stop offset="0%" stop-color="#DC2626" stop-opacity="0.85"/>'
-            f'<stop offset="100%" stop-color="#2563EB" stop-opacity="0.85"/></linearGradient></defs>'
-            f'<rect x="78" y="16" width="104" height="60" fill="url(#wallg)" stroke="{tx}" stroke-width="1.2" rx="3"/>'
-            f'<line x1="36" y1="32" x2="224" y2="32" stroke="{tx}" stroke-width="1.8"/>'
-            f'<line x1="36" y1="46" x2="224" y2="46" stroke="{tx}" stroke-width="1.8"/>'
-            f'<line x1="36" y1="60" x2="224" y2="60" stroke="{tx}" stroke-width="1.8"/>'
-            f'<polygon points="224,46 216,42 216,50" fill="{tx}"/>'
-            f'<line x1="78" y1="22" x2="182" y2="70" stroke="{wm}" stroke-width="2" stroke-dasharray="3 2"/>'
-        )
-    return wrap + body + "</svg>"
-
-
+# ---------------------------------------------------------------------------
+# Hero Row: Flagship (Van der Waals) + Featured (Waves)
+# ---------------------------------------------------------------------------
 VDW_PREVIEW_SVG = (
     f'<svg viewBox="0 0 280 150" width="100%" xmlns="http://www.w3.org/2000/svg" '
-    f'style="background:{p["surface_alt"]};border:1px solid {p["border"]};border-radius:10px;display:block;">'
+    f'style="background:{p["surface_alt"]};border:1px solid {p["border"]};border-radius:10px;display:block;margin-top:0.85rem;">'
     f'<line x1="28" y1="126" x2="262" y2="126" stroke="{p["border"]}" stroke-width="1.2"/>'
     f'<line x1="28" y1="18" x2="28" y2="126" stroke="{p["border"]}" stroke-width="1.2"/>'
     f'<path d="M44,24 Q68,98 92,94 T144,102 T252,118" fill="none" stroke="{p["muted"]}" stroke-width="1.4" stroke-dasharray="4 3"/>'
@@ -279,16 +296,21 @@ VDW_PREVIEW_SVG = (
     f'<line x1="63" y1="90" x2="188" y2="90" stroke="{p["accent_warm"]}" stroke-width="2.0"/>'
     f'<circle cx="118" cy="70" r="4.2" fill="{p["accent_warm"]}"/>'
     f'<text x="126" y="66" fill="{p["text"]}" font-size="10" font-weight="600">Critical Pt</text>'
-    f'<text x="192" y="88" fill="{p["accent_warm"]}" font-size="9.5" font-weight="600">Maxwell P_sat</text>'
+    f'<text x="192" y="88" fill="{p["accent_warm"]}" font-size="9.5" font-weight="600">Maxwell Pₛₐₜ</text>'
     '</svg>'
 )
 
-# ---------------------------------------------------------------------------
-# Featured row: Van der Waals (65%) beside Waves (35%)
-# ---------------------------------------------------------------------------
-fh_left, fh_right = st.columns([65, 35], gap="medium")
+WAVES_PREVIEW_SVG = (
+    f'<svg viewBox="0 0 280 105" width="100%" xmlns="http://www.w3.org/2000/svg" '
+    f'style="background:{p["surface_alt"]};border:1px solid {p["border"]};border-radius:10px;display:block;margin-top:0.85rem;">'
+    f'<line x1="16" y1="52" x2="264" y2="52" stroke="{p["border"]}" stroke-width="1.1" stroke-dasharray="3 3"/>'
+    f'<path d="M18,52 Q48,12 78,52 T138,52 T198,52 T258,52" fill="none" stroke="{p["primary"]}" stroke-width="2.4"/>'
+    f'<polygon points="262,52 254,48 254,56" fill="{p["accent_warm"]}"/>'
+    '</svg>'
+)
 
-with fh_left:
+hero_l, hero_r = st.columns([1.65, 1.0], gap="medium")
+with hero_l:
     with st.container(border=True):
         flag_badges = (
             badge_html("Flagship", "Essential")
@@ -308,32 +330,32 @@ with fh_left:
             st.switch_page(FLAGSHIP["file"])
         st.markdown(VDW_PREVIEW_SVG, unsafe_allow_html=True)
 
-with fh_right:
+with hero_r:
     with st.container(border=True):
-        wave_badges = (
+        feat_badges = (
             badge_html("Featured", "Essential")
             + " "
-            + badge_html(WAVES_FEATURE["topic"], "Core")
+            + badge_html(FEATURED["topic"], "Core")
             + " "
-            + badge_html(WAVES_FEATURE["difficulty"], "Important")
+            + badge_html(FEATURED["difficulty"], "Important")
         )
         st.markdown(
-            f'<div style="margin-bottom:0.35rem;">{wave_badges}</div>'
-            f'<div class="ps-flagship-title"><span>{WAVES_FEATURE["icon"]}</span><span>{WAVES_FEATURE["title"]}</span></div>'
-            f'<p class="ps-flagship-desc">{WAVES_FEATURE["desc"]}</p>'
-            f'<div class="ps-flagship-meta">{WAVES_FEATURE["highlights"]}</div>',
+            f'<div style="margin-bottom:0.35rem;">{feat_badges}</div>'
+            f'<div class="ps-flagship-title"><span>{FEATURED["icon"]}</span><span>{FEATURED["title"]}</span></div>'
+            f'<p class="ps-flagship-desc">{FEATURED["desc"]}</p>'
+            f'<div class="ps-flagship-meta">{FEATURED["highlights"]}</div>',
             unsafe_allow_html=True,
         )
         if st.button("Open Waves", key="open_featured_waves", type="primary", use_container_width=True):
-            st.switch_page(WAVES_FEATURE["file"])
-        st.markdown(card_thumbnail_svg(WAVES_FEATURE["key"], p), unsafe_allow_html=True)
+            st.switch_page(FEATURED["file"])
+        st.markdown(WAVES_PREVIEW_SVG, unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------------
-# Simulation catalog grid
+# Simulation Catalog Grid (2 x 3 with mini-plot thumbnails)
 # ---------------------------------------------------------------------------
 st.markdown('<div class="ps-section-label">Simulation Catalog</div>', unsafe_allow_html=True)
 
-topics = ["All", "Signals", "Mechanics", "Heat"]
+topics = ["All", "Signals", "Nuclear", "Mechanics", "Heat"]
 selected_topic = st.radio(
     "Filter by topic",
     options=topics,
@@ -376,7 +398,7 @@ st.write("")
 with st.expander("How to use PhysSim", expanded=False):
     g1, g2, g3 = st.columns(3)
     with g1:
-        st.markdown("**1. Set inputs**\n\nAdjust sliders or type exact numbers in the top control card on any page.")
+        st.markdown("**1. Set inputs**\n\nAdjust sliders or type exact numbers in the Input and Essential sections at the top of any page.")
     with g2:
         st.markdown("**2. Inspect plots & metrics**\n\nRead the primary visualization first, then check key metrics directly below.")
     with g3:
