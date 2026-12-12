@@ -3,12 +3,28 @@
 from __future__ import annotations
 
 import streamlit as st
+import streamlit.components.v1 as components
 from lib.ui import apply_css, badge_html, get_palette, render_footer, theme_toggle
 
 st.set_page_config(
     page_title="PhysSim — Physics Simulations Lab",
     page_icon="〰️",
     layout="wide",
+)
+
+# Google Search Console ownership verification tag injected into top-level <head>
+components.html(
+    """
+    <script>
+      const meta = window.parent.document.createElement('meta');
+      meta.name = 'google-site-verification';
+      meta.content = 'B9EmW8kCG1_wfMSua0bpjj9wy4nE2B4y04VuhakdFP8';
+      if (!window.parent.document.querySelector('meta[name="google-site-verification"][content="B9EmW8kCG1_wfMSua0bpjj9wy4nE2B4y04VuhakdFP8"]')) {
+        window.parent.document.head.appendChild(meta);
+      }
+    </script>
+    """,
+    height=0,
 )
 
 MONOGRAM_SVG = (
@@ -26,9 +42,9 @@ FLAGSHIP = {
     "difficulty": "Advanced",
     "desc": (
         "Our flagship thermodynamics workbench: explore real-gas isotherms, Maxwell equal-area "
-        "constructions, P–T phase diagrams, Carnot & Otto cycles, virial expansions, and 21 interactive analyses."
+        "constructions, P–T phase diagrams, Carnot & Otto cycles, virial expansions, Maxwell–Boltzmann speeds, and 22 interactive analyses."
     ),
-    "highlights": "8 Gas Presets · 21 Analyses · 3 Equations of State",
+    "highlights": "8 Gas Presets · 22 Analyses · 3 Equations of State",
     "file": "pages/van_der_Waals_gas.py",
 }
 
@@ -39,9 +55,9 @@ FEATURED = {
     "difficulty": "Intermediate",
     "desc": (
         "Transverse waves on a string and longitudinal sound waves: standing modes for four boundary "
-        "conditions, reflection, impedance, dispersion, beats, damping and power transfer."
+        "conditions, reflection, impedance, dispersion, beats, Doppler & Mach cones, gas mixtures, damping, and power transfer."
     ),
-    "highlights": "4 Boundary Conditions · 11 Presets · Beats & Dispersion",
+    "highlights": "4 Boundary Conditions · 11 Presets · Doppler & Gas Mixtures",
     "file": "pages/waves.py",
 }
 
