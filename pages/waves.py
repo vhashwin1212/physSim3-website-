@@ -2,7 +2,8 @@
 
 Standing modes for four boundary conditions, travelling waves, reflection and impedance steps,
 dispersion, beats with phase and group velocity, damping, power and energy transfer, a probe,
-moving source and observer (Doppler effect and Mach cone), animation, audio playback and checks."""
+moving source and observer (Doppler effect and Mach cone), sound in gases and gas mixtures
+(with animation), audio playback and independent checks."""
 
 from __future__ import annotations
 
@@ -42,7 +43,22 @@ DIR_R = "Right (+x)"
 DIR_L = "Left (−x)"
 TYPE_LABEL = {"T": TRANS, "L": LONG}
 P_ATM = 101325.0
+P0 = 101325.0                      # reference pressure for gases, Pa
+R_GAS = 8.314462618                # J/(mol·K)
 AUDIO_SR = 22050
+
+# Gas data: molar mass (g/mol) and heat-capacity ratio γ at room temperature
+GAS_DB = {
+    "Dry air": (28.97, 1.400),
+    "Helium": (4.003, 1.667),
+    "Hydrogen": (2.016, 1.410),
+    "Nitrogen": (28.01, 1.400),
+    "Oxygen": (32.00, 1.397),
+    "Carbon dioxide": (44.01, 1.289),
+    "Argon": (39.95, 1.667),
+    "Methane": (16.04, 1.310),
+}
+GAS_NAMES = list(GAS_DB)
 
 BC_TEXT = {
     STR_FF: "fixed at both ends (string)",
@@ -87,6 +103,9 @@ HELP_RTF = ("Reflection timing: 0 = pulse at the start, 0.5 = pulse just reachin
             "1.0 = pulse back halfway, 1.5 = well after reflection.")
 HELP_ITF = ("Impedance timing: 0.5 = pulse just reaching the junction. Later values show the "
             "reflected and transmitted pulses.")
+HELP_TG = "Gas temperature T (K). Sound speed in an ideal gas rises with √T."
+HELP_XA = ("Mole fraction of gas A in the mixture. 1 = pure gas A, 0 = pure gas B. "
+           "The mixture's molar mass and γ are averaged over moles.")
 
 C_WAVE = "#0072B2"
 C_SECOND = "#E69F00"
@@ -278,6 +297,23 @@ def doppler_behind(f0, c_s, v_s, v_o):
     return f0 * (c_s + v_o) / (c_s + v_s)
 
 
+def cv_molar(gam):
+    """Molar heat capacity at constant volume for an ideal gas with ratio γ: Cv = R/(γ − 1)."""
+    return R_GAS / (gam - 1.0)
+
+
+def gas_mixture(gA, MA, gB, MB, xA, T):
+    """Ideal-gas mixture: molar mass and γ averaged over moles, sound speed, and density at P0.
+    Pure gases are the special cases xA = 1 and xA = 0."""
+    xB = 1.0 - xA
+    M_kg = (xA * MA + xB * MB) / 1000.0
+    Cv = xA * cv_molar(gA) + xB * cv_molar(gB)
+    gam = 1.0 + R_GAS / Cv
+    v_g = float(np.sqrt(gam * R_GAS * T / M_kg))
+    rho_g = float(P0 * M_kg / (R_GAS * T))
+    return dict(M=M_kg, gam=float(gam), v=v_g, rho=rho_g)
+
+
 @st.cache_data(show_spinner=False)
 def cached_spacetime(A, k1, w, phi, d, is_long, xmax, Tp):
     xg = np.linspace(0.0, xmax, 400)
@@ -325,6 +361,31 @@ def cached_probe_wav(A, k1, k2, w1, w2, phi1, phi2, d, x_p, is_long):
         wf.setframerate(AUDIO_SR)
         wf.writeframes(pcm.tobytes())
     return buf.getvalue()
+
+
+@st.cache_data(show_spinner=False)
+def cached_impedance_pulse(A, v, v2, L, r_c, tau_c, ti):
+    """Incident, reflected, transmitted and total pulse shapes at time ti for the impedance step."""
+    xj = 0.5 * L
+    x0i = 0.1 * L
+    sig_i = 0.05 * L
+    t_ji = (xj - x0i) / v
+    xi_ = np.linspace(0.0, L, 1000)
+    zi = np.zeros_like(xi_)
+    inc = A * Gp(xi_ - x0i - v * ti, sig_i) if ti <= t_ji else zi
+    ref = A * r_c * Gp(xi_ - (2.0 * xj - x0i - v * ti), sig_i) if ti >= t_ji else zi
+    trn = A * tau_c * Gp(xi_ - xj - v2 * (ti - t_ji), sig_i * v2 / v) if ti >= t_ji else zi
+    tot = np.where(xi_ <= xj, inc + ref, trn)
+    return xi_, inc, ref, trn, tot, xj
+
+
+@st.cache_data(show_spinner=False)
+def cached_doppler_curves():
+    """Frequency ratio against Mach number for a stationary observer (independent of the inputs)."""
+    Ms = np.linspace(0.0, 2.0, 400)
+    r_ah = np.where(Ms < 1.0, 1.0 / np.maximum(1.0 - Ms, 1e-12), np.nan)
+    r_bh = 1.0 / (1.0 + Ms)
+    return Ms, r_ah, r_bh
 
 
 def draw_boundary_schematic(ax, L, is_long, bc, t, kn, wn, pal):
@@ -419,6 +480,18 @@ def reset_custom():
     push_values(BASE)
 
 
+def push_gas_to_medium():
+    """Set the longitudinal medium to the chosen gas mixture: B = γP₀ and ρ = PM/(RT)."""
+    gA_name = st.session_state["g_A"]
+    gB_name = st.session_state["g_B"]
+    MA, gamA = GAS_DB[gA_name]
+    MB, gamB = GAS_DB[gB_name]
+    mix = gas_mixture(gamA, MA, gamB, MB, st.session_state["g_x"], st.session_state["g_T_num"])
+    _push("w_B", mix["gam"] * P0 / 1000.0)
+    _push("w_rho", mix["rho"])
+    st.session_state["w_type"] = LONG
+
+
 # ----------------------------------------------------------------
 # Page header
 # ----------------------------------------------------------------
@@ -426,7 +499,8 @@ with top_l:
     page_header(
         "Waves: String and Sound",
         "Transverse waves on a string and longitudinal sound waves: travelling and standing modes, "
-        "reflection, impedance, dispersion, beats, Doppler and Mach cone, damping, power transfer, and a probe point.",
+        "reflection, impedance, dispersion, beats, Doppler and Mach cone, sound in gases, damping, "
+        "power transfer, and a probe point.",
         topic="Waves",
         difficulty="Intermediate",
     )
@@ -453,7 +527,8 @@ with in_col:
 
     with section("Wave type and medium", "Input",
                  "A transverse wave on a string is set by tension and linear density. A longitudinal "
-                 "sound wave is set by bulk modulus and density.", expanded=True):
+                 "sound wave is set by bulk modulus and density. Gas mixtures can be loaded from the "
+                 "Sound in Gases tab.", expanded=True):
         wave_type = st.radio("Wave type", [TRANS, LONG], horizontal=True, key="w_type",
                              help="Transverse: particles move across the wave. Longitudinal: particles "
                                   "move along it, as in sound.")
@@ -591,7 +666,6 @@ else:
     lin = mu
     v = float(np.sqrt(T_ten / mu))
 Kt = K * S
-Zc = K / v                                  # K/v = ρv (sound) or √(Tμ) (string)
 beta = (EI / mu) if (not is_long and EI > 0) else 0.0
 d = 1 if direction == DIR_R else -1
 dir_txt = "right" if d > 0 else "left"
@@ -739,11 +813,12 @@ with section("Summary values", "Essential",
 # ----------------------------------------------------------------
 st.divider()
 
-tab_trav, tab_stand, tab_sup, tab_energy, tab_checks, tab_eq = st.tabs([
+tab_trav, tab_stand, tab_sup, tab_energy, tab_gas, tab_checks, tab_eq = st.tabs([
     "🔴 Travelling & Reflection",
     "🔵 Standing Waves",
     "🟠 Superposition, Beats, Impedance & Doppler",
     "🟢 Probe, Power & Energy",
+    "🟣 Sound in Gases",
     "✅ Checks",
     "⚪ Derivations & Equations",
 ])
@@ -826,7 +901,6 @@ with tab_trav:
                 fig, ax = plt.subplots(figsize=(10, 5.2), dpi=120)
                 im = ax.imshow(Zst, extent=[0, xmax_snap, 0, 2.0 * Tp], origin="lower", aspect="auto",
                                cmap="RdBu_r", vmin=-A, vmax=A)
-                # Reference line t = x/v. Its slope in the (x, t) plane is Δt/Δx = 1/v.
                 t_ref = np.array([0.0, 2.0 * Tp])
                 x_ref = v * t_ref if d > 0 else xmax_snap - v * t_ref
                 ax.plot(x_ref, t_ref, ls="--", color=p["text"], lw=1.6,
@@ -1177,17 +1251,9 @@ with tab_sup:
             T_c = (Z2 / Z1) * tau_c**2
             itf = st.slider("Impedance timing (fraction of the trip to the junction and back)",
                             0.0, 1.5, 0.5, 0.01, key="w_itf", help=HELP_ITF)
-            xj = 0.5 * L
-            x0i = 0.1 * L
-            sig_i = 0.05 * L
-            t_ji = (xj - x0i) / v
+            t_ji = (0.5 * L - 0.1 * L) / v
             ti = itf * 2.0 * t_ji
-            xi_ = np.linspace(0.0, L, 1000)
-            zi = np.zeros_like(xi_)
-            inc_i = A * Gp(xi_ - x0i - v * ti, sig_i) if ti <= t_ji else zi
-            ref_i = A * r_c * Gp(xi_ - (2.0 * xj - x0i - v * ti), sig_i) if ti >= t_ji else zi
-            trn_i = A * tau_c * Gp(xi_ - xj - v2 * (ti - t_ji), sig_i * v2 / v) if ti >= t_ji else zi
-            tot_i = np.where(xi_ <= xj, inc_i + ref_i, trn_i)
+            xi_, inc_i, ref_i, trn_i, tot_i, xj = cached_impedance_pulse(A, v, v2, L, r_c, tau_c, ti)
             with st.container(border=True):
                 fig, ax = plt.subplots(figsize=(10, 4.8), dpi=120)
                 ax.axvspan(0, xj, color=C_WAVE, alpha=0.05)
@@ -1240,7 +1306,7 @@ with tab_sup:
             st.info("Set Wave type to Longitudinal (medium / sound) to see the Doppler effect and the Mach cone.")
         else:
             c_s = v
-            Te = 1.0 / f_trav                    # the source emits one wavefront per period
+            Te = 1.0 / f_trav
             M_src = v_src / c_s
             supersonic = v_src > c_s
             f_ah = doppler_ahead(f_trav, c_s, v_src, v_obs)
@@ -1252,8 +1318,6 @@ with tab_sup:
             with st.container(border=True):
                 fig, (axw, axf) = plt.subplots(1, 2, figsize=(13, 4.8), dpi=120,
                                                gridspec_kw={"width_ratios": [1.5, 1]})
-
-                # Left: wavefronts emitted at t_e = i·T, each a circle centred where the source was
                 for i in range(8):
                     t_e = i * Te
                     axw.add_patch(Circle((v_src * t_e, 0.0), c_s * (t_show - t_e), fill=False,
@@ -1277,10 +1341,7 @@ with tab_sup:
                 axw.grid(False)
                 style_legend(axw, loc="upper left", fontsize=8.5)
 
-                # Right: frequency ratio against Mach number, stationary observer, with the current point
-                Ms = np.linspace(0.0, 2.0, 400)
-                r_ah = np.where(Ms < 1.0, 1.0 / np.maximum(1.0 - Ms, 1e-12), np.nan)
-                r_bh = 1.0 / (1.0 + Ms)
+                Ms, r_ah, r_bh = cached_doppler_curves()
                 axf.plot(Ms, r_ah, color=C_WAVE, lw=2.4, label="Observer ahead")
                 axf.plot(Ms, r_bh, color=C_SECOND, lw=2.4, label="Observer behind")
                 axf.axvline(1.0, color=C_PROBE, ls=":", lw=1.4, label="M = 1 (sonic)")
@@ -1290,10 +1351,8 @@ with tab_sup:
                 axf.plot([M_src], [f_bh / f_trav], "o", color=C_SECOND, ms=9, label="Current, behind")
                 axf.set_xlim(0.0, max(2.0, 1.05 * M_src))
                 axf.set_ylim(0.0, 4.0)
-                style_ax(axf, "Source Mach number M = v_s / v", "Observed / source frequency",
-                         "Frequency shift")
+                style_ax(axf, "Source Mach number M = v_s / v", "Observed / source frequency", "Frequency shift")
                 style_legend(axf, loc="upper right", fontsize=8.5)
-
                 fig.tight_layout()
                 show(fig)
             st.caption("The stationary-observer curves are 1/(1 − M) ahead and 1/(1 + M) behind. The dots include "
@@ -1313,26 +1372,9 @@ with tab_sup:
                 ("Wavelength behind (m)", [fmt(lam_bh, 4)], False),
             ]), unsafe_allow_html=True)
 
-            chk = []
-            if not supersonic:
-                f_src_ahead = f_trav * c_s / (c_s - v_src)
-                chk.append(("Wavelength ahead × frequency = v (source only, m/s)",
-                            [f"{c_s:.4f}", f"{f_src_ahead * lam_ah:.4f}",
-                             check_mark(abs(f_src_ahead * lam_ah - c_s) < 1e-9 * c_s)], False))
-            else:
-                sin_meas = R0 / x_src
-                chk.append(("Mach cone: sin μ from the wavefront geometry = v / v_s",
-                            [f"{c_s / v_src:.6f}", f"{sin_meas:.6f}",
-                             check_mark(abs(sin_meas - c_s / v_src) < 1e-9)], True))
-            r_half = doppler_ahead(1.0, c_s, 0.5 * c_s, 0.0)
-            chk.append(("Frequency ratio ahead at M = 0.5 equals 2 (analytic)",
-                        ["2.000000", f"{r_half:.6f}", check_mark(abs(r_half - 2.0) < 1e-12)], False))
-            st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"], chk),
-                        unsafe_allow_html=True)
-
 # ---------------------------- Probe, power, energy tab --------------
 with tab_energy:
-    with section("13. Probe history: one period at x_p", "Essential",
+    with section("14. Probe history: one period at x_p", "Essential",
                  "Displacement, particle velocity, the secondary field and the power at the probe, over one period "
                  "of the travelling wave. The dashed line marks the shared time. The data can be downloaded as CSV.",
                  expanded=False):
@@ -1378,7 +1420,7 @@ with tab_energy:
             st.download_button("⬇ Download probe history (CSV)", data=df_probe.to_csv(index=False).encode("utf-8"),
                                file_name="waves_probe_history.csv", mime="text/csv", key="w_csv_probe")
 
-    with section("14. Power along the medium at one instant", "Essential",
+    with section("15. Power along the medium at one instant", "Essential",
                  "Left: the travelling wave's power at every point. Right: the standing mode's power, with nodes and "
                  "antinodes labelled. Positive means flow towards +x. The purple line is the probe.", expanded=False):
         if not show_probe:
@@ -1421,33 +1463,40 @@ with tab_energy:
             st.caption("In the standing mode, power is zero at every node and antinode. Between them, energy moves "
                        "towards a node in one half of each segment and away in the other half, so the net flow is zero.")
 
-    with section("15. Energy transfer and standing power at the probe", "Important",
-                 "Left: the running total of energy that passes the probe. For the travelling wave it grows in a "
-                 "straight line at ⟨P⟩. Right: the standing mode's power at the probe over two periods, which "
-                 "averages to zero.", expanded=False):
-        if not show_probe:
+    with section("16. Energy: transfer, standing power and standing energy", "Important",
+                 "One figure, three panels. Left: the running energy that passes the probe, which grows in a straight "
+                 "line at ⟨P⟩ for the travelling wave. Middle: the standing mode's power at the probe, which averages "
+                 "to zero. Right: kinetic, potential and total energy of the standing mode over one period.",
+                 expanded=False):
+        if not show_probe and not show_energy:
             off_msg("Probe, power and transfer")
         else:
             tc = np.linspace(0.0, 3.0 * Tp, 1500)
             _, utc, uxc = trav_fields(x_p, tc, A, k1, w, phi, d, is_long)
-            pc = -K * S * uxc * utc
-            Ec = cumulative(pc, tc)
+            Ec = cumulative(-K * S * uxc * utc, tc)
             tps = np.linspace(0.0, 2.0 * Tn, 800)
             _, utsp, uxsp = stand_fields(x_p, tps, A, kn, wn, cs)
             psp = -K * S * uxsp * utsp
+            tt_e, KE_t, PE_t = cached_standing_energy(A, kn, wn, lin, Kt, L, Tn, cs)
             with st.container(border=True):
-                fig, (axe, axsp) = plt.subplots(1, 2, figsize=(13, 4.8), dpi=120)
-                axe.plot(tc, Ec, color=C_WAVE, lw=2.6, label="Energy passed the probe (running total)")
+                fig, (axe, axsp, axen) = plt.subplots(1, 3, figsize=(16, 4.8), dpi=120)
+                axe.plot(tc, Ec, color=C_WAVE, lw=2.6, label="Energy passed the probe")
                 axe.plot(tc, P_signed * tc, ls="--", color=C_SECOND, lw=1.8, label="⟨P⟩ · t")
                 axe.axhline(0, color=p["border"], lw=1.0)
                 style_ax(axe, "Time t (s)", "Energy E (J)", "Energy delivered past the probe")
-                style_legend(axe, loc="upper left", fontsize=9)
+                style_legend(axe, loc="upper left", fontsize=8.5)
 
                 axsp.fill_between(tps, psp, 0, color=C_SECOND, alpha=0.15)
                 axsp.plot(tps, psp, color=C_SECOND, lw=2.6, label=f"P(x_p, t), x_p = {x_p:.3f} m")
                 axsp.axhline(0, color=p["border"], lw=1.2, label="Average ⟨P⟩ = 0")
                 style_ax(axsp, "Time t (s)", "Power P (W)", "Standing-mode power at the probe")
-                style_legend(axsp, loc="upper right", fontsize=9)
+                style_legend(axsp, loc="upper right", fontsize=8.5)
+
+                axen.plot(tt_e, KE_t, color=C_SECOND, lw=2.2, label="Kinetic energy")
+                axen.plot(tt_e, PE_t, color=C_WAVE, lw=2.2, label="Potential energy")
+                axen.plot(tt_e, KE_t + PE_t, color=p["text"], lw=2.6, label="Total")
+                style_ax(axen, "Time t (s)", "Energy (J)", "Standing-mode energy in one period")
+                style_legend(axen, loc="center right", fontsize=8.5)
                 fig.tight_layout()
                 show(fig)
             st.markdown(results_table(["Quantity", "Value"], [
@@ -1460,22 +1509,103 @@ with tab_energy:
             st.caption("Each point on the medium moves up and down, or back and forth, but does not travel. The energy "
                        "does: it moves forward as each section pulls on the next, at the speed of energy transport.")
 
-    with section("16. Energy in the standing mode", "Important",
-                 "Kinetic energy (from the velocity) and potential energy (from the slope or compression) trade places "
-                 "each period. Their sum stays at lin·ω_n²A²L.", expanded=False):
-        if not show_energy:
-            off_msg("Energy against time")
-        else:
-            tt_e, KE_t, PE_t = cached_standing_energy(A, kn, wn, lin, Kt, L, Tn, cs)
-            with st.container(border=True):
-                fig, ax = plt.subplots(figsize=(10, 4.8), dpi=120)
-                ax.plot(tt_e, KE_t, color=C_SECOND, lw=2.2, label="Kinetic energy")
-                ax.plot(tt_e, PE_t, color=C_WAVE, lw=2.2, label="Potential energy")
-                ax.plot(tt_e, KE_t + PE_t, color=p["text"], lw=2.6, label="Total")
-                style_ax(ax, "Time t (s)", "Energy (J)", "Energy against time in one period")
-                style_legend(ax, loc="center right", fontsize=9)
-                fig.tight_layout()
-                show(fig)
+# ---------------------------- Sound in gases tab --------------------
+with tab_gas:
+    with section("13. Sound in gases and gas mixtures", "Essential",
+                 "Choose two gases, the mole fraction of the first, and the temperature. The sound speed "
+                 "v = √(γRT/M) uses the mixture's averaged molar mass and γ. The frequency stays the same, so "
+                 "the wavelength changes with the gas.", expanded=True):
+        g1, g2 = st.columns(2)
+        with g1:
+            gA_name = st.selectbox("Gas A", GAS_NAMES, index=0, key="g_A")
+        with g2:
+            gB_name = st.selectbox("Gas B", GAS_NAMES, index=1, key="g_B")
+        h1, h2 = st.columns(2)
+        with h1:
+            xA_g = st.slider("Mole fraction of gas A", 0.0, 1.0, 0.79, 0.01, key="g_x", help=HELP_XA)
+        with h2:
+            T_g = synced_input("Temperature T (K)", "g_T", 150.0, 1000.0, 293.15, 0.5, "%.2f", HELP_TG)
+
+        MA_g, gamA_g = GAS_DB[gA_name]
+        MB_g, gamB_g = GAS_DB[gB_name]
+        mix = gas_mixture(gamA_g, MA_g, gamB_g, MB_g, xA_g, T_g)
+        pure_A = gas_mixture(gamA_g, MA_g, gamB_g, MB_g, 1.0, T_g)
+        pure_B = gas_mixture(gamA_g, MA_g, gamB_g, MB_g, 0.0, T_g)
+        v_mix = mix["v"]
+        lam_g = v_mix / f_trav
+        mix_label = f"{xA_g * 100:.0f} % {gA_name} + {(1 - xA_g) * 100:.0f} % {gB_name}"
+
+        st.markdown(results_table(["Quantity", gA_name, gB_name, "Mixture"], [
+            ("Molar mass M (g/mol)", [f"{MA_g:.3f}", f"{MB_g:.3f}", f"{mix['M'] * 1000:.3f}"], False),
+            ("γ = Cp/Cv", [f"{gamA_g:.4f}", f"{gamB_g:.4f}", f"{mix['gam']:.4f}"], False),
+            ("Sound speed v (m/s)", [f"{pure_A['v']:.2f}", f"{pure_B['v']:.2f}", f"{v_mix:.2f}"], True),
+            ("Wavelength at f₁ (m)", [f"{pure_A['v'] / f_trav:.4f}", f"{pure_B['v'] / f_trav:.4f}", f"{lam_g:.4f}"],
+             False),
+            ("Density ρ at P₀ (kg/m³)", [f"{pure_A['rho']:.4f}", f"{pure_B['rho']:.4f}", f"{mix['rho']:.4f}"], False),
+            ("Bulk modulus B = γP₀ (kPa)", [f"{pure_A['gam'] * P0 / 1000:.2f}", f"{pure_B['gam'] * P0 / 1000:.2f}",
+                                           f"{mix['gam'] * P0 / 1000:.2f}"], False),
+        ]), unsafe_allow_html=True)
+        st.caption(f"Mixture: {mix_label} at T = {T_g:.2f} K. Pressure P₀ = {P0 / 1000:.3f} kPa. Lighter gases such "
+                   "as helium carry sound faster, because v depends on M through √(1/M).")
+
+        st.button("Use this mixture for the longitudinal medium", on_click=push_gas_to_medium, key="g_push",
+                  help="Sets bulk modulus B = γP₀ and density ρ = PM/(RT) in the Wave type inputs, and switches "
+                       "the wave type to Longitudinal.")
+
+        # Static view: displacement and pressure through the mixture at the shared time
+        xg_g = np.linspace(0.0, 2.0 * lam_g, 700)
+        kg = 2.0 * np.pi / lam_g
+        wg = 2.0 * np.pi * f_trav
+        th_g = kg * xg_g - wg * t_tr
+        xi_g = A * np.cos(th_g)
+        dP_g = mix["gam"] * P0 * kg * A * np.sin(th_g)
+        with st.container(border=True):
+            fig, (axd, axp) = plt.subplots(2, 1, figsize=(10, 6.2), dpi=120, sharex=True)
+            axd.plot(xg_g, xi_g, color=C_WAVE, lw=2.4, label="ξ(x, t)")
+            axd.axhline(0, color=p["border"], lw=1.0)
+            style_ax(axd, "", "ξ (m)", f"Displacement in {mix_label}, t = {t_tr:.5f} s")
+            style_legend(axd, loc="upper right", fontsize=9)
+            axp.plot(xg_g, dP_g, color=C_SECOND, lw=2.4, label="ΔP(x, t) = −γP₀ ∂ξ/∂x")
+            axp.axhline(0, color=p["border"], lw=1.0)
+            style_ax(axp, "Position x (m)", "ΔP (Pa)", "Pressure: 90° out of step with displacement")
+            style_legend(axp, loc="upper right", fontsize=9)
+            fig.tight_layout()
+            show(fig)
+
+        # Animation of particles through the mixture
+        with section("13b. Sound moving through the mixture (animation)", "Core",
+                     "Particles of the gas are drawn at their displaced positions as the sound passes. Vermillion "
+                     "marks compression, light blue marks rarefaction. Displacement is exaggerated for display.",
+                     expanded=False):
+            if st.button("▶ Play sound through this mixture", key="g_play"):
+                n_p = 60
+                Win = 2.0 * lam_g
+                x0p = np.linspace(0.0, Win, n_p)
+                spacing = Win / (n_p - 1)
+                scale_g = 0.4 * spacing / A if A > 0 else 0.0
+                ph_g = st.empty()
+                n_fr = 30
+                for i in range(n_fr):
+                    tau = Tp * i / n_fr
+                    th = kg * x0p - wg * tau
+                    xd_g = x0p + scale_g * A * np.cos(th)
+                    dxi = -kg * A * np.sin(th)
+                    cols_g = [C_COMP if s < 0 else C_RAR for s in dxi]
+                    fig, ax = plt.subplots(figsize=(10, 2.8), dpi=110)
+                    ax.scatter(x0p, np.zeros(n_p), s=8, color="#94A3B8", zorder=2)
+                    ax.scatter(xd_g, np.zeros(n_p), s=44, c=cols_g, zorder=3)
+                    ax.set_xlim(-0.05 * Win, 1.05 * Win)
+                    ax.set_ylim(-1, 1)
+                    ax.set_yticks([])
+                    style_ax(ax, "Position x (m)", "", f"{mix_label}: v = {v_mix:.1f} m/s, t = {tau:.5f} s")
+                    ax.grid(False)
+                    fig.tight_layout()
+                    with ph_g.container():
+                        show(fig)
+                    time.sleep(0.08)
+                st.success("Animation finished. Press play again to replay.")
+            else:
+                st.caption("Press play to watch the particles move. One cycle takes a few seconds.")
 
 # ---------------------------- Checks tab ----------------------------
 with tab_checks:
@@ -1483,8 +1613,8 @@ with tab_checks:
                  "Independent checks: the dispersion relation, the wave equation by finite differences, the power "
                  "formula against finite differences, the average power, the peak secondary field, the standing "
                  "energy, node counts, mode frequencies, the superposition identity, the group velocity, reflection "
-                 "boundary values, the impedance balance, the damping half-life and the Doppler relations.",
-                 expanded=True):
+                 "boundary values, the impedance balance, the damping half-life, the Doppler relations and the "
+                 "gas-mixture relations.", expanded=True):
         rows_chk = []
 
         disp_res = abs(w**2 - (v**2 * k1**2 + beta * k1**4)) / w**2
@@ -1631,11 +1761,18 @@ with tab_checks:
         else:
             rows_chk.append(("Doppler relations", ["—", "n/a (string)", check_mark(True)], False))
 
+        rows_chk.append(("Gas mixture: ρv² = γP₀ (sound speed consistent with bulk modulus)",
+                         [f"{mix['gam'] * P0:.6g}", f"{mix['rho'] * v_mix**2:.6g}",
+                          check_mark(abs(mix['rho'] * v_mix**2 - mix['gam'] * P0) < 1e-9 * mix['gam'] * P0)], True))
+        rows_chk.append(("Gas mixture: wavelength × frequency = sound speed (m/s)",
+                         [f"{v_mix:.5f}", f"{lam_g * f_trav:.5f}",
+                          check_mark(abs(lam_g * f_trav - v_mix) < 1e-9 * v_mix)], False))
+
         st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"], rows_chk), unsafe_allow_html=True)
         st.caption("Power checks use P = −K·S·∂u/∂x·∂u/∂t, which for sound is the intensity times S. Energy checks use "
                    "the integrals of kinetic and potential energy. Dispersive runs skip the non-dispersive wave-equation "
                    "and phase-velocity rows, and check the dispersion relation instead. The Doppler rows apply to "
-                   "longitudinal sound only.")
+                   "longitudinal sound only. The gas rows use the mixture chosen in the Sound in Gases tab.")
 
 # ---------------------------- Derivations tab -----------------------
 with tab_eq:
@@ -1680,7 +1817,10 @@ with tab_eq:
         st.markdown("**15. Doppler effect and Mach cone (sound)**")
         st.latex(r"f_{\text{ahead}} = f_0\frac{c - v_o}{c - v_s}, \qquad f_{\text{behind}} = f_0\frac{c + v_o}{c + v_s}")
         st.latex(r"\lambda_{\text{ahead}} = \frac{c - v_s}{f_0}, \qquad \sin\mu = \frac{c}{v_s}\;\;(v_s > c)")
-        st.markdown("**16. Symbols and units**")
+        st.markdown("**16. Sound speed in an ideal gas and in a mixture**")
+        st.latex(r"v = \sqrt{\frac{\gamma R T}{M}}, \qquad \rho = \frac{P M}{R T}, \qquad B = \gamma P, \qquad v = \sqrt{\frac{B}{\rho}}")
+        st.latex(r"M_{\text{mix}} = x_A M_A + x_B M_B, \qquad C_{v,\text{mix}} = x_A C_{v,A} + x_B C_{v,B}, \qquad C_{v} = \frac{R}{\gamma - 1}, \qquad \gamma_{\text{mix}} = 1 + \frac{R}{C_{v,\text{mix}}}")
+        st.markdown("**17. Symbols and units**")
         st.markdown(
             "| Symbol | Meaning | Unit |\n"
             "|---|---|---|\n"
@@ -1701,6 +1841,8 @@ with tab_eq:
             "| $Z$, $r$, $\\tau$ | impedance, reflection and transmission coefficients | kg/s, –, – |\n"
             "| $b$ | amplitude damping | 1/s |\n"
             "| $\\mu$ (Mach angle) | half-angle of the Mach cone | rad |\n"
+            "| $M$, $\\gamma$ | molar mass, heat-capacity ratio | kg/mol, – |\n"
+            "| $x_A$ | mole fraction of gas A | – |\n"
             "| $L$ | length of the medium | m |\n"
             "| $n$ | mode number | dimensionless |\n"
         )
