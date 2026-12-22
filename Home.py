@@ -13,8 +13,8 @@ st.set_page_config(
 
 MONOGRAM_SVG = (
     '<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
-    '<rect width="36" height="36" rx="9" fill="#4C8BF5" fill-opacity="0.14" stroke="#4C8BF5" stroke-opacity="0.4" stroke-width="1.2"/>'
-    '<path d="M6 18C9 10 12 10 15 18C18 26 21 26 24 18C26 12.5 28.5 12.5 30 18" stroke="#4C8BF5" stroke-width="2.2" stroke-linecap="round"/>'
+    '<rect width="36" height="36" rx="9" fill="#38BDF8" fill-opacity="0.14" stroke="#38BDF8" stroke-opacity="0.4" stroke-width="1.2"/>'
+    '<path d="M6 18C9 10 12 10 15 18C18 26 21 26 24 18C26 12.5 28.5 12.5 30 18" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round"/>'
     '<circle cx="24" cy="18" r="2.2" fill="#F59E0B"/>'
     '</svg>'
 )
@@ -113,6 +113,21 @@ def card_thumbnail_svg(key: str, p: dict[str, str]) -> str:
             f'<circle cx="182" cy="62" r="9" fill="{pr}" stroke="{tx}" stroke-width="1"/>'
             f'<line x1="182" y1="62" x2="160" y2="76" stroke="#22C55E" stroke-width="2"/>'
         )
+    elif key == "double_slit":
+        body = (
+            f'<rect x="70" y="12" width="6" height="22" fill="{tx}" opacity="0.8"/>'
+            f'<rect x="70" y="40" width="6" height="12" fill="{tx}" opacity="0.8"/>'
+            f'<rect x="70" y="58" width="6" height="22" fill="{tx}" opacity="0.8"/>'
+            f'<path d="M76,37 L192,46 M76,55 L192,46" stroke="#10B981" stroke-width="1.3" opacity="0.7"/>'
+            f'<path d="M76,37 L192,26 M76,55 L192,26" stroke="#38BDF8" stroke-width="1.1" opacity="0.6" stroke-dasharray="3 2"/>'
+            f'<rect x="192" y="12" width="12" height="68" fill="#0f172a" stroke="{bd}" stroke-width="1"/>'
+            f'<rect x="194" y="41" width="8" height="10" fill="#10B981" opacity="0.95"/>'
+            f'<rect x="194" y="25" width="8" height="7" fill="#10B981" opacity="0.6"/>'
+            f'<rect x="194" y="60" width="8" height="7" fill="#10B981" opacity="0.6"/>'
+            f'<rect x="194" y="15" width="8" height="4" fill="#10B981" opacity="0.28"/>'
+            f'<rect x="194" y="73" width="8" height="4" fill="#10B981" opacity="0.28"/>'
+            f'<path d="M24,46 Q34,34 44,46 T64,46" fill="none" stroke="#10B981" stroke-width="2"/>'
+        )
     else:  # heat
         body = (
             f'<defs><linearGradient id="wallg" x1="0" y1="0" x2="1" y2="0">'
@@ -129,6 +144,15 @@ def card_thumbnail_svg(key: str, p: dict[str, str]) -> str:
 
 
 SIMS = [
+    {
+        "key": "double_slit",
+        "title": "Double-Slit Optics",
+        "icon": "🌈",
+        "topic": "Signals",
+        "difficulty": "Intermediate",
+        "desc": "Simulate N-slit Fraunhofer interference, single-slit envelopes, RGB virtual screens, and phasor sums.",
+        "file": "pages/double_slit.py",
+    },
     {
         "key": "fourier",
         "title": "Fourier Series",
