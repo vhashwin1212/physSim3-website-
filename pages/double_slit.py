@@ -249,11 +249,14 @@ with in_col:
 
         g_l, g_r = st.columns(2, gap="medium")
         with g_l:
-            wl_nm = synced_input("Wavelength λ (nm)", "ds_wl", 380.0, 750.0, _qp_wl, 1.0, "%.0f", HELP_WL)
+            _cur_wl = float(st.session_state.get("ds_wl_num", _qp_wl))
+            _r_s, _g_s, _b_s = wavelength_to_rgb(_cur_wl)
+            _wl_hex = f"#{int(_r_s*255):02x}{int(_g_s*255):02x}{int(_b_s*255):02x}"
+            wl_nm = synced_input("Wavelength λ (nm)", "ds_wl", 380.0, 750.0, _qp_wl, 1.0, "%.0f", HELP_WL, swatch=_wl_hex)
             d_um = synced_input("Slit separation d (µm)", "ds_d", 10.0, 1000.0, _qp_d, 5.0, "%.1f", HELP_D)
             L_m = synced_input("Screen distance L (m)", "ds_L", 0.05, 5.0, _qp_L, 0.05, "%.2f", HELP_L)
         with g_r:
-            n_slits = int(synced_input("Number of slits N", "ds_N", 1, 12, float(_qp_N), 1.0, "%.0f", HELP_N))
+            n_slits = int(synced_input("Number of slits N", "ds_N", 1.0, 12.0, float(_qp_N), 1.0, "%.0f", HELP_N))
             a_um = synced_input("Slit width a (µm)", "ds_a", 2.0, 300.0, _qp_a, 2.0, "%.1f", HELP_A)
             y_max = synced_input("Screen half-width y_max (mm)", "ds_ym", 2.0, 100.0, _qp_ym, 1.0, "%.1f", HELP_YM)
 
