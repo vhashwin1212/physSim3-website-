@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import io
+from urllib.parse import urlencode
+
 import numpy as np
 import matplotlib.pyplot as plt
 import streamlit as st
@@ -611,3 +614,121 @@ def style_legend(ax, **kwargs):
     )
     defaults.update(kwargs)
     return ax.legend(**defaults)
+
+
+# ---------------------------------------------------------------------------
+# Shareable URL Query-Parameter Helpers
+# ---------------------------------------------------------------------------
+def _to_bool(raw: str, default: bool) -> bool:
+    val = str(raw).strip().lower()
+    if val in ("1", "true", "yes", "on"):
+        return True
+    if val in ("0", "false", "no", "off"):
+        return False
+    return default
+
+
+def read_param(name: str, default, cast=float, min_val=None, max_val=None):
+    """Read a typed parameter from st.query_params with safe fallback to default."""
+    raw = st.query_params.get(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        if cast is bool:
+            return _to_bool(raw, bool(default))
+        val = cast(raw)
+    except (TypeError, ValueError):
+        return default
+    if isinstance(val, (int, float)) and not isinstance(val, bool):
+        if not np.isfinite(val):
+            return default
+        if min_val is not None and val < min_val:
+            return default
+        if max_val is not None and val > max_val:
+            return default
+    return val
+
+
+def _format_param_value(val) -> str:
+    if isinstance(val, bool):
+        return "1" if val else "0"
+    if isinstance(val, int):
+        return str(val)
+    if isinstance(val, float):
+        return f"{val:.6g}"
+    return str(val)
+
+
+def write_params(params: dict[str, object]) -> str:
+    """Sync input parameters to st.query_params and return the encoded query string."""
+    encoded = {k: _format_param_value(v) for k, v in params.items()}
+    for k, v in encoded.items():
+        if st.query_params.get(k) != v:
+            st.query_params[k] = v
+    return urlencode(encoded)
+
+
+def share_link_bar(params: dict[str, object], label: str = "Share this scenario", key: str = "share_link") -> None:
+    """Write inputs to URL query params and display a compact copyable share link."""
+    qs = write_params(params)
+    url_fragment = f"?{qs}"
+    with st.expander(f"🔗 {label}", expanded=False):
+        st.caption(
+            "All input parameters below are synced to your browser address bar. "
+            "Copy the URL from your browser (or use the copy button on the query string below) to share this exact setup."
+        )
+        st.code(url_fragment, language=None)
+
+
+# ---------------------------------------------------------------------------
+# Export Helpers (PNG for Matplotlib / Plotly, CSV for DataFrames)
+# ---------------------------------------------------------------------------
+def add_download(
+    fig=None,
+    df=None,
+    name: str = "export",
+    key_prefix: str | None = None,
+    dpi: int = 200,
+    png_label: str = "⬇ Download PNG",
+    csv_label: str = "⬇ Download CSV",
+) -> None:
+    """Render PNG (Matplotlib/Plotly) and/or CSV (DataFrame) download buttons."""
+    prefix = key_prefix or name
+    cols = []
+    if fig is not None:
+        cols.append("png")
+    if df is not None:
+        cols.append("csv")
+    if not cols:
+        return
+
+    ui_cols = st.columns(len(cols)) if len(cols) > 1 else [st]
+    idx = 0
+
+    if fig is not None:
+        png_bytes = None
+        if hasattr(fig, "savefig"):
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight")
+            png_bytes = buf.getvalue()
+        elif hasattr(fig, "to_image"):
+            png_bytes = fig.to_image(format="png")
+        if png_bytes is not None:
+            ui_cols[idx].download_button(
+                png_label,
+                data=png_bytes,
+                file_name=f"{name}.png",
+                mime="image/png",
+                key=f"dl_png_{prefix}",
+            )
+        idx += 1
+
+    if df is not None:
+        csv_bytes = df.to_csv(index=False).encode("utf-8")
+        ui_cols[idx].download_button(
+            csv_label,
+            data=csv_bytes,
+            file_name=f"{name}.csv",
+            mime="text/csv",
+            key=f"dl_csv_{prefix}",
+        )
