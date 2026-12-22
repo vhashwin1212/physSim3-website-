@@ -1,0 +1,811 @@
+"""Shared UI helpers, restrained dark/light design tokens, and matplotlib styling for PhysSim."""
+
+from __future__ import annotations
+
+import io
+import re
+from urllib.parse import urlencode
+
+import numpy as np
+import matplotlib.pyplot as plt
+import streamlit as st
+
+# ---------------------------------------------------------------------------
+# Theme & Color System (Restrained single-accent engineering palette)
+# ---------------------------------------------------------------------------
+DARK_PALETTE = {
+    "mode": "dark",
+    "bg": "#0B1120",
+    "surface": "#111827",
+    "surface_alt": "#0F172A",
+    "border": "#1E293B",
+    "text": "#E2E8F0",
+    "muted": "#94A3B8",
+    "dim": "#64748B",
+    "primary": "#38BDF8",
+    "primary_soft": "rgba(56, 189, 248, 0.14)",
+    "accent_warm": "#F59E0B",
+    "success": "#10B981",
+    "warning": "#F59E0B",
+    "grid": "#1E293B",
+    "exact": "#94A3B8",
+    "approx": "#38BDF8",
+    "highlight": "#F59E0B",
+}
+
+LIGHT_PALETTE = {
+    "mode": "light",
+    "bg": "#F8FAFC",
+    "surface": "#FFFFFF",
+    "surface_alt": "#F1F5F9",
+    "border": "#CBD5E1",
+    "text": "#0F172A",
+    "muted": "#475569",
+    "dim": "#64748B",
+    "primary": "#0284C7",
+    "primary_soft": "rgba(2, 132, 199, 0.12)",
+    "accent_warm": "#D97706",
+    "success": "#059669",
+    "warning": "#D97706",
+    "grid": "#E2E8F0",
+    "exact": "#475569",
+    "approx": "#0284C7",
+    "highlight": "#D97706",
+}
+
+C_HEAD = "#E2E8F0"
+C_PANEL = "#111827"
+
+LEVELS = {
+    "Input": ("#94A3B8", "rgba(148, 163, 184, 0.14)", "#CBD5E1", "rgba(148, 163, 184, 0.30)"),
+    "Essential": ("#38BDF8", "rgba(56, 189, 248, 0.14)", "#38BDF8", "rgba(56, 189, 248, 0.32)"),
+    "Important": ("#F59E0B", "rgba(245, 158, 11, 0.14)", "#FCD34D", "rgba(245, 158, 11, 0.32)"),
+    "Core": ("#38BDF8", "rgba(56, 189, 248, 0.14)", "#7DD3FC", "rgba(56, 189, 248, 0.32)"),
+    "Supporting": ("#10B981", "rgba(16, 185, 129, 0.14)", "#6EE7B7", "rgba(16, 185, 129, 0.30)"),
+    "Advanced": ("#A78BFA", "rgba(167, 139, 250, 0.14)", "#C4B5FD", "rgba(167, 139, 250, 0.32)"),
+    "Optional": ("#64748B", "rgba(100, 116, 139, 0.12)", "#94A3B8", "rgba(100, 116, 139, 0.24)"),
+}
+
+LEVELS_LIGHT = {
+    "Input": ("#475569", "#F1F5F9", "#334155", "#CBD5E1"),
+    "Essential": ("#2563EB", "#EFF6FF", "#1D4ED8", "#93C5FD"),
+    "Important": ("#D97706", "#FFFBEB", "#B45309", "#FCD34D"),
+    "Core": ("#2563EB", "#EFF6FF", "#1E40AF", "#93C5FD"),
+    "Supporting": ("#475569", "#F1F5F9", "#334155", "#CBD5E1"),
+    "Advanced": ("#7C3AED", "#F5F3FF", "#6D28D9", "#C4B5FD"),
+    "Optional": ("#64748B", "#F8FAFC", "#475569", "#CBD5E1"),
+}
+
+
+def get_theme() -> str:
+    """Return active theme ('dark' or 'light') from session state."""
+    return st.session_state.get("physsim_theme", "dark")
+
+
+def get_palette() -> dict[str, str]:
+    """Return the active color palette dictionary."""
+    return DARK_PALETTE if get_theme() == "dark" else LIGHT_PALETTE
+
+
+def theme_toggle(key: str = "physsim_theme_toggle") -> str:
+    """Render a high-visibility dark/light mode switcher button."""
+    current = get_theme()
+    st.markdown("<div style='height:0.35rem'></div>", unsafe_allow_html=True)
+    label = "☀️ Light mode" if current == "dark" else "🌙 Dark mode"
+    if st.button(label, key=key, use_container_width=True, help="Switch between Dark and Light themes."):
+        st.session_state["physsim_theme"] = "light" if current == "dark" else "dark"
+        st.rerun()
+    return get_theme()
+
+
+def badge_html(label: str, level: str = "Input") -> str:
+    """Return a subtle, low-saturation pill badge HTML string."""
+    table = LEVELS if get_theme() == "dark" else LEVELS_LIGHT
+    accent, bg, text, border = table.get(level, table["Input"])
+    return (
+        f"<span class='ps-badge' style='background:{bg};color:{text};"
+        f"border:1px solid {border};'>"
+        f"<span class='ps-dot' style='background:{accent};'></span>{label}</span>"
+    )
+
+
+def _build_css(p: dict[str, str]) -> str:
+    is_light = p["mode"] == "light"
+    sidebar_btn_bg = "#F1F5F9" if is_light else "#0F172A"
+    sidebar_btn_fg = "#0F172A" if is_light else "#E6EDF3"
+    sidebar_btn_bd = "#CBD5E1" if is_light else "#334155"
+
+    mode_overrides = ""
+    if is_light:
+        mode_overrides = """
+        :root, .stApp {
+            --background-color: #FFFFFF;
+            --secondary-background-color: #F8FAFC;
+            --text-color: #0F172A;
+            --primary-color: #2563EB;
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+        }
+        [data-testid="stAppViewContainer"],
+        [data-testid="stHeader"] {
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+        }
+        [data-testid="stSidebar"],
+        [data-testid="stSidebar"] > div:first-child {
+            background-color: #F8FAFC !important;
+            border-right: 1px solid #E2E8F0;
+        }
+        [data-testid="stSidebar"] a,
+        [data-testid="stSidebar"] span,
+        [data-testid="stSidebar"] p {
+            color: #0F172A !important;
+        }
+        /* Crisp readable text everywhere in light mode */
+        .stApp p, .stApp li, .stApp label,
+        .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+        [data-testid="stMarkdownContainer"],
+        [data-testid="stMarkdownContainer"] p,
+        [data-testid="stMarkdownContainer"] li,
+        [data-testid="stMetricValue"],
+        .katex, .katex * {
+            color: #0F172A !important;
+        }
+        [data-testid="stCaptionContainer"],
+        [data-testid="stCaptionContainer"] p,
+        [data-testid="stMetricLabel"] p,
+        [data-testid="stWidgetLabel"] p {
+            color: #334155 !important;
+        }
+        /* Fix st.info / st.success / st.warning / st.error inner containers in light mode */
+        [data-testid="stAlert"],
+        [data-testid="stAlert"] > div,
+        [data-testid="stAlertContainer"],
+        [data-baseweb="notification"],
+        div[role="alert"],
+        div[role="alert"] > div {
+            background-color: #F1F5F9 !important;
+            border-color: #CBD5E1 !important;
+            color: #0F172A !important;
+        }
+        [data-testid="stAlert"] *,
+        div[role="alert"] * {
+            color: #0F172A !important;
+        }
+        [data-testid="stAlert"] svg,
+        div[role="alert"] svg {
+            color: #2563EB !important;
+            fill: #2563EB !important;
+        }
+        /* Expanders, forms, and bordered containers */
+        [data-testid="stExpander"] {
+            background-color: #FFFFFF !important;
+            border: 1px solid #CBD5E1 !important;
+            border-radius: 8px !important;
+        }
+        [data-testid="stExpander"] summary,
+        [data-testid="stExpander"] summary span,
+        [data-testid="stExpander"] summary p {
+            color: #0F172A !important;
+            background-color: #F8FAFC !important;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"],
+        [data-testid="stForm"] {
+            border-color: #CBD5E1 !important;
+            background-color: #FFFFFF !important;
+        }
+        /* Inputs, selects, tabs, and buttons */
+        .stTextInput input, .stNumberInput input,
+        [data-testid="stNumberInputContainer"],
+        [data-testid="stNumberInputContainer"] > div,
+        [data-baseweb="select"],
+        [data-baseweb="select"] > div,
+        [data-baseweb="select"] > div > div,
+        [data-baseweb="input"],
+        [data-baseweb="input"] > div {
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+            border-color: #CBD5E1 !important;
+        }
+        [data-baseweb="select"] span,
+        [data-baseweb="select"] svg {
+            color: #0F172A !important;
+            fill: #0F172A !important;
+        }
+        [data-testid="stNumberInputStepDown"],
+        [data-testid="stNumberInputStepUp"] {
+            background-color: #F1F5F9 !important;
+            color: #0F172A !important;
+            border-color: #CBD5E1 !important;
+        }
+        [data-testid="stNumberInputStepDown"] svg,
+        [data-testid="stNumberInputStepUp"] svg {
+            fill: #0F172A !important;
+            color: #0F172A !important;
+        }
+        button[kind="secondary"],
+        [data-testid="baseButton-secondary"] {
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+            border: 1px solid #CBD5E1 !important;
+        }
+        button[kind="secondary"]:hover,
+        [data-testid="baseButton-secondary"]:hover {
+            background-color: #F1F5F9 !important;
+            border-color: #94A3B8 !important;
+        }
+        button[kind="primary"],
+        [data-testid="baseButton-primary"] {
+            background-color: #2563EB !important;
+            color: #FFFFFF !important;
+            border-color: #2563EB !important;
+        }
+        button[kind="primary"] p,
+        [data-testid="baseButton-primary"] p {
+            color: #FFFFFF !important;
+        }
+        [data-baseweb="tab-list"] {
+            border-bottom: 1px solid #CBD5E1 !important;
+        }
+        [data-baseweb="tab"] {
+            color: #475569 !important;
+        }
+        [data-baseweb="tab"][aria-selected="true"] {
+            color: #2563EB !important;
+        }
+        [data-baseweb="tab"] p {
+            color: inherit !important;
+        }
+        """
+
+    return f"""
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+    html, body, [class*="css"], .stApp {{
+        font-family: "Inter", system-ui, -apple-system, sans-serif !important;
+    }}
+    code, pre, [data-testid="stNumberInput"] input, .res-table td.num {{
+        font-family: "JetBrains Mono", ui-monospace, monospace !important;
+    }}
+    .stApp {{
+        background-color: {p['bg']} !important;
+        color: {p['text']} !important;
+    }}
+    [data-testid="stExpander"] {{
+        background: {p['surface']} !important;
+        border: 1px solid {p['border']} !important;
+        border-radius: 14px !important;
+        overflow: hidden;
+    }}
+    [data-testid="stMetric"] {{
+        background: {p['surface_alt']} !important;
+        border: 1px solid {p['border']} !important;
+        border-radius: 10px !important;
+        padding: 10px 12px !important;
+    }}
+    [data-baseweb="tab-list"] {{
+        gap: 6px !important;
+        border-bottom: none !important;
+    }}
+    [data-baseweb="tab"] {{
+        border-radius: 8px !important;
+        padding: 6px 13px !important;
+        font-size: 0.85rem !important;
+        font-weight: 500 !important;
+        border: 1px solid transparent !important;
+    }}
+    [data-baseweb="tab"][aria-selected="true"] {{
+        background: {p['primary_soft']} !important;
+        color: {p['primary']} !important;
+        border-color: {p['border']} !important;
+    }}
+    [data-baseweb="tab-highlight"] {{
+        display: none !important;
+    }}
+    button[kind="secondary"],
+    [data-testid="baseButton-secondary"] {{
+        background: {p['surface_alt']} !important;
+        border: 1px solid {p['border']} !important;
+        border-radius: 8px !important;
+        font-weight: 500 !important;
+        transition: border-color 0.15s, background 0.15s !important;
+    }}
+    button[kind="secondary"]:hover,
+    [data-testid="baseButton-secondary"]:hover {{
+        border-color: {p['primary']} !important;
+        background: {p['primary_soft']} !important;
+    }}
+    {mode_overrides}
+    /* High-visibility sidebar collapse/expand toggle in BOTH dark and light modes */
+    [data-testid="collapsedControl"],
+    [data-testid="stSidebarCollapseButton"],
+    [data-testid="stExpandSidebarButton"],
+    button[aria-label*="sidebar" i] {{
+        background-color: {sidebar_btn_bg} !important;
+        color: {sidebar_btn_fg} !important;
+        border: 1px solid {sidebar_btn_bd} !important;
+        border-radius: 8px !important;
+        opacity: 1 !important;
+    }}
+    [data-testid="collapsedControl"] *,
+    [data-testid="stSidebarCollapseButton"] *,
+    [data-testid="stExpandSidebarButton"] *,
+    button[aria-label*="sidebar" i] *,
+    [data-testid="stExpandSidebarButton"] span,
+    [data-testid="stSidebarCollapseButton"] span,
+    [data-testid="stIconMaterial"] {{
+        color: {sidebar_btn_fg} !important;
+        fill: {sidebar_btn_fg} !important;
+        stroke: {sidebar_btn_fg} !important;
+        opacity: 1 !important;
+    }}
+    [data-testid="stSidebarNav"] a,
+    [data-testid="stSidebarNav"] span,
+    [data-testid="stSidebarNavItems"] a,
+    [data-testid="stSidebarNavItems"] span,
+    [data-testid="stSidebarNavLink"],
+    [data-testid="stSidebarNavLink"] * {{
+        text-transform: capitalize !important;
+    }}
+    [data-testid="stSidebarNavLink"][href*="van_der_Waals"] span {{
+        text-transform: none !important;
+        display: inline-block;
+    }}
+    [data-testid="stSidebarNavLink"][href*="van_der_Waals"] span::first-letter {{
+        text-transform: uppercase !important;
+    }}
+    footer {{visibility: hidden;}}
+    .block-container {{
+        padding-top: 4.0rem;
+        padding-bottom: 2.5rem;
+        max-width: 1220px;
+    }}
+    /* Subtle category & metadata badges */
+    .ps-badge {{
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 999px;
+        padding: 2px 9px;
+        font-size: 0.69rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        vertical-align: middle;
+        line-height: 1.4;
+    }}
+    .ps-dot {{
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        display: inline-block;
+    }}
+    /* Page header (card style matching preview) */
+    .ps-page-head {{
+        background: {p['surface']};
+        border: 1px solid {p['border']};
+        border-radius: 14px;
+        padding: 16px 20px;
+        margin-bottom: 1.1rem;
+    }}
+    .ps-page-title {{
+        font-size: 1.85rem;
+        font-weight: 700;
+        color: {p['text']};
+        letter-spacing: -0.02em;
+        margin: 0 0 0.25rem 0;
+        line-height: 1.2;
+    }}
+    .ps-page-sub {{
+        font-size: 0.98rem;
+        color: {p['muted']};
+        margin: 0;
+        line-height: 1.45;
+    }}
+    /* Section headers */
+    .sec-head {{
+        background: {p['surface']};
+        border: 1px solid {p['border']};
+        border-radius: 12px;
+        padding: 9px 14px;
+        margin: 10px 0 4px 0;
+    }}
+    .sec-title {{
+        font-weight: 600;
+        font-size: 0.98rem;
+        color: {p['text']};
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }}
+    .sec-brief {{
+        font-size: 0.87rem;
+        color: {p['muted']};
+        margin-top: 3px;
+        line-height: 1.4;
+    }}
+    /* Data tables */
+    .res-card {{
+        background: {p['surface']};
+        border: 1px solid {p['border']};
+        border-radius: 14px;
+        padding: 12px 16px;
+        overflow-x: auto;
+        margin-bottom: 0.75rem;
+    }}
+    .res-table {{
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.94rem;
+    }}
+    .res-table th {{
+        background: {p['surface_alt']};
+        color: {p['muted']};
+        padding: 9px 12px;
+        text-align: left;
+        font-size: 0.74rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        font-weight: 600;
+        border-bottom: 1px solid {p['border']};
+        white-space: nowrap;
+    }}
+    .res-table th.num {{
+        text-align: right;
+    }}
+    .res-table td {{
+        padding: 8px 12px;
+        border-bottom: 1px solid {p['border']};
+        color: {p['text']};
+    }}
+    .res-table td.num {{
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        font-weight: 500;
+    }}
+    .res-table tr.key td {{
+        background: {p['primary_soft']};
+        font-weight: 700;
+        color: {p['primary']};
+    }}
+    .check-pass {{
+        color: {p['success']};
+        font-weight: 700;
+    }}
+    .check-warn {{
+        color: {p['warning']};
+        font-weight: 700;
+    }}
+    div[data-testid="stExpander"] {{
+        margin-top: 2px;
+    }}
+    /* Footer */
+    .ps-footer {{
+        margin-top: 2.5rem;
+        padding-top: 1.1rem;
+        border-top: 1px solid {p['border']};
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 0.84rem;
+        color: {p['muted']};
+    }}
+    .ps-footer a {{
+        color: {p['primary']};
+        text-decoration: none;
+    }}
+    .ps-footer a:hover {{
+        text-decoration: underline;
+    }}
+    @media (max-width: 640px) {{
+        .res-table {{ font-size: 0.86rem; }}
+        .res-table td, .res-table th {{ padding: 7px 8px; }}
+        .ps-page-title {{ font-size: 1.5rem; }}
+    }}
+    </style>
+    """
+
+
+def apply_css(extra: str = "") -> None:
+    """Inject the PhysSim design-system CSS plus any page-specific CSS."""
+    p = get_palette()
+    st.markdown(_build_css(p) + extra, unsafe_allow_html=True)
+
+
+def page_header(
+    title: str,
+    purpose: str,
+    topic: str | None = None,
+    difficulty: str | None = None,
+) -> None:
+    """Render a clean, consistent page header with title, one-line purpose, and tags."""
+    tags = ""
+    if topic:
+        tags += badge_html(topic, "Core") + " "
+    if difficulty:
+        level_map = {
+            "Beginner": "Supporting",
+            "Intermediate": "Important",
+            "Advanced": "Advanced",
+        }
+        tags += badge_html(difficulty, level_map.get(difficulty, "Input"))
+    tag_block = f"<div style='margin-bottom:0.45rem;'>{tags}</div>" if tags else ""
+    st.markdown(
+        f"<div class='ps-page-head'>{tag_block}"
+        f"<h1 class='ps-page-title'>{title}</h1>"
+        f"<p class='ps-page-sub'>{purpose}</p></div>",
+        unsafe_allow_html=True,
+    )
+
+
+def section(title: str, level: str, desc: str, expanded: bool = False):
+    """Render a clean section header with a subtle badge and return an expander."""
+    table = LEVELS if get_theme() == "dark" else LEVELS_LIGHT
+    accent, _, _, _ = table.get(level, table["Input"])
+    badge = badge_html(level, level)
+    st.markdown(
+        f"<div class='sec-head' style='border-left:3px solid {accent};'>"
+        f"<div class='sec-title'><span>{title}</span>{badge}</div>"
+        f"<div class='sec-brief'>{desc}</div></div>",
+        unsafe_allow_html=True,
+    )
+    return st.expander("View", expanded=expanded)
+
+
+def results_table(headers, rows) -> str:
+    """Return a styled HTML table wrapped in a .res-card container."""
+    ths = "".join(
+        ("<th class='num'>" if i > 0 else "<th>") + f"{h}</th>"
+        for i, h in enumerate(headers)
+    )
+    trs = []
+    for label, cells, is_key in rows:
+        cls = " class='key'" if is_key else ""
+        tds = f"<td>{label}</td>" + "".join(f"<td class='num'>{c}</td>" for c in cells)
+        trs.append(f"<tr{cls}>{tds}</tr>")
+    return (
+        "<div class='res-card'><table class='res-table'>"
+        f"<thead><tr>{ths}</tr></thead>"
+        f"<tbody>{''.join(trs)}</tbody></table></div>"
+    )
+
+
+def style_ax(ax, xlabel: str, ylabel: str, title: str | None = None, title_size: float = 12.5) -> None:
+    """Apply consistent dark/light theme styling, gridlines, and typography to an axis."""
+    p = get_palette()
+    fig = ax.get_figure()
+    if fig is not None:
+        fig.patch.set_facecolor(p["bg"])
+    ax.set_facecolor(p["surface"])
+    ax.set_xlabel(xlabel, fontsize=11, color=p["muted"], labelpad=6)
+    ax.set_ylabel(ylabel, fontsize=11, color=p["muted"], labelpad=6)
+    if title:
+        ax.set_title(title, fontsize=title_size, fontweight="bold", color=p["text"], pad=10, loc="left")
+    ax.tick_params(colors=p["muted"], labelsize=10)
+    for spine_name in ("bottom", "left"):
+        ax.spines[spine_name].set_color(p["border"])
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.grid(True, linestyle="--", linewidth=0.6, color=p["grid"], alpha=0.85)
+    ax.set_axisbelow(True)
+
+
+def show(fig, download_name: str | None = None, dpi: int = 200) -> None:
+    """Render a matplotlib figure responsively, optionally add PNG download, and close it."""
+    if download_name:
+        add_download(fig=fig, name=download_name, key_prefix=download_name, dpi=dpi)
+    st.pyplot(fig, width="stretch")
+    plt.close(fig)
+
+
+def off_msg(name: str) -> None:
+    """Display an informative note when a plot is hidden in settings."""
+    st.info(f"'{name}' is turned off in Plot settings. Enable it there to view this chart.")
+
+
+def fmt(v, nd: int = 3) -> str:
+    """Format a finite float cleanly or return an em-dash."""
+    if v is None or not np.isfinite(v):
+        return "—"
+    return f"{v:.{nd}f}"
+
+
+def check_mark(ok: bool) -> str:
+    """Return a themed PASS / REVIEW HTML span."""
+    return "<span class='check-pass'>PASS</span>" if ok else "<span class='check-warn'>REVIEW</span>"
+
+
+def trap(y, x) -> float:
+    """NumPy-version-independent trapezoidal integral."""
+    return float(np.sum(0.5 * (y[1:] + y[:-1]) * np.diff(x)))
+
+
+def synced_input(label, key, lo, hi, default, step, fmt_str, help_text) -> float:
+    """Render paired number_input and slider synchronized via session_state."""
+    num_key = f"{key}_num"
+    sl_key = f"{key}_sl"
+    if num_key not in st.session_state:
+        st.session_state[num_key] = default
+    if sl_key not in st.session_state:
+        st.session_state[sl_key] = default
+
+    def from_num():
+        st.session_state[sl_key] = st.session_state[num_key]
+
+    def from_sl():
+        st.session_state[num_key] = st.session_state[sl_key]
+
+    c1, c2 = st.columns([1, 2])
+    with c1:
+        st.number_input(
+            label,
+            min_value=lo,
+            max_value=hi,
+            step=step,
+            format=fmt_str,
+            key=num_key,
+            on_change=from_num,
+            help=help_text,
+        )
+    with c2:
+        st.slider(
+            label,
+            min_value=lo,
+            max_value=hi,
+            step=step,
+            key=sl_key,
+            on_change=from_sl,
+            label_visibility="collapsed",
+        )
+    return float(st.session_state[num_key])
+
+
+def render_footer(last_updated: str = "December 2026") -> None:
+    """Bottom footer disabled for a clean finish."""
+    return None
+
+
+def style_legend(ax, **kwargs):
+    """Apply theme-aware legend styling."""
+    p = get_palette()
+    defaults = dict(
+        frameon=True,
+        facecolor=p["surface_alt"],
+        edgecolor=p["border"],
+        labelcolor=p["text"],
+    )
+    defaults.update(kwargs)
+    return ax.legend(**defaults)
+
+
+# ---------------------------------------------------------------------------
+# Shareable URL Query-Parameter Helpers
+# ---------------------------------------------------------------------------
+def _to_bool(raw: str, default: bool) -> bool:
+    val = str(raw).strip().lower()
+    if val in ("1", "true", "yes", "on"):
+        return True
+    if val in ("0", "false", "no", "off"):
+        return False
+    return default
+
+
+def read_param(name: str, default, cast=float, min_val=None, max_val=None):
+    """Read a typed parameter from st.query_params with safe fallback to default."""
+    raw = st.query_params.get(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        if cast is bool:
+            return _to_bool(raw, bool(default))
+        val = cast(raw)
+    except (TypeError, ValueError):
+        return default
+    if isinstance(val, (int, float)) and not isinstance(val, bool):
+        if not np.isfinite(val):
+            return default
+        if min_val is not None and val < min_val:
+            return default
+        if max_val is not None and val > max_val:
+            return default
+    return val
+
+
+def _format_param_value(val) -> str:
+    if isinstance(val, bool):
+        return "1" if val else "0"
+    if isinstance(val, int):
+        return str(val)
+    if isinstance(val, float):
+        return f"{val:.6g}"
+    return str(val)
+
+
+def write_params(params: dict[str, object]) -> str:
+    """Sync input parameters to st.query_params and return the encoded query string."""
+    encoded = {k: _format_param_value(v) for k, v in params.items()}
+    for k, v in encoded.items():
+        if st.query_params.get(k) != v:
+            st.query_params[k] = v
+    return urlencode(encoded)
+
+
+def share_link_bar(params: dict[str, object], label: str = "Share this scenario", key: str = "share_link") -> None:
+    """Write inputs to URL query params and display a compact copyable share link."""
+    qs = write_params(params)
+    url_fragment = f"?{qs}"
+    with st.expander(f"🔗 {label}", expanded=False):
+        st.caption(
+            "All input parameters below are synced to your browser address bar. "
+            "Copy the URL from your browser (or use the copy button on the query string below) to share this exact setup."
+        )
+        st.code(url_fragment, language=None)
+
+
+# ---------------------------------------------------------------------------
+# Export Helpers (PNG for Matplotlib / Plotly, CSV for DataFrames)
+# ---------------------------------------------------------------------------
+def add_download(
+    fig=None,
+    df=None,
+    name: str = "export",
+    key_prefix: str | None = None,
+    dpi: int = 200,
+    png_label: str = "⬇ Download PNG",
+    csv_label: str = "⬇ Download CSV",
+) -> None:
+    """Render PNG (Matplotlib/Plotly) and/or CSV (DataFrame) download buttons."""
+    prefix = key_prefix or name
+    cols = []
+    if fig is not None:
+        cols.append("png")
+    if df is not None:
+        cols.append("csv")
+    if not cols:
+        return
+
+    ui_cols = st.columns(len(cols)) if len(cols) > 1 else [st]
+    idx = 0
+
+    if fig is not None:
+        png_bytes = None
+        if hasattr(fig, "savefig"):
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight")
+            png_bytes = buf.getvalue()
+        elif hasattr(fig, "to_image"):
+            png_bytes = fig.to_image(format="png")
+        if png_bytes is not None:
+            ui_cols[idx].download_button(
+                png_label,
+                data=png_bytes,
+                file_name=f"{name}.png",
+                mime="image/png",
+                key=f"dl_png_{prefix}",
+            )
+        idx += 1
+
+    if df is not None:
+        csv_bytes = df.to_csv(index=False).encode("utf-8")
+        ui_cols[idx].download_button(
+            csv_label,
+            data=csv_bytes,
+            file_name=f"{name}.csv",
+            mime="text/csv",
+            key=f"dl_csv_{prefix}",
+        )
+
+
+def rows_to_df(headers, rows):
+    """Convert results_table(headers, rows) inputs into a clean pandas DataFrame (HTML stripped)."""
+    import pandas as pd
+    _tag_re = re.compile(r"<[^>]+>")
+    clean = lambda s: _tag_re.sub("", str(s)).replace("&nbsp;", " ").strip()
+    recs = []
+    for label, cells, _ in rows:
+        vals = [clean(label)] + [clean(c) for c in cells]
+        recs.append({clean(h): vals[i] if i < len(vals) else "" for i, h in enumerate(headers)})
+    return pd.DataFrame(recs)
