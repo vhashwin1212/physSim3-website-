@@ -216,12 +216,22 @@ _qp_sa = read_param("sa", False, bool)
 _qp_white = read_param("wt", False, bool)
 
 # ----------------------------------------------------------------
+# Share Link slot (populated right after inputs are read)
+# ----------------------------------------------------------------
+share_slot = st.container()
+
+# ----------------------------------------------------------------
 # INPUTS (left) and Live Optical Bench preview (right)
 # ----------------------------------------------------------------
-in_col, pv_col = st.columns([3, 2], gap="large")
+in_col, pv_col = st.columns([3, 2], gap="medium")
 with pv_col:
-    st.markdown("**Live optical bench**")
-    preview_slot = st.container()
+    with st.container(border=True):
+        st.markdown(
+            f"<div style='font-size:0.74rem;font-weight:700;letter-spacing:0.06em;"
+            f"text-transform:uppercase;color:{PAL['muted']};margin-bottom:4px;'>Live Optical Bench</div>",
+            unsafe_allow_html=True,
+        )
+        preview_slot = st.container()
 
 with in_col:
     with st.container(border=True):
@@ -281,10 +291,11 @@ y_probe_eff = float(np.clip(y_probe, -y_max, y_max))
 # ----------------------------------------------------------------
 # Derived quantities & Share link
 # ----------------------------------------------------------------
-share_link_bar({
-    "wl": wl_nm, "d": d_um, "a": a_um, "L": L_m, "N": n_slits,
-    "ym": y_max, "y": y_probe, "env": show_env, "sa": show_sa, "wt": white_mode,
-}, label="Share this optics scenario", key="ds_share")
+with share_slot:
+    share_link_bar({
+        "wl": wl_nm, "d": d_um, "a": a_um, "L": L_m, "N": n_slits,
+        "ym": y_max, "y": y_probe, "env": show_env, "sa": show_sa, "wt": white_mode,
+    }, label="Share this optics scenario", key="ds_share")
 
 wl_m = wl_nm * 1e-9
 d_m = d_um * 1e-6
@@ -366,82 +377,87 @@ with preview_slot:
 # ----------------------------------------------------------------
 # 1. Virtual Observation Screen & Intensity Profile
 # ----------------------------------------------------------------
-st.markdown("### 1. Virtual Observation Screen & Intensity Profile")
-st.latex(r"\frac{I(y)}{I_0} = \operatorname{sinc}^2\!\left(\frac{a \sin\theta}{\lambda}\right) \cdot \left[\frac{\sin(N\alpha)}{N\sin\alpha}\right]^2, \qquad \alpha = \frac{\pi d \sin\theta}{\lambda}, \quad \sin\theta = \frac{y}{\sqrt{y^2 + L^2}}")
+with st.container(border=True):
+    st.markdown(
+        f"<div style='font-size:1.0rem;font-weight:600;color:{PAL['text']};margin-bottom:2px;'>Virtual Observation Screen &amp; Intensity Profile</div>",
+        unsafe_allow_html=True,
+    )
+    st.latex(r"\frac{I(y)}{I_0} = \operatorname{sinc}^2\!\left(\frac{a \sin\theta}{\lambda}\right) \cdot \left[\frac{\sin(N\alpha)}{N\sin\alpha}\right]^2, \qquad \alpha = \frac{\pi d \sin\theta}{\lambda}, \quad \sin\theta = \frac{y}{\sqrt{y^2 + L^2}}")
 
-# Build 2D virtual screen image
-screen_w = 720
-screen_h = 48
-xs_scr = np.linspace(-y_max, y_max, screen_w)
-if white_mode:
-    wls_white = [410.0, 450.0, 490.0, 532.0, 575.0, 615.0, 665.0]
-    acc = np.zeros((screen_w, 3), dtype=float)
-    for w_i in wls_white:
-        i_w, *_ = compute_pattern(xs_scr, w_i, d_um, a_eff, L_m, n_slits, small_angle=False)
-        rgb_w = np.array(wavelength_to_rgb(w_i))
-        acc += (np.clip(i_w, 0, 1) ** 0.55)[:, None] * rgb_w[None, :]
-    strip = np.clip(acc / 2.4, 0.0, 1.0)
-else:
-    i_scr, *_ = compute_pattern(xs_scr, wl_nm, d_um, a_eff, L_m, n_slits, small_angle=False)
-    strip = (np.clip(i_scr, 0, 1) ** 0.48)[:, None] * np.array(beam_rgb)[None, :]
-screen_img = np.repeat(strip[None, :, :], screen_h, axis=0)
+    # Build 2D virtual screen image
+    screen_w = 720
+    screen_h = 48
+    xs_scr = np.linspace(-y_max, y_max, screen_w)
+    if white_mode:
+        wls_white = [410.0, 450.0, 490.0, 532.0, 575.0, 615.0, 665.0]
+        acc = np.zeros((screen_w, 3), dtype=float)
+        for w_i in wls_white:
+            i_w, *_ = compute_pattern(xs_scr, w_i, d_um, a_eff, L_m, n_slits, small_angle=False)
+            rgb_w = np.array(wavelength_to_rgb(w_i))
+            acc += (np.clip(i_w, 0, 1) ** 0.55)[:, None] * rgb_w[None, :]
+        strip = np.clip(acc / 2.4, 0.0, 1.0)
+    else:
+        i_scr, *_ = compute_pattern(xs_scr, wl_nm, d_um, a_eff, L_m, n_slits, small_angle=False)
+        strip = (np.clip(i_scr, 0, 1) ** 0.48)[:, None] * np.array(beam_rgb)[None, :]
+    screen_img = np.repeat(strip[None, :, :], screen_h, axis=0)
 
-fig_hero, (ax_scr, ax_prof) = plt.subplots(
-    2, 1, figsize=(10.5, 5.2), sharex=True, gridspec_kw={"height_ratios": [1.0, 3.2], "hspace": 0.08}
-)
-ax_scr.imshow(screen_img, extent=[-y_max, y_max, 0, 1], aspect="auto", origin="lower")
-ax_scr.axvline(y_probe_eff, color="white", ls="--", lw=1.3, alpha=0.9)
-ax_scr.set_yticks([])
-ax_scr.set_title(
-    "2D Virtual Screen — White-Light Superposition (7 λ)" if white_mode else f"2D Virtual Screen — λ = {wl_nm:.0f} nm",
-    fontsize=11, color=PAL["text"], pad=6,
-)
-for sp in ax_scr.spines.values():
-    sp.set_edgecolor(PAL["grid"])
+    fig_hero, (ax_scr, ax_prof) = plt.subplots(
+        2, 1, figsize=(10.5, 5.2), sharex=True, gridspec_kw={"height_ratios": [1.0, 3.2], "hspace": 0.08}
+    )
+    ax_scr.imshow(screen_img, extent=[-y_max, y_max, 0, 1], aspect="auto", origin="lower")
+    ax_scr.axvline(y_probe_eff, color="white", ls="--", lw=1.3, alpha=0.9)
+    ax_scr.set_yticks([])
+    ax_scr.set_title(
+        "2D Virtual Screen — White-Light Superposition (7 λ)" if white_mode else f"2D Virtual Screen — λ = {wl_nm:.0f} nm",
+        fontsize=11, color=PAL["text"], pad=6,
+    )
+    for sp in ax_scr.spines.values():
+        sp.set_edgecolor(PAL["grid"])
 
-ax_prof.fill_between(y_grid, 0, I_tot, color=main_color, alpha=0.20)
-ax_prof.plot(y_grid, I_tot, color=main_color, lw=2.0, label="Exact I(y)/I₀")
-if show_env:
-    ax_prof.plot(y_grid, I_env, color="#E69F00", ls="--", lw=1.5, label="Single-slit envelope")
-if show_sa:
-    ax_prof.plot(y_grid, I_sa, color="#CC79A7", ls=":", lw=1.7, label="Small-angle approx")
-ax_prof.axvline(y_probe_eff, color=PAL["muted"], ls="--", lw=1.1, alpha=0.8)
-ax_prof.scatter([y_probe_eff], [p_tot_v], s=48, color="white", edgecolor=main_color, linewidth=1.8, zorder=5, label=f"Probe ({y_probe_eff:.1f} mm)")
-ax_prof.set_ylim(-0.02, 1.09)
-style_ax(ax_prof, "Position on screen y (mm)", "Normalized irradiance I / I₀")
-style_legend(ax_prof, loc="upper right", ncol=2)
-show(fig_hero, download_name="double_slit_intensity_profile")
+    ax_prof.fill_between(y_grid, 0, I_tot, color=main_color, alpha=0.20)
+    ax_prof.plot(y_grid, I_tot, color=main_color, lw=2.0, label="Exact I(y)/I₀")
+    if show_env:
+        ax_prof.plot(y_grid, I_env, color="#E69F00", ls="--", lw=1.5, label="Single-slit envelope")
+    if show_sa:
+        ax_prof.plot(y_grid, I_sa, color="#CC79A7", ls=":", lw=1.7, label="Small-angle approx")
+    ax_prof.axvline(y_probe_eff, color=PAL["muted"], ls="--", lw=1.1, alpha=0.8)
+    ax_prof.scatter([y_probe_eff], [p_tot_v], s=48, color="white", edgecolor=main_color, linewidth=1.8, zorder=5, label=f"Probe ({y_probe_eff:.1f} mm)")
+    ax_prof.set_ylim(-0.02, 1.09)
+    style_ax(ax_prof, "Position on screen y (mm)", "Normalized irradiance I / I₀")
+    style_legend(ax_prof, loc="upper right", ncol=2)
+    show(fig_hero, download_name="double_slit_intensity_profile")
 
-summary_headers = ["Quantity", "Value", "Meaning"]
-summary_rows = [
-    ("Fringe spacing Δy = λL / d", [f"{fmt(dy_mm, 3)} mm" if n_slits > 1 else "N/A (single slit)", "Small-angle spacing between adjacent bright fringes"], False),
-    ("Central diffraction width 2λL / a", [f"{fmt(w0_mm, 3)} mm", "Width between first single-slit envelope minima (p = ±1)"], False),
-    ("Probe intensity I(y) / I₀", [fmt(p_tot_v, 4), f"Envelope = {fmt(p_env_v, 3)}, interference factor = {fmt(p_int_v, 3)}"], True),
-    ("Probe path difference Δr = d sin θ", [f"{fmt(p_dr_v, 1)} nm", f"{fmt(p_dr_v / wl_nm, 2)} wavelengths at θ = {fmt(p_theta_deg, 2)}°"], False),
-    ("Probe phase step Δφ", [f"{fmt(p_dphi_deg, 1)}°", "Phase lag between rays from adjacent slits"], False),
-    ("Missing-order ratio d / a", [fmt(ratio_da, 3), f"Order m = ±{int(round(ratio_da))} vanishes" if abs(ratio_da - round(ratio_da)) < 0.02 and round(ratio_da) >= 1 else "No exact integer missing order"], False),
-]
-st.markdown(results_table(summary_headers, summary_rows), unsafe_allow_html=True)
-add_download(df=rows_to_df(summary_headers, summary_rows), name="double_slit_summary_table", key_prefix="ds_tbl_sum")
+    summary_headers = ["Quantity", "Value", "Meaning"]
+    summary_rows = [
+        ("Fringe spacing Δy = λL / d", [f"{fmt(dy_mm, 3)} mm" if n_slits > 1 else "N/A (single slit)", "Small-angle spacing between adjacent bright fringes"], False),
+        ("Central diffraction width 2λL / a", [f"{fmt(w0_mm, 3)} mm", "Width between first single-slit envelope minima (p = ±1)"], False),
+        ("Probe intensity I(y) / I₀", [fmt(p_tot_v, 4), f"Envelope = {fmt(p_env_v, 3)}, interference factor = {fmt(p_int_v, 3)}"], True),
+        ("Probe path difference Δr = d sin θ", [f"{fmt(p_dr_v, 1)} nm", f"{fmt(p_dr_v / wl_nm, 2)} wavelengths at θ = {fmt(p_theta_deg, 2)}°"], False),
+        ("Probe phase step Δφ", [f"{fmt(p_dphi_deg, 1)}°", "Phase lag between rays from adjacent slits"], False),
+        ("Missing-order ratio d / a", [fmt(ratio_da, 3), f"Order m = ±{int(round(ratio_da))} vanishes" if abs(ratio_da - round(ratio_da)) < 0.02 and round(ratio_da) >= 1 else "No exact integer missing order"], False),
+    ]
+    st.markdown(results_table(summary_headers, summary_rows), unsafe_allow_html=True)
+    add_download(df=rows_to_df(summary_headers, summary_rows), name="double_slit_summary_table", key_prefix="ds_tbl_sum")
 
-df_prof = pd.DataFrame({
-    "y_mm": np.round(y_grid, 5),
-    "theta_deg": np.round(np.degrees(theta_g), 5),
-    "I_norm_exact": np.round(I_tot, 6),
-    "envelope_sinc2": np.round(I_env, 6),
-    "interference_factor": np.round(I_int, 6),
-    "I_norm_small_angle": np.round(I_sa, 6),
-})
-add_download(df=df_prof, name="double_slit_intensity_profile", key_prefix="ds_csv_prof")
+    df_prof = pd.DataFrame({
+        "y_mm": np.round(y_grid, 5),
+        "theta_deg": np.round(np.degrees(theta_g), 5),
+        "I_norm_exact": np.round(I_tot, 6),
+        "envelope_sinc2": np.round(I_env, 6),
+        "interference_factor": np.round(I_int, 6),
+        "I_norm_small_angle": np.round(I_sa, 6),
+    })
+    add_download(df=df_prof, name="double_slit_intensity_profile", key_prefix="ds_csv_prof")
 
 # ----------------------------------------------------------------
 # 2. Ray-Path Geometry & Phasor Addition
 # ----------------------------------------------------------------
-st.markdown("### 2. Ray-Path Geometry & N-Slit Phasor Addition")
 c_geo, c_ph = st.columns(2, gap="medium")
 
 with c_geo:
-    fig_r, ax = plt.subplots(figsize=(5.5, 3.6))
+    with st.container(border=True):
+        st.markdown(f"<div style='font-size:0.98rem;font-weight:600;color:{PAL['text']};'>Ray-Path Geometry at Probe</div><div style='font-size:0.78rem;color:{PAL['muted']};margin-bottom:6px;'>Path difference Δr = d sin θ between adjacent slits</div>", unsafe_allow_html=True)
+        fig_r, ax = plt.subplots(figsize=(5.5, 3.6))
     th_p = float(p_theta[0])
     dir_x, dir_y = np.cos(th_p), np.sin(th_p)
     x0, y1, y2 = 0.0, 0.45, -0.45
@@ -472,7 +488,9 @@ with c_geo:
     show(fig_r, download_name="double_slit_ray_geometry")
 
 with c_ph:
-    fig_p, ax = plt.subplots(figsize=(5.5, 3.6))
+    with st.container(border=True):
+        st.markdown(f"<div style='font-size:0.98rem;font-weight:600;color:{PAL['text']};'>Phasor Addition (N Slits)</div><div style='font-size:0.78rem;color:{PAL['muted']};margin-bottom:6px;'>Tip-to-tail sum with phase step Δφ = 2π d sin θ / λ</div>", unsafe_allow_html=True)
+        fig_p, ax = plt.subplots(figsize=(5.5, 3.6))
     dphi_r = float(p_dphi[0])
     pts_x = [0.0]
     pts_y = [0.0]
@@ -503,116 +521,125 @@ with c_ph:
 # ----------------------------------------------------------------
 # 3. Interactive Explorer Tabs
 # ----------------------------------------------------------------
-st.markdown("### 3. Parameter Explorer")
-tab_n, tab_m, tab_w, tab_e = st.tabs([
-    "Slit Count (N)",
-    "Missing Orders (d/a)",
-    "Wavelength Sweep",
-    "Exact vs. Small-Angle Error",
-])
+with st.container(border=True):
+    st.markdown(
+        f"<div style='font-size:1.0rem;font-weight:600;color:{PAL['text']};margin-bottom:2px;'>Parameter Explorer</div>",
+        unsafe_allow_html=True,
+    )
+    tab_n, tab_m, tab_w, tab_e = st.tabs([
+        "Slit Count (N)",
+        "Missing Orders (d/a)",
+        "Wavelength Sweep",
+        "Exact vs. Small-Angle Error",
+    ])
 
-with tab_n:
-    st.caption("Comparing N = 1, 2, 4, and 8 slits at the same separation d and width a. More slits sharpen principal maxima.")
-    fig_n, ax = plt.subplots(figsize=(10.0, 3.8))
-    for Nc, col in [(1, "#94a3b8"), (2, "#0072B2"), (4, "#E69F00"), (8, "#009E73")]:
-        i_nc, *_ = compute_pattern(y_grid, wl_nm, d_um, a_eff, L_m, Nc, small_angle=False)
-        ax.plot(y_grid, i_nc, color=col, lw=1.7, label=f"N = {Nc}")
-    ax.set_ylim(-0.02, 1.07)
-    style_ax(ax, "Position on screen y (mm)", "Normalized irradiance I / I₀", title="Effect of Slit Count N")
-    style_legend(ax, loc="upper right", ncol=4)
-    show(fig_n, download_name="double_slit_n_slit_comparison")
+    with tab_n:
+        st.caption("Comparing N = 1, 2, 4, and 8 slits at the same separation d and width a. More slits sharpen principal maxima.")
+        fig_n, ax = plt.subplots(figsize=(10.0, 3.8))
+        for Nc, col in [(1, "#94a3b8"), (2, "#0072B2"), (4, "#E69F00"), (8, "#009E73")]:
+            i_nc, *_ = compute_pattern(y_grid, wl_nm, d_um, a_eff, L_m, Nc, small_angle=False)
+            ax.plot(y_grid, i_nc, color=col, lw=1.7, label=f"N = {Nc}")
+        ax.set_ylim(-0.02, 1.07)
+        style_ax(ax, "Position on screen y (mm)", "Normalized irradiance I / I₀", title="Effect of Slit Count N")
+        style_legend(ax, loc="upper right", ncol=4)
+        show(fig_n, download_name="double_slit_n_slit_comparison")
 
-with tab_m:
-    st.caption("Interference maxima (d sin θ = mλ) that coincide with single-slit diffraction minima (a sin θ = pλ) are suppressed.")
-    fig_m, ax = plt.subplots(figsize=(10.0, 3.8))
-    ax.plot(y_grid, I_tot, color=main_color, lw=2.0, label="Exact I(y)/I₀")
-    ax.plot(y_grid, I_env, color="#E69F00", ls="--", lw=1.5, label="Envelope sinc²")
-    max_sin = float(np.sin(np.arctan((y_max * 1e-3) / L_m)))
-    max_m = min(20, int(np.floor((d_m / wl_m) * max_sin)))
-    missing_orders = []
-    for m_ord in range(-max_m, max_m + 1):
-        if m_ord == 0:
-            continue
-        s_t = m_ord * wl_m / d_m
-        if abs(s_t) >= 1.0:
-            continue
-        y_m_pos = L_m * np.tan(np.arcsin(s_t)) * 1e3
-        _, env_at_m, *_ = compute_pattern(np.array([y_m_pos]), wl_nm, d_um, a_eff, L_m, n_slits)
-        if float(env_at_m[0]) < 0.03:
-            missing_orders.append(m_ord)
-            ax.axvline(y_m_pos, color="#D55E00", ls="--", lw=1.2, alpha=0.8)
-            ax.scatter([y_m_pos], [0.02], s=70, facecolors="none", edgecolor="#D55E00", lw=2.0, zorder=6)
-            ax.text(y_m_pos, 0.12, f"m={m_ord}", ha="center", color="#D55E00", fontsize=8.5)
-        else:
-            ax.axvline(y_m_pos, color=PAL["muted"], ls=":", lw=0.8, alpha=0.45)
-    ax.set_ylim(-0.02, 1.09)
-    style_ax(ax, "Position on screen y (mm)", "Normalized irradiance I / I₀",
-             title=f"Missing-Order Map (d/a = {ratio_da:.2f}; suppressed: {missing_orders or 'none'})")
-    style_legend(ax, loc="upper right")
-    show(fig_m, download_name="double_slit_missing_orders")
+    with tab_m:
+        st.caption("Interference maxima (d sin θ = mλ) that coincide with single-slit diffraction minima (a sin θ = pλ) are suppressed.")
+        fig_m, ax = plt.subplots(figsize=(10.0, 3.8))
+        ax.plot(y_grid, I_tot, color=main_color, lw=2.0, label="Exact I(y)/I₀")
+        ax.plot(y_grid, I_env, color="#E69F00", ls="--", lw=1.5, label="Envelope sinc²")
+        max_sin = float(np.sin(np.arctan((y_max * 1e-3) / L_m)))
+        max_m = min(20, int(np.floor((d_m / wl_m) * max_sin)))
+        missing_orders = []
+        for m_ord in range(-max_m, max_m + 1):
+            if m_ord == 0:
+                continue
+            s_t = m_ord * wl_m / d_m
+            if abs(s_t) >= 1.0:
+                continue
+            y_m_pos = L_m * np.tan(np.arcsin(s_t)) * 1e3
+            _, env_at_m, *_ = compute_pattern(np.array([y_m_pos]), wl_nm, d_um, a_eff, L_m, n_slits)
+            if float(env_at_m[0]) < 0.03:
+                missing_orders.append(m_ord)
+                ax.axvline(y_m_pos, color="#D55E00", ls="--", lw=1.2, alpha=0.8)
+                ax.scatter([y_m_pos], [0.02], s=70, facecolors="none", edgecolor="#D55E00", lw=2.0, zorder=6)
+                ax.text(y_m_pos, 0.12, f"m={m_ord}", ha="center", color="#D55E00", fontsize=8.5)
+            else:
+                ax.axvline(y_m_pos, color=PAL["muted"], ls=":", lw=0.8, alpha=0.45)
+        ax.set_ylim(-0.02, 1.09)
+        style_ax(ax, "Position on screen y (mm)", "Normalized irradiance I / I₀",
+                 title=f"Missing-Order Map (d/a = {ratio_da:.2f}; suppressed: {missing_orders or 'none'})")
+        style_legend(ax, loc="upper right")
+        show(fig_m, download_name="double_slit_missing_orders")
 
-with tab_w:
-    st.caption("2D dispersion map across visible wavelengths (380–750 nm). Dashed line marks your selected λ.")
-    wls_map = np.linspace(380.0, 750.0, 120)
-    ys_map = np.linspace(-y_max, y_max, 360)
-    map_rgb = np.zeros((len(wls_map), len(ys_map), 3), dtype=float)
-    for r_idx, w_i in enumerate(wls_map):
-        i_row, *_ = compute_pattern(ys_map, w_i, d_um, a_eff, L_m, n_slits)
-        rgb_row = np.array(wavelength_to_rgb(w_i))
-        map_rgb[r_idx, :, :] = (np.clip(i_row, 0, 1) ** 0.52)[:, None] * rgb_row[None, :]
-    fig_w, ax = plt.subplots(figsize=(10.0, 3.8))
-    ax.imshow(map_rgb, extent=[-y_max, y_max, 380, 750], aspect="auto", origin="lower")
-    ax.axhline(wl_nm, color="white", ls="--", lw=1.4, alpha=0.9)
-    style_ax(ax, "Position on screen y (mm)", "Wavelength λ (nm)", title="Visible-Spectrum Dispersion Heatmap")
-    show(fig_w, download_name="double_slit_wavelength_sweep")
+    with tab_w:
+        st.caption("2D dispersion map across visible wavelengths (380–750 nm). Dashed line marks your selected λ.")
+        wls_map = np.linspace(380.0, 750.0, 120)
+        ys_map = np.linspace(-y_max, y_max, 360)
+        map_rgb = np.zeros((len(wls_map), len(ys_map), 3), dtype=float)
+        for r_idx, w_i in enumerate(wls_map):
+            i_row, *_ = compute_pattern(ys_map, w_i, d_um, a_eff, L_m, n_slits)
+            rgb_row = np.array(wavelength_to_rgb(w_i))
+            map_rgb[r_idx, :, :] = (np.clip(i_row, 0, 1) ** 0.52)[:, None] * rgb_row[None, :]
+        fig_w, ax = plt.subplots(figsize=(10.0, 3.8))
+        ax.imshow(map_rgb, extent=[-y_max, y_max, 380, 750], aspect="auto", origin="lower")
+        ax.axhline(wl_nm, color="white", ls="--", lw=1.4, alpha=0.9)
+        style_ax(ax, "Position on screen y (mm)", "Wavelength λ (nm)", title="Visible-Spectrum Dispersion Heatmap")
+        show(fig_w, download_name="double_slit_wavelength_sweep")
 
-with tab_e:
-    st.caption("Pointwise discrepancy |I_exact − I_small-angle| across the screen. Large y/L breaks the small-angle formula.")
-    err_abs = np.abs(I_tot - I_sa)
-    fig_e, ax = plt.subplots(figsize=(10.0, 3.8))
-    ax.fill_between(y_grid, 0, err_abs, color="#CC79A7", alpha=0.22)
-    ax.plot(y_grid, err_abs, color="#CC79A7", lw=1.9, label="|I_exact − I_small-angle|")
-    style_ax(ax, "Position on screen y (mm)", "|ΔI / I₀|",
-             title=f"Small-Angle Approximation Error (max = {float(np.max(err_abs)):.4f})")
-    style_legend(ax, loc="upper center")
-    show(fig_e, download_name="double_slit_small_angle_error")
+    with tab_e:
+        st.caption("Pointwise discrepancy |I_exact − I_small-angle| across the screen. Large y/L breaks the small-angle formula.")
+        err_abs = np.abs(I_tot - I_sa)
+        fig_e, ax = plt.subplots(figsize=(10.0, 3.8))
+        ax.fill_between(y_grid, 0, err_abs, color="#CC79A7", alpha=0.22)
+        ax.plot(y_grid, err_abs, color="#CC79A7", lw=1.9, label="|I_exact − I_small-angle|")
+        style_ax(ax, "Position on screen y (mm)", "|ΔI / I₀|",
+                 title=f"Small-Angle Approximation Error (max = {float(np.max(err_abs)):.4f})")
+        style_legend(ax, loc="upper center")
+        show(fig_e, download_name="double_slit_small_angle_error")
 
 # ----------------------------------------------------------------
 # 4. Independent Verification Checks
 # ----------------------------------------------------------------
-st.markdown("### 4. Independent Verification Checks")
 
-i_zero = float(compute_pattern(np.array([0.0]), wl_nm, d_um, a_eff, L_m, n_slits)[0][0])
-sym_pts = np.array([0.2, 0.45, 0.75, 0.95]) * y_max
-i_pos = compute_pattern(sym_pts, wl_nm, d_um, a_eff, L_m, n_slits)[0]
-i_neg = compute_pattern(-sym_pts, wl_nm, d_um, a_eff, L_m, n_slits)[0]
-sym_err = float(np.max(np.abs(i_pos - i_neg)))
+with st.container(border=True):
+    st.markdown(
+        f"<div style='font-size:1.0rem;font-weight:600;color:{PAL['text']};margin-bottom:2px;'>Independent Verification Checks</div>",
+        unsafe_allow_html=True,
+    )
+    i_zero = float(compute_pattern(np.array([0.0]), wl_nm, d_um, a_eff, L_m, n_slits)[0][0])
+    sym_pts = np.array([0.2, 0.45, 0.75, 0.95]) * y_max
+    i_pos = compute_pattern(sym_pts, wl_nm, d_um, a_eff, L_m, n_slits)[0]
+    i_neg = compute_pattern(-sym_pts, wl_nm, d_um, a_eff, L_m, n_slits)[0]
+    sym_err = float(np.max(np.abs(i_pos - i_neg)))
 
-y_min1 = (wl_m * L_m / a_m) * 1e3
-env_min1 = float(compute_pattern(np.array([y_min1]), wl_nm, d_um, a_eff, L_m, n_slits, small_angle=True)[1][0])
-max_sa_err = float(np.max(np.abs(I_tot - I_sa)))
+    y_min1 = (wl_m * L_m / a_m) * 1e3
+    env_min1 = float(compute_pattern(np.array([y_min1]), wl_nm, d_um, a_eff, L_m, n_slits, small_angle=True)[1][0])
+    max_sa_err = float(np.max(np.abs(I_tot - I_sa)))
 
-# Numerical fringe spacing check for N >= 2
-checks_headers = ["Check", "Expected", "Measured", "Verdict"]
-checks_rows = [
-    ("Peak normalization I(0)/I₀", ["1.0000", fmt(i_zero, 4), check_mark(abs(i_zero - 1.0) < 1e-6)], False),
-    ("Even symmetry |I(y) − I(−y)|", ["0", f"{sym_err:.1e}", check_mark(sym_err < 1e-9)], False),
-    ("First diffraction min (small-angle)", ["0", f"{env_min1:.1e}", check_mark(env_min1 < 1e-9)], False),
-    ("Small-angle fidelity max |ΔI/I₀|", ["< 0.05", fmt(max_sa_err, 4), check_mark(max_sa_err < 0.05)], False),
-]
-if abs(ratio_da - round(ratio_da)) < 1e-3 and round(ratio_da) >= 2 and n_slits >= 2:
-    m_miss = int(round(ratio_da))
-    s_miss = m_miss * wl_m / d_m
-    if s_miss < 1.0:
-        y_miss = L_m * np.tan(np.arcsin(s_miss)) * 1e3
-        i_miss = float(compute_pattern(np.array([y_miss]), wl_nm, d_um, a_eff, L_m, n_slits)[0][0])
-        checks_rows.append((
-            f"Missing-order suppression (m = {m_miss})",
-            ["0", f"{i_miss:.1e}", check_mark(i_miss < 1e-6)],
-            False,
-        ))
+    # Numerical fringe spacing check for N >= 2
+    checks_headers = ["Check", "Expected", "Measured", "Verdict"]
+    checks_rows = [
+        ("Peak normalization I(0)/I₀", ["1.0000", fmt(i_zero, 4), check_mark(abs(i_zero - 1.0) < 1e-6)], False),
+        ("Even symmetry |I(y) − I(−y)|", ["0", f"{sym_err:.1e}", check_mark(sym_err < 1e-9)], False),
+        ("First diffraction min (small-angle)", ["0", f"{env_min1:.1e}", check_mark(env_min1 < 1e-9)], False),
+        ("Small-angle fidelity max |ΔI/I₀|", ["< 0.05", fmt(max_sa_err, 4), check_mark(max_sa_err < 0.05)], False),
+    ]
+    if abs(ratio_da - round(ratio_da)) < 1e-3 and round(ratio_da) >= 2 and n_slits >= 2:
+        m_miss = int(round(ratio_da))
+        s_miss = m_miss * wl_m / d_m
+        if s_miss < 1.0:
+            y_miss = L_m * np.tan(np.arcsin(s_miss)) * 1e3
+            i_miss = float(compute_pattern(np.array([y_miss]), wl_nm, d_um, a_eff, L_m, n_slits)[0][0])
+            checks_rows.append((
+                f"Missing-order suppression (m = {m_miss})",
+                ["0", f"{i_miss:.1e}", check_mark(i_miss < 1e-6)],
+                False,
+            ))
 
-st.markdown(results_table(checks_headers, checks_rows), unsafe_allow_html=True)
-add_download(df=rows_to_df(checks_headers, checks_rows), name="double_slit_checks", key_prefix="ds_tbl_chk")
+    st.markdown(results_table(checks_headers, checks_rows), unsafe_allow_html=True)
+    add_download(df=rows_to_df(checks_headers, checks_rows), name="double_slit_checks", key_prefix="ds_tbl_chk")
+
 
 render_footer()
