@@ -285,7 +285,25 @@ def _build_css(p: dict[str, str]) -> str:
         background: {p['surface_alt']} !important;
         border: 1px solid {p['border']} !important;
         border-radius: 10px !important;
-        padding: 10px 12px !important;
+        padding: 8px 8px !important;
+        text-align: center !important;
+    }}
+    [data-testid="stMetricLabel"],
+    [data-testid="stMetricLabel"] p {{
+        font-size: 0.72rem !important;
+        color: {p['muted']} !important;
+        justify-content: center !important;
+        white-space: nowrap !important;
+    }}
+    [data-testid="stMetricValue"],
+    [data-testid="stMetricValue"] div {{
+        font-size: clamp(0.88rem, 1.15vw, 1.15rem) !important;
+        font-weight: 600 !important;
+        font-family: "JetBrains Mono", ui-monospace, monospace !important;
+        white-space: nowrap !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        line-height: 1.3 !important;
     }}
     .ps-in-lbl {{
         font-size: 0.84rem;
@@ -352,10 +370,13 @@ def _build_css(p: dict[str, str]) -> str:
         color: {p['text']} !important;
         font-size: 0.78rem !important;
         font-weight: 500 !important;
-        padding: 4px 10px !important;
+        padding: 4px 12px !important;
         min-height: 1.95rem !important;
         height: 1.95rem !important;
+        min-width: fit-content !important;
+        width: auto !important;
         white-space: nowrap !important;
+        overflow: visible !important;
     }}
     [data-testid="stDownloadButton"] button:hover {{
         border-color: {p['primary']} !important;
@@ -652,7 +673,7 @@ def style_ax(ax, xlabel: str, ylabel: str, title: str | None = None, title_size:
 def show(fig, download_name: str | None = None, dpi: int = 200) -> None:
     """Render a matplotlib figure responsively with a compact right-aligned PNG button."""
     if download_name:
-        _sp, _btn = st.columns([5.8, 1.2], vertical_alignment="center")
+        _sp, _btn = st.columns([4.2, 1.8], vertical_alignment="center")
         with _btn:
             add_download(fig=fig, name=download_name, key_prefix=download_name, dpi=dpi, png_label="⬇ PNG")
     st.pyplot(fig, width="stretch")
