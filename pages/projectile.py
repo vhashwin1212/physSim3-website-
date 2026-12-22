@@ -29,7 +29,7 @@ C_QUAD = "#2563EB"     # blue: quadratic drag
 
 EXTRA_CSS = """
 <style>
-.big-card {background:var(--secondary-background-color, #161B26); border-radius:12px; padding:14px 16px;
+.big-card {background:var(--secondary-background-color, #111827); border-radius:12px; padding:14px 16px;
            border:1px solid rgba(148,163,184,0.25); border-left-width:6px; margin-bottom:8px;}
 .big-card .title {font-weight:700; font-size:1.05rem;}
 .big-card .value {font-size:1.9rem; font-weight:800; color:inherit; line-height:1.2;}

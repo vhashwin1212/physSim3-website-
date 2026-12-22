@@ -15,54 +15,54 @@ import streamlit as st
 # ---------------------------------------------------------------------------
 DARK_PALETTE = {
     "mode": "dark",
-    "bg": "#0E1117",
-    "surface": "#161B26",
-    "surface_alt": "#1C2333",
-    "border": "#263042",
-    "text": "#E6EDF3",
+    "bg": "#0B1120",
+    "surface": "#111827",
+    "surface_alt": "#0F172A",
+    "border": "#1E293B",
+    "text": "#E2E8F0",
     "muted": "#94A3B8",
     "dim": "#64748B",
-    "primary": "#4C8BF5",
-    "primary_soft": "rgba(76, 139, 245, 0.14)",
+    "primary": "#38BDF8",
+    "primary_soft": "rgba(56, 189, 248, 0.14)",
     "accent_warm": "#F59E0B",
-    "success": "#22C55E",
+    "success": "#10B981",
     "warning": "#F59E0B",
-    "grid": "#263042",
+    "grid": "#1E293B",
     "exact": "#94A3B8",
-    "approx": "#4C8BF5",
+    "approx": "#38BDF8",
     "highlight": "#F59E0B",
 }
 
 LIGHT_PALETTE = {
     "mode": "light",
-    "bg": "#FFFFFF",
-    "surface": "#F8FAFC",
+    "bg": "#F8FAFC",
+    "surface": "#FFFFFF",
     "surface_alt": "#F1F5F9",
     "border": "#CBD5E1",
     "text": "#0F172A",
     "muted": "#475569",
     "dim": "#64748B",
-    "primary": "#2563EB",
-    "primary_soft": "rgba(37, 99, 235, 0.10)",
+    "primary": "#0284C7",
+    "primary_soft": "rgba(2, 132, 199, 0.12)",
     "accent_warm": "#D97706",
-    "success": "#16A34A",
+    "success": "#059669",
     "warning": "#D97706",
-    "grid": "#CBD5E1",
+    "grid": "#E2E8F0",
     "exact": "#475569",
-    "approx": "#2563EB",
+    "approx": "#0284C7",
     "highlight": "#D97706",
 }
 
-C_HEAD = "#E6EDF3"
-C_PANEL = "#161B26"
+C_HEAD = "#E2E8F0"
+C_PANEL = "#111827"
 
 LEVELS = {
     "Input": ("#94A3B8", "rgba(148, 163, 184, 0.14)", "#CBD5E1", "rgba(148, 163, 184, 0.30)"),
-    "Essential": ("#4C8BF5", "rgba(76, 139, 245, 0.16)", "#93C5FD", "rgba(76, 139, 245, 0.35)"),
+    "Essential": ("#38BDF8", "rgba(56, 189, 248, 0.14)", "#38BDF8", "rgba(56, 189, 248, 0.32)"),
     "Important": ("#F59E0B", "rgba(245, 158, 11, 0.14)", "#FCD34D", "rgba(245, 158, 11, 0.32)"),
-    "Core": ("#4C8BF5", "rgba(76, 139, 245, 0.14)", "#93C5FD", "rgba(76, 139, 245, 0.30)"),
-    "Supporting": ("#9CA3AF", "rgba(156, 163, 175, 0.14)", "#D1D5DB", "rgba(156, 163, 175, 0.28)"),
-    "Advanced": ("#A855F7", "rgba(168, 85, 247, 0.14)", "#D8B4FE", "rgba(168, 85, 247, 0.32)"),
+    "Core": ("#38BDF8", "rgba(56, 189, 248, 0.14)", "#7DD3FC", "rgba(56, 189, 248, 0.32)"),
+    "Supporting": ("#10B981", "rgba(16, 185, 129, 0.14)", "#6EE7B7", "rgba(16, 185, 129, 0.30)"),
+    "Advanced": ("#A78BFA", "rgba(167, 139, 250, 0.14)", "#C4B5FD", "rgba(167, 139, 250, 0.32)"),
     "Optional": ("#64748B", "rgba(100, 116, 139, 0.12)", "#94A3B8", "rgba(100, 116, 139, 0.24)"),
 }
 
@@ -111,7 +111,7 @@ def badge_html(label: str, level: str = "Input") -> str:
 
 def _build_css(p: dict[str, str]) -> str:
     is_light = p["mode"] == "light"
-    sidebar_btn_bg = "#F1F5F9" if is_light else "#1C2333"
+    sidebar_btn_bg = "#F1F5F9" if is_light else "#0F172A"
     sidebar_btn_fg = "#0F172A" if is_light else "#E6EDF3"
     sidebar_btn_bd = "#CBD5E1" if is_light else "#334155"
 
@@ -259,7 +259,62 @@ def _build_css(p: dict[str, str]) -> str:
         """
 
     return f"""
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
+    html, body, [class*="css"], .stApp {{
+        font-family: "Inter", system-ui, -apple-system, sans-serif !important;
+    }}
+    code, pre, [data-testid="stNumberInput"] input, .res-table td.num {{
+        font-family: "JetBrains Mono", ui-monospace, monospace !important;
+    }}
+    .stApp {{
+        background-color: {p['bg']} !important;
+        color: {p['text']} !important;
+    }}
+    [data-testid="stExpander"] {{
+        background: {p['surface']} !important;
+        border: 1px solid {p['border']} !important;
+        border-radius: 14px !important;
+        overflow: hidden;
+    }}
+    [data-testid="stMetric"] {{
+        background: {p['surface_alt']} !important;
+        border: 1px solid {p['border']} !important;
+        border-radius: 10px !important;
+        padding: 10px 12px !important;
+    }}
+    [data-baseweb="tab-list"] {{
+        gap: 6px !important;
+        border-bottom: none !important;
+    }}
+    [data-baseweb="tab"] {{
+        border-radius: 8px !important;
+        padding: 6px 13px !important;
+        font-size: 0.85rem !important;
+        font-weight: 500 !important;
+        border: 1px solid transparent !important;
+    }}
+    [data-baseweb="tab"][aria-selected="true"] {{
+        background: {p['primary_soft']} !important;
+        color: {p['primary']} !important;
+        border-color: {p['border']} !important;
+    }}
+    [data-baseweb="tab-highlight"] {{
+        display: none !important;
+    }}
+    button[kind="secondary"],
+    [data-testid="baseButton-secondary"] {{
+        background: {p['surface_alt']} !important;
+        border: 1px solid {p['border']} !important;
+        border-radius: 8px !important;
+        font-weight: 500 !important;
+        transition: border-color 0.15s, background 0.15s !important;
+    }}
+    button[kind="secondary"]:hover,
+    [data-testid="baseButton-secondary"]:hover {{
+        border-color: {p['primary']} !important;
+        background: {p['primary_soft']} !important;
+    }}
     {mode_overrides}
     /* High-visibility sidebar collapse/expand toggle in BOTH dark and light modes */
     [data-testid="collapsedControl"],
@@ -312,9 +367,10 @@ def _build_css(p: dict[str, str]) -> str:
         gap: 6px;
         border-radius: 999px;
         padding: 2px 9px;
-        font-size: 0.75rem;
+        font-size: 0.69rem;
         font-weight: 600;
-        letter-spacing: 0.01em;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
         vertical-align: middle;
         line-height: 1.4;
     }}
@@ -324,8 +380,12 @@ def _build_css(p: dict[str, str]) -> str:
         border-radius: 50%;
         display: inline-block;
     }}
-    /* Page header */
+    /* Page header (card style matching preview) */
     .ps-page-head {{
+        background: {p['surface']};
+        border: 1px solid {p['border']};
+        border-radius: 14px;
+        padding: 16px 20px;
         margin-bottom: 1.1rem;
     }}
     .ps-page-title {{
@@ -346,8 +406,8 @@ def _build_css(p: dict[str, str]) -> str:
     .sec-head {{
         background: {p['surface']};
         border: 1px solid {p['border']};
-        border-radius: 8px;
-        padding: 8px 12px;
+        border-radius: 12px;
+        padding: 9px 14px;
         margin: 10px 0 4px 0;
     }}
     .sec-title {{
@@ -369,8 +429,8 @@ def _build_css(p: dict[str, str]) -> str:
     .res-card {{
         background: {p['surface']};
         border: 1px solid {p['border']};
-        border-radius: 10px;
-        padding: 12px 14px;
+        border-radius: 14px;
+        padding: 12px 16px;
         overflow-x: auto;
         margin-bottom: 0.75rem;
     }}
@@ -381,10 +441,12 @@ def _build_css(p: dict[str, str]) -> str:
     }}
     .res-table th {{
         background: {p['surface_alt']};
-        color: {p['text']};
+        color: {p['muted']};
         padding: 9px 12px;
         text-align: left;
-        font-size: 0.86rem;
+        font-size: 0.74rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
         font-weight: 600;
         border-bottom: 1px solid {p['border']};
         white-space: nowrap;
