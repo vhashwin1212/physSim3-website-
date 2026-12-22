@@ -76,17 +76,17 @@ HELP_YM = "Half-width y_max (mm) of the displayed screen from −y_max to +y_max
 HELP_Y = "Probe position y (mm) on the screen. Drives the ray-path diagram, phasor sum, and local readout."
 
 
+def _set_synced(k: str, val: float) -> None:
+    st.session_state[f"{k}_num"] = float(val)
+    st.session_state[f"{k}_sl"] = float(val)
+
+
 def apply_preset() -> None:
     p = PRESETS.get(st.session_state.get("ds_preset"))
     if not p:
         return
-    st.session_state["ds_wl"] = float(p["wl"])
-    st.session_state["ds_d"] = float(p["d"])
-    st.session_state["ds_a"] = float(p["a"])
-    st.session_state["ds_L"] = float(p["L"])
-    st.session_state["ds_N"] = float(p["N"])
-    st.session_state["ds_ym"] = float(p["ym"])
-    st.session_state["ds_y"] = float(p["y"])
+    for k in ("wl", "d", "a", "L", "N", "ym", "y"):
+        _set_synced(f"ds_{k}", float(p[k]))
     st.session_state["ds_env"] = bool(p["env"])
     st.session_state["ds_sa"] = bool(p["sa"])
     st.session_state["ds_white"] = bool(p["white"])
@@ -94,13 +94,8 @@ def apply_preset() -> None:
 
 def reset_custom() -> None:
     st.session_state["ds_preset"] = "Custom (use the boxes)"
-    st.session_state["ds_wl"] = float(BASE["wl"])
-    st.session_state["ds_d"] = float(BASE["d"])
-    st.session_state["ds_a"] = float(BASE["a"])
-    st.session_state["ds_L"] = float(BASE["L"])
-    st.session_state["ds_N"] = float(BASE["N"])
-    st.session_state["ds_ym"] = float(BASE["ym"])
-    st.session_state["ds_y"] = float(BASE["y"])
+    for k in ("wl", "d", "a", "L", "N", "ym", "y"):
+        _set_synced(f"ds_{k}", float(BASE[k]))
     st.session_state["ds_env"] = bool(BASE["env"])
     st.session_state["ds_sa"] = bool(BASE["sa"])
     st.session_state["ds_white"] = bool(BASE["white"])
@@ -229,41 +224,48 @@ with pv_col:
     preview_slot = st.container()
 
 with in_col:
-    st.button("↺ Reset inputs to the Custom defaults", on_click=reset_custom, key="ds_reset")
+    with st.container(border=True):
+        hd_l, hd_r, hd_b = st.columns([2.2, 2.3, 0.9], vertical_alignment="center")
+        with hd_l:
+            st.markdown(
+                f"<div style='font-size:0.74rem;font-weight:700;letter-spacing:0.06em;"
+                f"text-transform:uppercase;color:{PAL['muted']};'>Optical Setup &amp; Presets</div>",
+                unsafe_allow_html=True,
+            )
+        with hd_r:
+            st.selectbox(
+                "Preset",
+                list(PRESETS),
+                key="ds_preset",
+                on_change=apply_preset,
+                label_visibility="collapsed",
+                help="Fills every input with a worked example. Choose Custom to type your own values.",
+            )
+        with hd_b:
+            st.button("↺ Reset", on_click=reset_custom, key="ds_reset", use_container_width=True)
 
-    with section("Preset setup", "Input",
-                 "Pick a worked optical example to fill every box below, or keep Custom.", expanded=True):
-        st.selectbox(
-            "Preset setup",
-            list(PRESETS),
-            key="ds_preset",
-            on_change=apply_preset,
-            help="Fills every input with a worked example. Choose Custom to type your own values.",
-        )
         _pr = PRESETS.get(st.session_state.get("ds_preset"))
         st.caption(_pr["desc"] if _pr else BASE["desc"])
 
-    with section("Slits, light & screen", "Input",
-                 "Wavelength sets both the diffraction scale and the displayed RGB colour. "
-                 "Slit width a must be no larger than slit separation d.", expanded=True):
-        wl_nm = synced_input("Wavelength λ (nm)", "ds_wl", 380.0, 750.0, _qp_wl, 1.0, "%.0f", HELP_WL)
-        n_slits = int(synced_input("Number of slits N", "ds_N", 1, 12, _qp_N, 1, "%.0f", HELP_N))
-        d_um = synced_input("Slit separation d (µm)", "ds_d", 10.0, 1000.0, _qp_d, 5.0, "%.1f", HELP_D)
-        a_um = synced_input("Slit width a (µm)", "ds_a", 2.0, 300.0, _qp_a, 2.0, "%.1f", HELP_A)
-        L_m = synced_input("Screen distance L (m)", "ds_L", 0.05, 5.0, _qp_L, 0.05, "%.2f", HELP_L)
+        g_l, g_r = st.columns(2, gap="medium")
+        with g_l:
+            wl_nm = synced_input("Wavelength λ (nm)", "ds_wl", 380.0, 750.0, _qp_wl, 1.0, "%.0f", HELP_WL)
+            d_um = synced_input("Slit separation d (µm)", "ds_d", 10.0, 1000.0, _qp_d, 5.0, "%.1f", HELP_D)
+            L_m = synced_input("Screen distance L (m)", "ds_L", 0.05, 5.0, _qp_L, 0.05, "%.2f", HELP_L)
+        with g_r:
+            n_slits = int(synced_input("Number of slits N", "ds_N", 1, 12, float(_qp_N), 1.0, "%.0f", HELP_N))
+            a_um = synced_input("Slit width a (µm)", "ds_a", 2.0, 300.0, _qp_a, 2.0, "%.1f", HELP_A)
+            y_max = synced_input("Screen half-width y_max (mm)", "ds_ym", 2.0, 100.0, _qp_ym, 1.0, "%.1f", HELP_YM)
 
-    with section("Screen view & probe", "Input",
-                 "Adjust the displayed screen range, move the probe marker, and toggle overlays.",
-                 expanded=True):
-        y_max = synced_input("Screen half-width y_max (mm)", "ds_ym", 2.0, 100.0, _qp_ym, 1.0, "%.1f", HELP_YM)
         y_probe = synced_input("Probe position y (mm)", "ds_y", -100.0, 100.0, _qp_y, 0.1, "%.1f", HELP_Y)
+
         c_t1, c_t2, c_t3 = st.columns(3)
         with c_t1:
-            show_env = st.checkbox("Single-slit envelope", value=_qp_env, key="ds_env")
+            show_env = st.checkbox("Show single-slit envelope", value=_qp_env, key="ds_env")
         with c_t2:
-            show_sa = st.checkbox("Small-angle approx", value=_qp_sa, key="ds_sa")
+            show_sa = st.checkbox("Overlay small-angle approx", value=_qp_sa, key="ds_sa")
         with c_t3:
-            white_mode = st.checkbox("White-light screen", value=_qp_white, key="ds_white")
+            white_mode = st.checkbox("White-light RGB screen", value=_qp_white, key="ds_white")
 
 # Guard physical constraint a <= d and clamp probe to screen
 if a_um > d_um:
@@ -409,12 +411,12 @@ show(fig_hero, download_name="double_slit_intensity_profile")
 
 summary_headers = ["Quantity", "Value", "Meaning"]
 summary_rows = [
-    ["Fringe spacing Δy = λL / d", f"{fmt(dy_mm, 3)} mm" if n_slits > 1 else "N/A (single slit)", "Small-angle spacing between adjacent bright fringes"],
-    ["Central diffraction width 2λL / a", f"{fmt(w0_mm, 3)} mm", "Width between first single-slit envelope minima (p = ±1)"],
-    ["Probe intensity I(y) / I₀", fmt(p_tot_v, 4), f"Envelope = {fmt(p_env_v, 3)}, interference factor = {fmt(p_int_v, 3)}"],
-    ["Probe path difference Δr = d sin θ", f"{fmt(p_dr_v, 1)} nm", f"{fmt(p_dr_v / wl_nm, 2)} wavelengths at θ = {fmt(p_theta_deg, 2)}°"],
-    ["Probe phase step Δφ", f"{fmt(p_dphi_deg, 1)}°", "Phase lag between rays from adjacent slits"],
-    ["Missing-order ratio d / a", fmt(ratio_da, 3), f"Order m = ±{int(round(ratio_da))} vanishes" if abs(ratio_da - round(ratio_da)) < 0.02 and round(ratio_da) >= 1 else "No exact integer missing order"],
+    ("Fringe spacing Δy = λL / d", [f"{fmt(dy_mm, 3)} mm" if n_slits > 1 else "N/A (single slit)", "Small-angle spacing between adjacent bright fringes"], False),
+    ("Central diffraction width 2λL / a", [f"{fmt(w0_mm, 3)} mm", "Width between first single-slit envelope minima (p = ±1)"], False),
+    ("Probe intensity I(y) / I₀", [fmt(p_tot_v, 4), f"Envelope = {fmt(p_env_v, 3)}, interference factor = {fmt(p_int_v, 3)}"], True),
+    ("Probe path difference Δr = d sin θ", [f"{fmt(p_dr_v, 1)} nm", f"{fmt(p_dr_v / wl_nm, 2)} wavelengths at θ = {fmt(p_theta_deg, 2)}°"], False),
+    ("Probe phase step Δφ", [f"{fmt(p_dphi_deg, 1)}°", "Phase lag between rays from adjacent slits"], False),
+    ("Missing-order ratio d / a", [fmt(ratio_da, 3), f"Order m = ±{int(round(ratio_da))} vanishes" if abs(ratio_da - round(ratio_da)) < 0.02 and round(ratio_da) >= 1 else "No exact integer missing order"], False),
 ]
 st.markdown(results_table(summary_headers, summary_rows), unsafe_allow_html=True)
 add_download(df=rows_to_df(summary_headers, summary_rows), name="double_slit_summary_table", key_prefix="ds_tbl_sum")
@@ -590,10 +592,10 @@ max_sa_err = float(np.max(np.abs(I_tot - I_sa)))
 # Numerical fringe spacing check for N >= 2
 checks_headers = ["Check", "Expected", "Measured", "Verdict"]
 checks_rows = [
-    ["Peak normalization I(0)/I₀", "1.0000", fmt(i_zero, 4), check_mark(abs(i_zero - 1.0) < 1e-6)],
-    ["Even symmetry |I(y) − I(−y)|", "0", f"{sym_err:.1e}", check_mark(sym_err < 1e-9)],
-    ["First diffraction min (small-angle)", "0", f"{env_min1:.1e}", check_mark(env_min1 < 1e-9)],
-    ["Small-angle fidelity max |ΔI/I₀|", "< 0.05", fmt(max_sa_err, 4), check_mark(max_sa_err < 0.05)],
+    ("Peak normalization I(0)/I₀", ["1.0000", fmt(i_zero, 4), check_mark(abs(i_zero - 1.0) < 1e-6)], False),
+    ("Even symmetry |I(y) − I(−y)|", ["0", f"{sym_err:.1e}", check_mark(sym_err < 1e-9)], False),
+    ("First diffraction min (small-angle)", ["0", f"{env_min1:.1e}", check_mark(env_min1 < 1e-9)], False),
+    ("Small-angle fidelity max |ΔI/I₀|", ["< 0.05", fmt(max_sa_err, 4), check_mark(max_sa_err < 0.05)], False),
 ]
 if abs(ratio_da - round(ratio_da)) < 1e-3 and round(ratio_da) >= 2 and n_slits >= 2:
     m_miss = int(round(ratio_da))
@@ -601,12 +603,11 @@ if abs(ratio_da - round(ratio_da)) < 1e-3 and round(ratio_da) >= 2 and n_slits >
     if s_miss < 1.0:
         y_miss = L_m * np.tan(np.arcsin(s_miss)) * 1e3
         i_miss = float(compute_pattern(np.array([y_miss]), wl_nm, d_um, a_eff, L_m, n_slits)[0][0])
-        checks_rows.append([
+        checks_rows.append((
             f"Missing-order suppression (m = {m_miss})",
-            "0",
-            f"{i_miss:.1e}",
-            check_mark(i_miss < 1e-6),
-        ])
+            ["0", f"{i_miss:.1e}", check_mark(i_miss < 1e-6)],
+            False,
+        ))
 
 st.markdown(results_table(checks_headers, checks_rows), unsafe_allow_html=True)
 add_download(df=rows_to_df(checks_headers, checks_rows), name="double_slit_checks", key_prefix="ds_tbl_chk")
