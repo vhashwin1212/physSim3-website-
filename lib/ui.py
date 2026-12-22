@@ -311,8 +311,8 @@ def _build_css(p: dict[str, str]) -> str:
     }}
     [data-testid="stSlider"] {{
         padding-top: 0 !important;
-        margin-top: -0.45rem !important;
-        margin-bottom: 0.25rem !important;
+        margin-top: -0.60rem !important;
+        margin-bottom: 0.05rem !important;
     }}
     [data-testid="stSliderThumbValue"] {{
         display: none !important;
@@ -339,8 +339,27 @@ def _build_css(p: dict[str, str]) -> str:
         color: {p['primary']} !important;
         border-color: {p['border']} !important;
     }}
-    [data-baseweb="tab-highlight"] {{
+    [data-baseweb="tab-highlight"],
+    [data-baseweb="tab-border"] {{
         display: none !important;
+        height: 0 !important;
+        background: transparent !important;
+    }}
+    [data-testid="stDownloadButton"] button {{
+        background: {p['surface_alt']} !important;
+        border: 1px solid {p['border']} !important;
+        border-radius: 8px !important;
+        color: {p['text']} !important;
+        font-size: 0.78rem !important;
+        font-weight: 500 !important;
+        padding: 4px 10px !important;
+        min-height: 1.95rem !important;
+        height: 1.95rem !important;
+        white-space: nowrap !important;
+    }}
+    [data-testid="stDownloadButton"] button:hover {{
+        border-color: {p['primary']} !important;
+        background: {p['primary_soft']} !important;
     }}
     button[kind="secondary"],
     [data-testid="baseButton-secondary"] {{
@@ -613,9 +632,10 @@ def style_ax(ax, xlabel: str, ylabel: str, title: str | None = None, title_size:
     """Apply consistent dark/light theme styling, gridlines, and typography to an axis."""
     p = get_palette()
     fig = ax.get_figure()
+    plot_bg = "#070C17" if p["mode"] == "dark" else "#FFFFFF"
     if fig is not None:
-        fig.patch.set_facecolor(p["bg"])
-    ax.set_facecolor(p["surface"])
+        fig.patch.set_facecolor(p["surface"])
+    ax.set_facecolor(plot_bg)
     ax.set_xlabel(xlabel, fontsize=11, color=p["muted"], labelpad=6)
     ax.set_ylabel(ylabel, fontsize=11, color=p["muted"], labelpad=6)
     if title:
@@ -630,9 +650,11 @@ def style_ax(ax, xlabel: str, ylabel: str, title: str | None = None, title_size:
 
 
 def show(fig, download_name: str | None = None, dpi: int = 200) -> None:
-    """Render a matplotlib figure responsively, optionally add PNG download, and close it."""
+    """Render a matplotlib figure responsively with a compact right-aligned PNG button."""
     if download_name:
-        add_download(fig=fig, name=download_name, key_prefix=download_name, dpi=dpi)
+        _sp, _btn = st.columns([5.8, 1.2], vertical_alignment="center")
+        with _btn:
+            add_download(fig=fig, name=download_name, key_prefix=download_name, dpi=dpi, png_label="⬇ PNG")
     st.pyplot(fig, width="stretch")
     plt.close(fig)
 
@@ -659,14 +681,22 @@ def trap(y, x) -> float:
     return float(np.sum(0.5 * (y[1:] + y[:-1]) * np.diff(x)))
 
 
-def synced_input(label, key, lo, hi, default, step, fmt_str, help_text) -> float:
+def synced_input(label, key, lo, hi, default, step, fmt_str, help_text, swatch: str | None = None) -> float:
     """Render preview-style compact label + numeric box above a full-width slider."""
+    lo = float(lo)
+    hi = float(hi)
+    default = float(default)
+    step = float(step)
     num_key = f"{key}_num"
     sl_key = f"{key}_sl"
     if num_key not in st.session_state:
         st.session_state[num_key] = default
+    else:
+        st.session_state[num_key] = float(st.session_state[num_key])
     if sl_key not in st.session_state:
         st.session_state[sl_key] = default
+    else:
+        st.session_state[sl_key] = float(st.session_state[sl_key])
 
     def from_num():
         st.session_state[sl_key] = st.session_state[num_key]
@@ -678,9 +708,15 @@ def synced_input(label, key, lo, hi, default, step, fmt_str, help_text) -> float
     safe_help = (help_text or "").replace('"', "&quot;")
     row_l, row_r = st.columns([2.4, 1.0], vertical_alignment="center")
     with row_l:
+        dot = (
+            f"<span style='display:inline-block;width:9px;height:9px;border-radius:999px;"
+            f"background:{swatch};margin-left:6px;border:1px solid rgba(255,255,255,0.35);"
+            f"vertical-align:middle;'></span>"
+            if swatch else ""
+        )
         st.markdown(
             f"<div class='ps-in-lbl' title=\"{safe_help}\" style='color:{p['text']};'>"
-            f"{label}</div>",
+            f"{label}{dot}</div>",
             unsafe_allow_html=True,
         )
     with row_r:
@@ -778,15 +814,21 @@ def write_params(params: dict[str, object]) -> str:
 
 
 def share_link_bar(params: dict[str, object], label: str = "Share this scenario", key: str = "share_link") -> None:
-    """Write inputs to URL query params and display a compact copyable share link."""
+    """Write inputs to URL query params and display a compact preview-style share bar."""
     qs = write_params(params)
     url_fragment = f"?{qs}"
-    with st.expander(f"🔗 {label}", expanded=False):
-        st.caption(
-            "All input parameters below are synced to your browser address bar. "
-            "Copy the URL from your browser (or use the copy button on the query string below) to share this exact setup."
-        )
-        st.code(url_fragment, language=None)
+    p = get_palette()
+    st.markdown(
+        f"<div style='background:{p['surface']};border:1px solid {p['border']};"
+        f"border-radius:12px;padding:8px 14px;margin:6px 0 12px 0;"
+        f"display:flex;align-items:center;gap:10px;flex-wrap:wrap;'>"
+        f"<span style='font-size:0.70rem;font-weight:700;letter-spacing:0.06em;"
+        f"text-transform:uppercase;color:{p['muted']};white-space:nowrap;'>SHARE LINK</span>"
+        f"<code style='font-size:0.78rem;color:{p['primary']};background:transparent;"
+        f"padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;'>"
+        f"{url_fragment}</code></div>",
+        unsafe_allow_html=True,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -798,8 +840,8 @@ def add_download(
     name: str = "export",
     key_prefix: str | None = None,
     dpi: int = 200,
-    png_label: str = "⬇ Download PNG",
-    csv_label: str = "⬇ Download CSV",
+    png_label: str = "⬇ PNG",
+    csv_label: str = "⬇ CSV",
 ) -> None:
     """Render PNG (Matplotlib/Plotly) and/or CSV (DataFrame) download buttons."""
     prefix = key_prefix or name
