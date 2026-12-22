@@ -21,8 +21,9 @@ import matplotlib.pyplot as plt
 import streamlit as st
 from matplotlib.patches import Circle, Ellipse, Rectangle
 from lib.ui import (
-    apply_css, check_mark, fmt, get_palette, off_msg, page_header, render_footer,
-    results_table, section, show, style_ax, style_legend, synced_input, theme_toggle, trap,
+    add_download, apply_css, check_mark, fmt, get_palette, off_msg, page_header, read_param,
+    render_footer, results_table, rows_to_df, section, share_link_bar, show, style_ax,
+    style_legend, synced_input, theme_toggle, trap,
 )
 
 st.set_page_config(page_title="Waves — PhysSim", layout="wide")
@@ -515,6 +516,26 @@ with pv_col:
     st.markdown("**The wave your inputs describe**")
     preview_slot = st.container()
 
+# URL query-param defaults (inputs only)
+_qp_T = read_param("T", 40.0, float, 1.0, 200.0)
+_qp_mu = read_param("mu", 0.010, float, 0.0001, 2.0)
+_qp_EI = read_param("EI", 0.0, float, 0.0, 10.0)
+_qp_B = read_param("B", 141.8, float, 10.0, 3000000.0)
+_qp_rho = read_param("rho", 1.204, float, 0.1, 2000.0)
+_qp_S = read_param("S", 0.01, float, 0.0001, 1.0)
+_qp_L = read_param("L", 1.0, float, 0.1, 5.0)
+_qp_A = read_param("A", 0.020, float, 0.0000001, 0.1)
+_qp_f = read_param("f", 50.0, float, 1.0, 500.0)
+_qp_phi = read_param("phi", 0.0, float, 0.0, 360.0)
+_qp_tf = read_param("tf", 0.25, float, 0.0, 1.0)
+_qp_dp = read_param("dp", 90.0, float, 0.0, 360.0)
+_qp_f2 = read_param("f2", 112.0, float, 1.0, 500.0)
+_qp_x = read_param("x", 0.25, float, 0.0, 5.0)
+_qp_vs = read_param("vs", 0.0, float, 0.0, 700.0)
+_qp_vo = read_param("vo", 0.0, float, 0.0, 300.0)
+_qp_n = read_param("n", 2, int, 1, 10)
+_qp_b = read_param("b", 0.5, float, 0.0, 5.0)
+
 with in_col:
     st.button("↺ Reset inputs to the Custom defaults", on_click=reset_custom, key="w_reset")
 
@@ -534,56 +555,56 @@ with in_col:
                                   "move along it, as in sound.")
         is_long = wave_type == LONG
         if not is_long:
-            T_ten = synced_input("Tension T (N)", "w_T", 1.0, 200.0, 40.0, 0.5, "%.1f", HELP_T)
-            mu = synced_input("Linear density μ (kg/m)", "w_mu", 0.0001, 2.0, 0.010, 0.0001, "%.4f", HELP_MU)
-            EI = synced_input("Bending stiffness EI (N·m²)", "w_EI", 0.0, 10.0, 0.0, 0.01, "%.2f", HELP_EI)
+            T_ten = synced_input("Tension T (N)", "w_T", 1.0, 200.0, _qp_T, 0.5, "%.1f", HELP_T)
+            mu = synced_input("Linear density μ (kg/m)", "w_mu", 0.0001, 2.0, _qp_mu, 0.0001, "%.4f", HELP_MU)
+            EI = synced_input("Bending stiffness EI (N·m²)", "w_EI", 0.0, 10.0, _qp_EI, 0.01, "%.2f", HELP_EI)
             B_kpa, rho, S_area = 141.8, 1.204, 0.01
         else:
-            B_kpa = synced_input("Bulk modulus B (kPa)", "w_B", 10.0, 3000000.0, 141.8, 1.0, "%.1f", HELP_B)
-            rho = synced_input("Density ρ (kg/m³)", "w_rho", 0.1, 2000.0, 1.204, 0.001, "%.3f", HELP_RHO)
-            S_area = synced_input("Tube area S (m²)", "w_S", 0.0001, 1.0, 0.01, 0.0001, "%.4f", HELP_S)
+            B_kpa = synced_input("Bulk modulus B (kPa)", "w_B", 10.0, 3000000.0, _qp_B, 1.0, "%.1f", HELP_B)
+            rho = synced_input("Density ρ (kg/m³)", "w_rho", 0.1, 2000.0, _qp_rho, 0.001, "%.3f", HELP_RHO)
+            S_area = synced_input("Tube area S (m²)", "w_S", 0.0001, 1.0, _qp_S, 0.0001, "%.4f", HELP_S)
             T_ten, mu, EI = 0.0, 1.0, 0.0
-        L = synced_input("Length L (m)", "w_L", 0.1, 5.0, 1.0, 0.05, "%.2f", HELP_L)
+        L = synced_input("Length L (m)", "w_L", 0.1, 5.0, _qp_L, 0.05, "%.2f", HELP_L)
 
     with section("Wave and mode", "Input",
                  "Amplitude, travelling frequency, initial phase, direction, and the shared time slider.",
                  expanded=True):
-        A = synced_input("Amplitude A (m)", "w_A", 0.0000001, 0.1, 0.020, 0.0000001, "%.2e", HELP_A)
-        f_trav = synced_input("Travelling frequency f₁ (Hz)", "w_f", 1.0, 500.0, 50.0, 1.0, "%.1f", HELP_F)
-        phi_deg = synced_input("Initial phase φ (°)", "w_phi", 0.0, 360.0, 0.0, 1.0, "%.0f", HELP_PHI)
-        snap = synced_input("Shared time t (fraction of one period)", "w_tf", 0.0, 1.0, 0.25, 0.01,
+        A = synced_input("Amplitude A (m)", "w_A", 0.0000001, 0.1, _qp_A, 0.0000001, "%.2e", HELP_A)
+        f_trav = synced_input("Travelling frequency f₁ (Hz)", "w_f", 1.0, 500.0, _qp_f, 1.0, "%.1f", HELP_F)
+        phi_deg = synced_input("Initial phase φ (°)", "w_phi", 0.0, 360.0, _qp_phi, 1.0, "%.0f", HELP_PHI)
+        snap = synced_input("Shared time t (fraction of one period)", "w_tf", 0.0, 1.0, _qp_tf, 0.01,
                             "%.2f", HELP_TF)
         direction = st.radio("Travelling direction", [DIR_R, DIR_L], horizontal=True, key="w_dir")
 
     with section("Superposition, beats and probe", "Input",
                  "Phase difference for the superposition, an optional second frequency for beats, "
                  "and the probe position.", expanded=True):
-        dphi_deg = synced_input("Phase difference Δφ (°)", "w_dphi", 0.0, 360.0, 90.0, 1.0, "%.0f", HELP_DPHI)
+        dphi_deg = synced_input("Phase difference Δφ (°)", "w_dphi", 0.0, 360.0, _qp_dp, 1.0, "%.0f", HELP_DPHI)
         f2_on = st.checkbox("Add a second frequency f₂ (beats)", key="w_f2_on",
                             help="Superposes a second wave of different frequency. The sum shows beats.")
         if f2_on:
-            f2 = synced_input("Second frequency f₂ (Hz)", "w_f2", 1.0, 500.0, 112.0, 1.0, "%.1f", HELP_F2)
+            f2 = synced_input("Second frequency f₂ (Hz)", "w_f2", 1.0, 500.0, _qp_f2, 1.0, "%.1f", HELP_F2)
         else:
             f2 = f_trav
-        x_in = synced_input("Probe position x (m)", "w_x", 0.0, 5.0, 0.25, 0.01, "%.2f", HELP_X)
+        x_in = synced_input("Probe position x (m)", "w_x", 0.0, 5.0, _qp_x, 0.01, "%.2f", HELP_X)
 
     with section("Moving source and observer (sound only)", "Input",
                  "Speed of the source v_s and of the observer v_o, both along +x. Set v_s above the "
                  "sound speed to see a Mach cone.", expanded=False):
-        v_src = synced_input("Source speed v_s (m/s)", "w_vs", 0.0, 700.0, 0.0, 1.0, "%.1f", HELP_VS)
-        v_obs = synced_input("Observer speed v_o (m/s)", "w_vo", 0.0, 300.0, 0.0, 1.0, "%.1f", HELP_VO)
+        v_src = synced_input("Source speed v_s (m/s)", "w_vs", 0.0, 700.0, _qp_vs, 1.0, "%.1f", HELP_VS)
+        v_obs = synced_input("Observer speed v_o (m/s)", "w_vo", 0.0, 300.0, _qp_vo, 1.0, "%.1f", HELP_VO)
 
     with section("Standing modes", "Input",
                  "Mode number n, the boundary condition that sets the standing-wave frequencies, and "
                  "the damping. The preview updates as you change them.", expanded=True):
         cm_l, cm_r = st.columns([1, 1], gap="medium")
         with cm_l:
-            n_mode = int(synced_input("Standing mode n", "w_n", 1, 10, 2, 1, "%.0f", HELP_N))
+            n_mode = int(synced_input("Standing mode n", "w_n", 1, 10, _qp_n, 1, "%.0f", HELP_N))
             if is_long:
                 bc = st.radio("Boundary condition", SOUND_BCS, horizontal=True, key="w_bc_snd", help=HELP_BC)
             else:
                 bc = st.radio("Boundary condition", STRING_BCS, horizontal=True, key="w_bc_str", help=HELP_BC)
-            b_damp = synced_input("Amplitude damping b (1/s)", "w_damp", 0.0, 5.0, 0.5, 0.01, "%.2f", HELP_DAMP)
+            b_damp = synced_input("Amplitude damping b (1/s)", "w_damp", 0.0, 5.0, _qp_b, 0.01, "%.2f", HELP_DAMP)
         with cm_r:
             _kn = mode_k(n_mode, L, bc)
             _cs = cos_shape(bc)
@@ -601,7 +622,7 @@ with in_col:
                 style_ax(ax_m, "Position x (m)", "Shape")
                 style_legend(ax_m, loc="upper right", fontsize=8)
                 fig_m.tight_layout()
-                show(fig_m)
+                show(fig_m, download_name="waves_mode_preview")
             st.caption(f"{len(nodes_m)} displacement nodes and {len(antis_m)} antinodes in 0 ≤ x ≤ L. "
                        + ("Left end " + ("closed" if bc in (SND_CC, SND_CO) else "open")
                           + ", right end " + ("closed" if bc == SND_CC else "open") + "."
@@ -655,6 +676,13 @@ if errors:
 # ----------------------------------------------------------------
 # Derived quantities
 # ----------------------------------------------------------------
+share_link_bar({
+    "T": T_ten, "mu": mu, "EI": EI, "B": B_kpa, "rho": rho, "S": S_area,
+    "L": L, "A": A, "f": f_trav, "phi": phi_deg, "tf": snap,
+    "dp": dphi_deg, "f2": f2, "x": x_in, "vs": v_src, "vo": v_obs,
+    "n": n_mode, "b": b_damp,
+}, label="Share this wave scenario", key="w_share")
+
 if is_long:
     K = B_kpa * 1000.0                      # bulk modulus, Pa
     S = S_area
@@ -752,7 +780,7 @@ with preview_slot:
         style_ax(ax_pv, "Displacement u (m)", "Position x (m)", f"Wave at t = {t_tr:.4f} s")
         style_legend(ax_pv, loc="upper right", fontsize=8)
         fig_pv.tight_layout()
-        show(fig_pv)
+        show(fig_pv, download_name="waves_live_preview")
     st.caption(f"v = {v:.2f} m/s · λ = {lam:.4f} m · f₁ = {f_trav:g} Hz"
                + (f" · f₂ = {f2:g} Hz" if f2_on else "")
                + f" · mode n = {n_mode}, f_n = {fn:.2f} Hz")
@@ -849,7 +877,7 @@ with tab_trav:
                          f"Travelling wave at t = {t_tr:.4f} s, moving {dir_txt}")
                 style_legend(ax, loc="upper right", fontsize=9)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_snapshot")
         else:
             xs = np.linspace(0.0, xmax_snap, 900)
             xe = np.linspace(0.0, xmax_snap, 90)
@@ -885,7 +913,7 @@ with tab_trav:
                 axp.axvline(x_p, color=C_PROBE, lw=1.6)
                 style_ax(axp, "Position x (m)", "ΔP (Pa)", "Gauge pressure ΔP(x, t): peaks where ξ = 0")
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_schematic")
             st.caption(f"Particle dots are drawn with displacement scaled ×{scale:,.0f} so the motion is visible. "
                        f"The true amplitude is A = {A:.2e} m.")
 
@@ -915,7 +943,7 @@ with tab_trav:
                 style_legend(ax, loc="upper right", fontsize=8.5)
                 ax.grid(False)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_spacetime")
 
     with section("3. Animation", "Core",
                  "Play one cycle of the travelling wave, the standing mode, or the beat packet. The frames "
@@ -996,13 +1024,19 @@ with tab_trav:
                      f"Reflection at x = L, t = {tr:.4f} s ({bc})")
             style_legend(ax, loc="upper left", fontsize=9)
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="waves_travelling_metrics")
         st.markdown(results_table(["Quantity", "Value"], [
             ("Arrival time of the pulse at x = L (s)", [f"{t_arr:.5f}"], False),
             ("Current time t (s)", [f"{tr:.5f}"], False),
             ("Reflection sign s", [f"{s_r:+d}"], False),
             ("Displacement at x = L when the pulse arrives, A(1 + s)", [f"{A * (1 + s_r):.5g}"], True),
         ]), unsafe_allow_html=True)
+        add_download(df=rows_to_df(["Quantity", "Value"], [
+            ("Arrival time of the pulse at x = L (s)", [f"{t_arr:.5f}"], False),
+            ("Current time t (s)", [f"{tr:.5f}"], False),
+            ("Reflection sign s", [f"{s_r:+d}"], False),
+            ("Displacement at x = L when the pulse arrives, A(1 + s)", [f"{A * (1 + s_r):.5g}"], True),
+        ]), name="waves_travelling_table", key_prefix="w_tbl_1")
         st.caption("At a fixed or closed end the total displacement is zero, so the wave must cancel there. "
                    "At a free or open end it doubles to 2A. The standing pattern is this incident and "
                    "reflected pair added together.")
@@ -1049,7 +1083,7 @@ with tab_stand:
                 style_ax(ax, "Position x (m)", "Normalised shape", f"Mode shapes: {bc}")
                 style_legend(ax, loc="upper right", fontsize=8.5)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_standing_modes")
 
     with section("6. Standing-wave snapshot", "Essential",
                  "A boundary strip across the top shows the physical ends and the particles, or the string and its "
@@ -1110,7 +1144,7 @@ with tab_stand:
                          f"Secondary field: {sec_name}")
                 style_legend(axq, loc="upper right", fontsize=9)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_damped_mode")
             st.markdown(results_table(["Quantity", "Value"], [
                 ("Mode frequency f_n (Hz)", [f"{fn:.3f}"], True),
                 ("Standing wavelength λ_n (m)", [f"{lam_n:.4f}"], False),
@@ -1119,6 +1153,14 @@ with tab_stand:
                 ("Displacement antinodes", [str(len(antis))], False),
                 ("Boundary condition", [bc_txt], False),
             ]), unsafe_allow_html=True)
+            add_download(df=rows_to_df(["Quantity", "Value"], [
+                ("Mode frequency f_n (Hz)", [f"{fn:.3f}"], True),
+                ("Standing wavelength λ_n (m)", [f"{lam_n:.4f}"], False),
+                ("Period of the mode (s)", [f"{Tn:.5f}"], False),
+                ("Displacement nodes in 0 ≤ x ≤ L", [str(len(nodes))], False),
+                ("Displacement antinodes", [str(len(antis))], False),
+                ("Boundary condition", [bc_txt], False),
+            ]), name="waves_standing_table", key_prefix="w_tbl_2")
 
     with section("7. Damped standing mode", "Advanced",
                  "The amplitude decays as e^(−bt). The half-life is ln2/b, the energy decays twice as fast, and the "
@@ -1145,7 +1187,7 @@ with tab_stand:
                 style_ax(axb2, "Time t (s)", "u at the probe (m)", "Ringing at the probe")
                 style_legend(axb2, loc="upper right", fontsize=9)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_superposition")
             t_num = float(np.interp(0.5, np.exp(-b_damp * tdm)[::-1], tdm[::-1]))
             st.markdown(results_table(["Quantity", "Value"], [
                 ("Half-life of the amplitude, ln2/b (s)", [f"{t_half:.5f}"], True),
@@ -1153,6 +1195,12 @@ with tab_stand:
                 ("Energy half-life, ln2/(2b) (s)", [f"{np.log(2) / (2 * b_damp):.5f}"], False),
                 ("Quality factor Q = ω_n/(2b)", [f"{wn / (2 * b_damp):.3f}"], True),
             ]), unsafe_allow_html=True)
+            add_download(df=rows_to_df(["Quantity", "Value"], [
+                ("Half-life of the amplitude, ln2/b (s)", [f"{t_half:.5f}"], True),
+                ("Half-life read from the decay curve (s)", [f"{t_num:.5f}"], False),
+                ("Energy half-life, ln2/(2b) (s)", [f"{np.log(2) / (2 * b_damp):.5f}"], False),
+                ("Quality factor Q = ω_n/(2b)", [f"{wn / (2 * b_damp):.3f}"], True),
+            ]), name="waves_damped_table", key_prefix="w_tbl_3")
 
 # ---------------------------- Superposition tab ---------------------
 with tab_sup:
@@ -1181,7 +1229,7 @@ with tab_sup:
                 style_ax(ax, "Position x (m)", "u (m)", f"Superposition at t = {t_tr:.4f} s")
                 style_legend(ax, loc="upper right", fontsize=8.5)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_beats_dispersion")
             rows_sup = [
                 ("Wave 1 frequency f₁ (Hz)", [f"{f_trav:g}"], False),
                 ("Wave 2 frequency (Hz)", [f"{f2:g}" if f2_on else f"{f_trav:g} (same)"], False),
@@ -1194,6 +1242,7 @@ with tab_sup:
                 rows_sup.insert(4, ("Predicted amplitude 2A|cos(Δφ/2)| (m)",
                                     [f"{2 * A * abs(np.cos(dphi / 2)):.5g}"], True))
             st.markdown(results_table(["Quantity", "Value"], rows_sup), unsafe_allow_html=True)
+            add_download(df=rows_to_df(["Quantity", "Value"], rows_sup), name="waves_superposition_table", key_prefix="w_tbl_4")
 
     with section("9. Beats, phase velocity and group velocity", "Important",
                  "The fast carrier moves at the phase velocity v_p. The slow envelope, the beat packet, moves at the "
@@ -1216,7 +1265,7 @@ with tab_sup:
                          f"Beats at x = {x_p:.3f} m: envelope period {1 / f_beat:.3f} s")
                 style_legend(ax, loc="upper right", fontsize=9)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_reflection")
             st.markdown(results_table(["Quantity", "Value", "Meaning"], [
                 ("Phase velocity v_p = ω̄/k̄ (m/s)", [f"{abs(v_p):.4f}", "speed of the fast carrier"], True),
                 ("Group velocity v_g = Δω/Δk (m/s)", [f"{abs(v_g):.4f}", "speed of the beat packet"], True),
@@ -1226,6 +1275,15 @@ with tab_sup:
                 ("Beat frequency |f₁ − f₂| (Hz)", [f"{f_beat:.4f}", "envelope repeats this often"], False),
                 ("Beat spatial length v/|f₁ − f₂| (m)", [f"{lam_beat:.4f}", "distance between envelope nodes"], False),
             ]), unsafe_allow_html=True)
+            add_download(df=rows_to_df(["Quantity", "Value", "Meaning"], [
+                ("Phase velocity v_p = ω̄/k̄ (m/s)", [f"{abs(v_p):.4f}", "speed of the fast carrier"], True),
+                ("Group velocity v_g = Δω/Δk (m/s)", [f"{abs(v_g):.4f}", "speed of the beat packet"], True),
+                ("Group velocity from dω/dk at ω̄ (m/s)", [f"{vg_of_w(wbar, v, beta):.4f}", "analytic check"], False),
+                ("Wave speed v = √(T/μ) or √(B/ρ) (m/s)", [f"{v:.4f}", "speed of a long wavelength"], False),
+                ("Dispersion coefficient β = EI/μ (m⁴/s²)", [f"{beta:.4g}", "0 = non-dispersive"], False),
+                ("Beat frequency |f₁ − f₂| (Hz)", [f"{f_beat:.4f}", "envelope repeats this often"], False),
+                ("Beat spatial length v/|f₁ − f₂| (m)", [f"{lam_beat:.4f}", "distance between envelope nodes"], False),
+            ]), name="waves_beats_table", key_prefix="w_tbl_5")
             if beta > 0:
                 st.caption("Dispersive: the stiff wire's high-frequency component travels faster than the carrier "
                            "speed would suggest, so v_p ≠ v_g.")
@@ -1271,7 +1329,7 @@ with tab_sup:
                          f"Pulse at the junction, t = {ti:.4f} s")
                 style_legend(ax, loc="upper left", fontsize=9)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_impedance_step")
             st.markdown(results_table(["Quantity", "Value"], [
                 ("Impedance Z₁ = √(Tμ₁) (kg/s)", [f"{Z1:.5f}"], False),
                 ("Impedance Z₂ = √(Tμ₂) (kg/s)", [f"{Z2:.5f}"], False),
@@ -1281,6 +1339,15 @@ with tab_sup:
                 ("Transmitted energy fraction T = (Z₂/Z₁)τ²", [f"{T_c:.5f}"], False),
                 ("R + T (should be 1)", [f"{R_c + T_c:.6f}"], True),
             ]), unsafe_allow_html=True)
+            add_download(df=rows_to_df(["Quantity", "Value"], [
+                ("Impedance Z₁ = √(Tμ₁) (kg/s)", [f"{Z1:.5f}"], False),
+                ("Impedance Z₂ = √(Tμ₂) (kg/s)", [f"{Z2:.5f}"], False),
+                ("Reflection coefficient r", [f"{r_c:+.5f}"], True),
+                ("Transmission coefficient τ", [f"{tau_c:.5f}"], True),
+                ("Reflected energy fraction R = r²", [f"{R_c:.5f}"], False),
+                ("Transmitted energy fraction T = (Z₂/Z₁)τ²", [f"{T_c:.5f}"], False),
+                ("R + T (should be 1)", [f"{R_c + T_c:.6f}"], True),
+            ]), name="waves_impedance_table", key_prefix="w_tbl_6")
             st.caption(f"Wave speed in string 2: v₂ = {v2:.3f} m/s. The transmitted pulse is narrower in space "
                        "because it moves more slowly, but its duration is the same. This impedance step is "
                        "non-dispersive.")
@@ -1354,7 +1421,7 @@ with tab_sup:
                 style_ax(axf, "Source Mach number M = v_s / v", "Observed / source frequency", "Frequency shift")
                 style_legend(axf, loc="upper right", fontsize=8.5)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_power_energy")
             st.caption("The stationary-observer curves are 1/(1 − M) ahead and 1/(1 + M) behind. The dots include "
                        "the observer speed v_o, so they can sit off the curves.")
 
@@ -1371,6 +1438,17 @@ with tab_sup:
                  [fmt(lam_ah, 4) if np.isfinite(lam_ah) else "zero (sonic or faster)"], False),
                 ("Wavelength behind (m)", [fmt(lam_bh, 4)], False),
             ]), unsafe_allow_html=True)
+            add_download(df=rows_to_df(["Quantity", "Value"], [
+                ("Mach number M = v_s / v", [f"{M_src:.4f}"], True),
+                ("Mach angle sin μ = v / v_s",
+                 [f"{np.degrees(np.arcsin(c_s / v_src)):.2f}°" if supersonic else "no cone (M ≤ 1)"], True),
+                ("Observed frequency, observer ahead (Hz)",
+                 [fmt(f_ah, 2) if np.isfinite(f_ah) else "no direct sound"], False),
+                ("Observed frequency, observer behind (Hz)", [fmt(f_bh, 2)], False),
+                ("Wavelength ahead (m)",
+                 [fmt(lam_ah, 4) if np.isfinite(lam_ah) else "zero (sonic or faster)"], False),
+                ("Wavelength behind (m)", [fmt(lam_bh, 4)], False),
+            ]), name="waves_power_table", key_prefix="w_tbl_7")
 
 # ---------------------------- Probe, power, energy tab --------------
 with tab_energy:
@@ -1402,7 +1480,7 @@ with tab_energy:
                 fig.suptitle(f"Probe at x = {x_p:.3f} m over one period", fontsize=12,
                              fontweight="bold", color=p["text"])
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_probe_history")
             st.markdown(results_table(["Local quantity", "Travelling wave", "Standing mode"], [
                 ("Displacement u (m)", [f"{float(u1p):.6g}", f"{float(us_p):.6g}"], True),
                 ("Velocity ∂u/∂t (m/s)", [f"{float(ut1p):.6g}", f"{float(uts_p):.6g}"], False),
@@ -1411,6 +1489,14 @@ with tab_energy:
                  [f"{float(sec_t_p):.6g}", f"{float(sec_s_p):.6g}"], False),
                 ("Instantaneous power P (W)", [f"{float(P_t_p):.6g}", f"{float(P_s_p):.6g}"], True),
             ]), unsafe_allow_html=True)
+            add_download(df=rows_to_df(["Local quantity", "Travelling wave", "Standing mode"], [
+                ("Displacement u (m)", [f"{float(u1p):.6g}", f"{float(us_p):.6g}"], True),
+                ("Velocity ∂u/∂t (m/s)", [f"{float(ut1p):.6g}", f"{float(uts_p):.6g}"], False),
+                ("Slope or strain ∂u/∂x (1/m)", [f"{float(ux1p):.6g}", f"{float(uxs_p):.6g}"], False),
+                ("Secondary field " + ("ΔP (Pa)" if is_long else "(slope)"),
+                 [f"{float(sec_t_p):.6g}", f"{float(sec_s_p):.6g}"], False),
+                ("Instantaneous power P (W)", [f"{float(P_t_p):.6g}", f"{float(P_s_p):.6g}"], True),
+            ]), name="waves_probe_table", key_prefix="w_tbl_8")
             st.caption(f"Values at the shared time t = {t_tr:.4f} s (travelling) and t = {t_st:.4f} s (standing). "
                        "For sound, the power is intensity times the tube area S.")
             df_probe = pd.DataFrame({
@@ -1459,7 +1545,7 @@ with tab_energy:
                 style_ax(axr, "Position x (m)", "Power P (W)", f"Standing mode, t = {t_st:.4f} s")
                 style_legend(axr, loc="upper right", fontsize=9)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_doppler_mach")
             st.caption("In the standing mode, power is zero at every node and antinode. Between them, energy moves "
                        "towards a node in one half of each segment and away in the other half, so the net flow is zero.")
 
@@ -1498,7 +1584,7 @@ with tab_energy:
                 style_ax(axen, "Time t (s)", "Energy (J)", "Standing-mode energy in one period")
                 style_legend(axen, loc="center right", fontsize=8.5)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="waves_gas_mixture")
             st.markdown(results_table(["Quantity", "Value"], [
                 ("Energy passed the probe per period, ⟨P⟩·T (J)", [f"{P_signed * Tp:.6g}"], True),
                 ("Energy passed per second, ⟨P⟩ (W)", [f"{P_signed:.6g}"], False),
@@ -1506,6 +1592,13 @@ with tab_energy:
                 ("Standing power at the probe: peak |P| (W)", [f"{float(np.max(np.abs(psp))):.6g}"], False),
                 ("Standing power at the probe: average (W)", [f"{float(np.mean(psp)):.3g}"], True),
             ]), unsafe_allow_html=True)
+            add_download(df=rows_to_df(["Quantity", "Value"], [
+                ("Energy passed the probe per period, ⟨P⟩·T (J)", [f"{P_signed * Tp:.6g}"], True),
+                ("Energy passed per second, ⟨P⟩ (W)", [f"{P_signed:.6g}"], False),
+                ("Energy per wavelength, ⟨P⟩·λ/v_p (J)", [f"{P_signed * lam / vp1:.6g}"], False),
+                ("Standing power at the probe: peak |P| (W)", [f"{float(np.max(np.abs(psp))):.6g}"], False),
+                ("Standing power at the probe: average (W)", [f"{float(np.mean(psp)):.3g}"], True),
+            ]), name="waves_doppler_table", key_prefix="w_tbl_9")
             st.caption("Each point on the medium moves up and down, or back and forth, but does not travel. The energy "
                        "does: it moves forward as each section pulls on the next, at the speed of energy transport.")
 
@@ -1545,6 +1638,16 @@ with tab_gas:
             ("Bulk modulus B = γP₀ (kPa)", [f"{pure_A['gam'] * P0 / 1000:.2f}", f"{pure_B['gam'] * P0 / 1000:.2f}",
                                            f"{mix['gam'] * P0 / 1000:.2f}"], False),
         ]), unsafe_allow_html=True)
+        add_download(df=rows_to_df(["Quantity", gA_name, gB_name, "Mixture"], [
+            ("Molar mass M (g/mol)", [f"{MA_g:.3f}", f"{MB_g:.3f}", f"{mix['M'] * 1000:.3f}"], False),
+            ("γ = Cp/Cv", [f"{gamA_g:.4f}", f"{gamB_g:.4f}", f"{mix['gam']:.4f}"], False),
+            ("Sound speed v (m/s)", [f"{pure_A['v']:.2f}", f"{pure_B['v']:.2f}", f"{v_mix:.2f}"], True),
+            ("Wavelength at f₁ (m)", [f"{pure_A['v'] / f_trav:.4f}", f"{pure_B['v'] / f_trav:.4f}", f"{lam_g:.4f}"],
+             False),
+            ("Density ρ at P₀ (kg/m³)", [f"{pure_A['rho']:.4f}", f"{pure_B['rho']:.4f}", f"{mix['rho']:.4f}"], False),
+            ("Bulk modulus B = γP₀ (kPa)", [f"{pure_A['gam'] * P0 / 1000:.2f}", f"{pure_B['gam'] * P0 / 1000:.2f}",
+                                           f"{mix['gam'] * P0 / 1000:.2f}"], False),
+        ]), name="waves_gas_table", key_prefix="w_tbl_10")
         st.caption(f"Mixture: {mix_label} at T = {T_g:.2f} K. Pressure P₀ = {P0 / 1000:.3f} kPa. Lighter gases such "
                    "as helium carry sound faster, because v depends on M through √(1/M).")
 
@@ -1570,7 +1673,7 @@ with tab_gas:
             style_ax(axp, "Position x (m)", "ΔP (Pa)", "Pressure: 90° out of step with displacement")
             style_legend(axp, loc="upper right", fontsize=9)
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="waves_plot_17")
 
         # Animation of particles through the mixture
         with section("13b. Sound moving through the mixture (animation)", "Core",
@@ -1769,6 +1872,7 @@ with tab_checks:
                           check_mark(abs(lam_g * f_trav - v_mix) < 1e-9 * v_mix)], False))
 
         st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"], rows_chk), unsafe_allow_html=True)
+        add_download(df=rows_to_df(["Check", "Expected", "Measured", "Verdict"], rows_chk), name="waves_checks_table", key_prefix="w_tbl_11")
         st.caption("Power checks use P = −K·S·∂u/∂x·∂u/∂t, which for sound is the intensity times S. Energy checks use "
                    "the integrals of kinetic and potential energy. Dispersive runs skip the non-dispersive wave-equation "
                    "and phase-velocity rows, and check the dispersion relation instead. The Doppler rows apply to "
