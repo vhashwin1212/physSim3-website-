@@ -148,7 +148,7 @@ def _build_css(p: dict[str, str]) -> str:
         [data-testid="stMarkdownContainer"] p,
         [data-testid="stMarkdownContainer"] li,
         [data-testid="stMetricValue"],
-        .katex, .katex * {
+        .katex, .katex span {
             color: #0F172A !important;
         }
         [data-testid="stCaptionContainer"],
@@ -168,8 +168,8 @@ def _build_css(p: dict[str, str]) -> str:
             border-color: #CBD5E1 !important;
             color: #0F172A !important;
         }
-        [data-testid="stAlert"] *,
-        div[role="alert"] * {
+        [data-testid="stAlert"] p, [data-testid="stAlert"] span,
+        div[role="alert"] p, div[role="alert"] span {
             color: #0F172A !important;
         }
         [data-testid="stAlert"] svg,
@@ -259,17 +259,21 @@ def _build_css(p: dict[str, str]) -> str:
         """
 
     return f"""
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
-    html, body, [class*="css"], .stApp {{
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    html, body, .stApp {{
         font-family: "Inter", system-ui, -apple-system, sans-serif !important;
     }}
     code, pre, [data-testid="stNumberInput"] input, .res-table td.num {{
         font-family: "JetBrains Mono", ui-monospace, monospace !important;
     }}
-    .stApp {{
+    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{
         background-color: {p['bg']} !important;
         color: {p['text']} !important;
+    }}
+    [data-testid="stSidebar"], [data-testid="stSidebar"] > div:first-child {{
+        background-color: {p['surface']} !important;
+        border-right: 1px solid {p['border']} !important;
     }}
     [data-testid="stExpander"] {{
         background: {p['surface']} !important;
@@ -283,7 +287,43 @@ def _build_css(p: dict[str, str]) -> str:
         border-radius: 10px !important;
         padding: 10px 12px !important;
     }}
-    [data-baseweb="tab-list"] {{
+    .ps-in-lbl {{
+        font-size: 0.84rem;
+        font-weight: 500;
+        line-height: 1.25;
+        margin: 0;
+        padding: 0;
+    }}
+    [data-testid="stNumberInputStepDown"],
+    [data-testid="stNumberInputStepUp"] {{
+        display: none !important;
+    }}
+    [data-testid="stNumberInputContainer"],
+    [data-testid="stNumberInput"] input {{
+        background: {p['surface_alt']} !important;
+        border-color: {p['border']} !important;
+        border-radius: 8px !important;
+        color: {p['text']} !important;
+        text-align: right !important;
+        font-size: 0.84rem !important;
+        min-height: 2.0rem !important;
+        height: 2.0rem !important;
+    }}
+    [data-testid="stSlider"] {{
+        padding-top: 0 !important;
+        margin-top: -0.45rem !important;
+        margin-bottom: 0.25rem !important;
+    }}
+    [data-testid="stSliderThumbValue"] {{
+        display: none !important;
+    }}
+    [data-testid="stVerticalBlockBorderWrapper"] {{
+        background: {p['surface']} !important;
+        border: 1px solid {p['border']} !important;
+        border-radius: 14px !important;
+        padding: 14px 16px !important;
+    }}
+        [data-baseweb="tab-list"] {{
         gap: 6px !important;
         border-bottom: none !important;
     }}
@@ -319,18 +359,16 @@ def _build_css(p: dict[str, str]) -> str:
     /* High-visibility sidebar collapse/expand toggle in BOTH dark and light modes */
     [data-testid="collapsedControl"],
     [data-testid="stSidebarCollapseButton"],
-    [data-testid="stExpandSidebarButton"],
-    button[aria-label*="sidebar" i] {{
+    [data-testid="stExpandSidebarButton"] {{
         background-color: {sidebar_btn_bg} !important;
         color: {sidebar_btn_fg} !important;
         border: 1px solid {sidebar_btn_bd} !important;
         border-radius: 8px !important;
         opacity: 1 !important;
     }}
-    [data-testid="collapsedControl"] *,
-    [data-testid="stSidebarCollapseButton"] *,
-    [data-testid="stExpandSidebarButton"] *,
-    button[aria-label*="sidebar" i] *,
+    [data-testid="collapsedControl"] svg, [data-testid="collapsedControl"] span,
+    [data-testid="stSidebarCollapseButton"] svg, [data-testid="stSidebarCollapseButton"] span,
+    [data-testid="stExpandSidebarButton"] svg, [data-testid="stExpandSidebarButton"] span,
     [data-testid="stExpandSidebarButton"] span,
     [data-testid="stSidebarCollapseButton"] span,
     [data-testid="stIconMaterial"] {{
@@ -344,15 +382,8 @@ def _build_css(p: dict[str, str]) -> str:
     [data-testid="stSidebarNavItems"] a,
     [data-testid="stSidebarNavItems"] span,
     [data-testid="stSidebarNavLink"],
-    [data-testid="stSidebarNavLink"] * {{
+    [data-testid="stSidebarNavLink"] span {{
         text-transform: capitalize !important;
-    }}
-    [data-testid="stSidebarNavLink"][href*="van_der_Waals"] span {{
-        text-transform: none !important;
-        display: inline-block;
-    }}
-    [data-testid="stSidebarNavLink"][href*="van_der_Waals"] span::first-letter {{
-        text-transform: uppercase !important;
     }}
     footer {{visibility: hidden;}}
     .block-container {{
@@ -512,7 +543,12 @@ def _build_css(p: dict[str, str]) -> str:
 def apply_css(extra: str = "") -> None:
     """Inject the PhysSim design-system CSS plus any page-specific CSS."""
     p = get_palette()
-    st.markdown(_build_css(p) + extra, unsafe_allow_html=True)
+    raw = re.sub(r"/\*.*?\*/", "", _build_css(p) + extra, flags=re.S)
+    compact = re.sub(r"\s+", " ", raw).strip()
+    if hasattr(st, "html"):
+        st.html(compact)
+    else:
+        st.markdown(compact, unsafe_allow_html=True)
 
 
 def page_header(
@@ -624,7 +660,7 @@ def trap(y, x) -> float:
 
 
 def synced_input(label, key, lo, hi, default, step, fmt_str, help_text) -> float:
-    """Render paired number_input and slider synchronized via session_state."""
+    """Render preview-style compact label + numeric box above a full-width slider."""
     num_key = f"{key}_num"
     sl_key = f"{key}_sl"
     if num_key not in st.session_state:
@@ -638,8 +674,16 @@ def synced_input(label, key, lo, hi, default, step, fmt_str, help_text) -> float
     def from_sl():
         st.session_state[num_key] = st.session_state[sl_key]
 
-    c1, c2 = st.columns([1, 2])
-    with c1:
+    p = get_palette()
+    safe_help = (help_text or "").replace('"', "&quot;")
+    row_l, row_r = st.columns([2.4, 1.0], vertical_alignment="center")
+    with row_l:
+        st.markdown(
+            f"<div class='ps-in-lbl' title=\"{safe_help}\" style='color:{p['text']};'>"
+            f"{label}</div>",
+            unsafe_allow_html=True,
+        )
+    with row_r:
         st.number_input(
             label,
             min_value=lo,
@@ -648,18 +692,18 @@ def synced_input(label, key, lo, hi, default, step, fmt_str, help_text) -> float
             format=fmt_str,
             key=num_key,
             on_change=from_num,
+            label_visibility="collapsed",
             help=help_text,
         )
-    with c2:
-        st.slider(
-            label,
-            min_value=lo,
-            max_value=hi,
-            step=step,
-            key=sl_key,
-            on_change=from_sl,
-            label_visibility="collapsed",
-        )
+    st.slider(
+        label,
+        min_value=lo,
+        max_value=hi,
+        step=step,
+        key=sl_key,
+        on_change=from_sl,
+        label_visibility="collapsed",
+    )
     return float(st.session_state[num_key])
 
 
