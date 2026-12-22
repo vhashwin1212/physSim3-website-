@@ -7,8 +7,9 @@ import math
 import numpy as np
 import matplotlib.pyplot as plt
 import streamlit as st
-from lib.ui import (get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, off_msg, results_table, section, show,
-                    style_ax, synced_input, trap, C_HEAD, C_PANEL)
+from lib.ui import (
+    get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, off_msg, results_table, section, show, style_ax, synced_input, trap, C_HEAD, C_PANEL, add_download, read_param, rows_to_df, share_link_bar,
+)
 
 st.set_page_config(page_title="Projectile Lab", layout="wide")
 
@@ -535,17 +536,24 @@ with section("Launch conditions", "Input",
              expanded=True):
     a1, a2 = st.columns(2)
     with a1:
-        v0 = synced_input("Launch speed v₀ (m/s)", "p_v0", 1.0, 100.0, 20.0, 0.1,
+        _def_pv0 = read_param("v0", 20.0, float, 1.0, 100.0)
+        _def_pang = read_param("ang", 45.0, float, 1.0, 89.0)
+        _def_pg = read_param("g", 1.0, float, 0.1, 3.0)
+        _def_pe = read_param("e", 0.6, float, 0.0, 0.95)
+        _def_pk = read_param("k", 0.2, float, 0.0, 1.0)
+        _def_pc = read_param("c", 0.005, float, 0.0, 0.05)
+        _def_pw = read_param("w", 0.0, float, -20.0, 20.0)
+        v0 = synced_input("Launch speed v₀ (m/s)", "p_v0", 1.0, 100.0, _def_pv0, 0.1,
                           "%.2f", HELP_V0)
     with a2:
-        angle = synced_input("Launch angle θ (°)", "p_angle", 1.0, 89.0, 45.0, 0.1,
+        angle = synced_input("Launch angle θ (°)", "p_angle", 1.0, 89.0, _def_pang, 0.1,
                              "%.1f", HELP_ANG)
     a3, a4 = st.columns(2)
     with a3:
-        g_mult = synced_input("Gravity (multiple of Earth g)", "p_g", 0.1, 3.0, 1.0,
+        g_mult = synced_input("Gravity (multiple of Earth g)", "p_g", 0.1, 3.0, _def_pg,
                               0.01, "%.2f", HELP_G)
     with a4:
-        e = synced_input("Restitution e (per bounce)", "p_e", 0.0, 0.95, 0.6, 0.01,
+        e = synced_input("Restitution e (per bounce)", "p_e", 0.0, 0.95, _def_pe, 0.01,
                          "%.2f", HELP_E)
 
 with section("Drag and wind", "Input",
@@ -554,15 +562,16 @@ with section("Drag and wind", "Input",
              expanded=True):
     b1, b2, b3 = st.columns(3)
     with b1:
-        k = synced_input("Linear drag k (1/s)", "p_k", 0.0, 1.0, 0.2, 0.005, "%.3f",
+        k = synced_input("Linear drag k (1/s)", "p_k", 0.0, 1.0, _def_pk, 0.005, "%.3f",
                          HELP_K)
     with b2:
-        c_q = synced_input("Quadratic drag c (1/m)", "p_c", 0.0, 0.05, 0.005, 0.0001,
+        c_q = synced_input("Quadratic drag c (1/m)", "p_c", 0.0, 0.05, _def_pc, 0.0001,
                            "%.4f", HELP_C)
     with b3:
-        w = synced_input("Wind w (m/s, + = tailwind)", "p_w", -20.0, 20.0, 0.0, 0.1,
+        w = synced_input("Wind w (m/s, + = tailwind)", "p_w", -20.0, 20.0, _def_pw, 0.1,
                          "%.2f", HELP_W)
 
+share_link_bar({"v0": v0, "ang": angle, "g": g_mult, "e": e, "k": k, "c": c_q, "w": w}, label="Share this projectile scenario", key="p_share")
 with section("Plot settings", "Input",
              "Choose which tables and plots are drawn (updates immediately).",
              expanded=True):
@@ -648,7 +657,7 @@ with _tab_0:
             with st.container(border=True):
                 fig = plot_trajectories(res_w, f"With wind (w = {w:g} m/s)",
                                         v0, angle, g, e, k, c_q, w)
-                show(fig)
+                show(fig, download_name="projectile_trajectories")
         else:
             off_msg("Trajectories with wind")
 
@@ -663,7 +672,7 @@ with _tab_1:
             with st.container(border=True):
                 fig = plot_trajectories(res_nw, "Without wind (w = 0 m/s)",
                                         v0, angle, g, e, k, c_q, 0.0)
-                show(fig)
+                show(fig, download_name="projectile_range_vs_angle")
         else:
             off_msg("Trajectories without wind")
 
@@ -721,7 +730,7 @@ with _tab_3:
 
             with st.container(border=True):
                 fig = plot_critical(basic, quad, v0, w, k, c_q)
-                show(fig)
+                show(fig, download_name="projectile_energy_vs_time")
 
             def comp(ang, speed):
                 th = math.radians(ang)

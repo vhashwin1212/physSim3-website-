@@ -8,8 +8,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import streamlit as st
 from matplotlib.patches import Circle, Rectangle
-from lib.ui import (get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, off_msg, results_table, section, show,
-                    synced_input, C_HEAD, C_PANEL)
+from lib.ui import (
+    get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, off_msg, results_table, section, show, synced_input, C_HEAD, C_PANEL, add_download, read_param, rows_to_df, share_link_bar,
+)
 
 st.set_page_config(page_title="Collisions: 1D & 2D Simulator", layout="wide")
 
@@ -748,6 +749,7 @@ def draw_scene(
 with top_l:
     page_header("Collisions: 1D & 2D Simulator", "Simulate 1D and 2D collisions of 2 to 6 balls with optional enclosing walls.", topic="Mechanics", difficulty="Intermediate")
 st.caption("Units: mass in kg · position in m · velocity in m/s · time in s · energy in J.")
+share_link_bar({"e": st.session_state.get("col_e_num", 1.0), "t": st.session_state.get("col_t_end_num", 10.0)}, label="Share collision parameters", key="col_share")
 
 
 with section("Setup", "Input",
@@ -893,11 +895,13 @@ with section("Collision settings", "Input",
              expanded=True):
     s1, s2 = st.columns(2)
     with s1:
+        _def_ce = read_param("e", 1.0, float, 0.0, 1.0)
+        _def_ct = read_param("t", 10.0, float, 1.0, 30.0)
         e = synced_input("Restitution e (0 = sticks, 1 = elastic)", "col_e",
-                         0.0, 1.0, 0.8, 0.01, "%.2f", HELP_E)
+                         0.0, 1.0, _def_ce, 0.01, "%.2f", HELP_E)
     with s2:
         t_end = synced_input("Time to simulate (s)", "col_t_end",
-                             1.0, 30.0, 10.0, 0.5, "%.1f", HELP_TEND)
+                             1.0, 30.0, _def_ct, 0.5, "%.1f", HELP_TEND)
 
     if is2d:
         use_walls = st.checkbox(
@@ -1029,7 +1033,7 @@ if sim is not None:
             fig_c0, ax_c0 = plt.subplots(figsize=(7.2, 5.0) if is2d else (10.0, 3.4), dpi=120)
             draw_scene(ax_c0, P_init, V_init, m, r, is2d, "Initial setup (t = 0.00 s)", lim0, s0, rd0, walls=walls)
             fig_c0.tight_layout()
-            show(fig_c0)
+            show(fig_c0, download_name="collisions_diagram")
 
 if msg:
     st.error(msg)

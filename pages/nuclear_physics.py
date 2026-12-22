@@ -15,8 +15,7 @@ import matplotlib.pyplot as plt
 import streamlit as st
 from matplotlib.patches import Circle
 from lib.ui import (
-    apply_css, check_mark, get_palette, page_header, render_footer,
-    results_table, section, show, style_ax, style_legend, synced_input, theme_toggle,
+    apply_css, check_mark, get_palette, page_header, render_footer, results_table, section, show, style_ax, style_legend, synced_input, theme_toggle, add_download, read_param, rows_to_df, share_link_bar,
 )
 
 st.set_page_config(page_title="Nuclear Physics — PhysSim", layout="wide")
@@ -417,6 +416,7 @@ t_grid = np.logspace(-10, span, 600)
 # Headline plot: the decay of the chain (first visual on the page)
 # ----------------------------------------------------------------
 Nall = chain_N(chain, N0, t_grid) / N0
+share_link_bar({"nuc": nuc_name, "start": start, "steps": steps, "m": m_g, "tv": t_view_log}, label="Share this nuclear scenario", key="nuc_share")
 with section(f"Decay of the chain from {start}", "Essential",
              "Each curve is the fraction of the original atoms in one nuclide. Parents fall, and daughters rise "
              "and then fall. The dotted line is the view time you chose.", expanded=True):
@@ -434,7 +434,7 @@ with section(f"Decay of the chain from {start}", "Essential",
         ax.xaxis.set_major_locator(LogLocator(base=10.0, numticks=8))
         style_legend(ax, loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize=8.5)
         fig.tight_layout()
-        show(fig)
+        show(fig, download_name="nuclear_decay_chain")
     if DECAY[chain[-1]]["t"] is not None:
         st.info(f"The chain shows {steps} decays and is cut at {chain[-1]}. Increase 'Decays to follow' to go further.")
     else:
@@ -481,14 +481,14 @@ with tab_nuc:
                 ax.grid(False)
                 style_legend(ax, loc="upper right", fontsize=8.5)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="nuclear_sphere")
         with cr:
             with st.container(border=True):
                 fig, ax = plt.subplots(figsize=(5.4, 5.0), dpi=120)
                 win = (max(0, Nc - 7), Nc + 7, max(0, Zc - 7), Zc + 7)
                 draw_chart(ax, [nuc_name], window=win, title=f"{nuc_name} on the chart (zoomed)")
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="nuclear_chart_zoomed")
 
         density = Ac / (4.0 / 3.0 * np.pi * R_fm ** 3)
         st.markdown(results_table(["Quantity", "Value"], [
@@ -510,7 +510,7 @@ with tab_nuc:
             fig, ax = plt.subplots(figsize=(10, 7.5), dpi=120)
             draw_chart(ax, chain, modes_shown=modes_pick, title="Proton–neutron chart of the nuclides")
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="nuclear_pn_chart")
         st.caption(f"{len(NUC)} nuclides are stored. Dashed lines mark the magic numbers 2, 8, 20, 28, 50, 82 and 126. "
                    "The dotted line is N = Z, and the dash-dot curve is an approximate valley of stability, "
                    "Z ≈ A/(1.98 + 0.0155 A^(2/3)).")
@@ -548,7 +548,7 @@ with tab_decay:
         ax.axis("off")
         fig.tight_layout()
         with st.container(border=True):
-            show(fig)
+            show(fig, download_name="nuclear_half_life_diagram")
         st.caption("Each step halves the count: 64 → 32 → 16 → 8 → 4. The fraction left after n half-lives is (1/2)ⁿ.")
 
     with section("5. Decay table at the view time", "Essential",
@@ -576,7 +576,7 @@ with tab_decay:
             fig, ax = plt.subplots(figsize=(10, 5.4), dpi=120)
             draw_chart(ax, chain, window=win, title=f"Decay chain from {start} (zoomed)")
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="nuclear_chain_zoomed")
         st.caption("Green points are stable. The chain's arrows show each decay step and its mode.")
 
     with section("7. Activity of a sample", "Essential",
@@ -634,7 +634,7 @@ with tab_decay:
             style_ax(ax, "Age of the sample t (years)", "Carbon-14 remaining (%)", "Carbon-14 decay and the age of a sample")
             style_legend(ax, loc="upper right", fontsize=9)
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="nuclear_c14_dating")
         st.markdown(results_table(["Quantity", "Value"], [
             ("Fraction of carbon-14 left", [f"{frac_left * 100:.1f} %"], False),
             ("Estimated age t = T½ · log₂(N₀/N) (years)", [f"{age_y:,.0f}"], True),
@@ -662,7 +662,8 @@ with tab_energy:
     with section("11. Bending in a magnetic field", "Important",
                  "A charged particle moves on a circle of radius r = p/(qB), with pc = √(E_k² + 2E_k mc²). Heavier and more "
                  "highly charged particles bend less.", expanded=False):
-        B_field = synced_input("Magnetic field B (T)", "n_B", 0.01, 5.0, 0.5, 0.01, "%.2f", HELP_B)
+        _def_nB = read_param("B", 0.5, float, 0.01, 5.0)
+        B_field = synced_input("Magnetic field B (T)", "n_B", 0.01, 5.0, _def_nB, 0.01, "%.2f", HELP_B)
         Ek = np.linspace(0.05, 10.0, 400)
 
         def radius(E, mc2, z):
@@ -679,7 +680,7 @@ with tab_energy:
                      f"Radius of the path in B = {B_field:.2f} T")
             style_legend(ax, loc="upper right", fontsize=9)
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="nuclear_magnetic_bending")
         r_a = radius(5.0, M_ALPHA_MEV, 2)
         r_b = radius(1.0, M_E_MEV, 1)
         st.markdown(results_table(["Quantity", "Value"], [
@@ -745,7 +746,7 @@ with tab_energy:
             style_ax(ax, "Mass number A", "Binding energy per nucleon B/A (MeV)", "Binding energy per nucleon")
             style_legend(ax, loc="lower right", fontsize=9)
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="nuclear_binding_curve")
         st.caption("The curve is the SEMF on the valley of stability, with measured masses as green points. The SEMF is "
                    "less accurate for very light nuclei, where shell effects dominate.")
 
@@ -775,7 +776,7 @@ with tab_energy:
             style_ax(ax, "", "Energy per kilogram (J, log scale)", "Energy per kilogram of fuel")
             ax.grid(True, axis="y", linestyle="--", linewidth=0.6, color=p["grid"])
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="nuclear_energy_per_kg")
         st.caption("D–T fusion releases about 17.6 MeV per reaction, and U-235 fission about 173 MeV in total. Both come "
                    "from the rise of binding energy per nucleon toward iron (section 13).")
 
@@ -854,6 +855,7 @@ with tab_checks:
                          ["2.000000", f"{r2 / r1:.6f}", check_mark(abs(r2 / r1 - 2.0) < 1e-12)], False))
 
         st.markdown(results_table(["Check", "Expected", "Measured", "Verdict"], rows_chk), unsafe_allow_html=True)
+        add_download(df=rows_to_df(["Check", "Expected", "Measured", "Verdict"], rows_chk), name="nuclear_table_1", key_prefix="nuclear_tbl_1")
         st.caption("The decay checks use the exact matrix solution of the chain. The SEMF check uses the coefficients in "
                    "the code, so light nuclei can differ by much more than 2 %.")
 

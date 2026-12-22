@@ -12,19 +12,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import streamlit as st
 from lib.ui import (
-    apply_css,
-    check_mark,
-    fmt,
-    get_palette,
-    off_msg,
-    page_header,
-    render_footer,
-    results_table,
-    show,
-    style_ax,
-    style_legend,
-    synced_input,
-    theme_toggle,
+    apply_css, check_mark, fmt, get_palette, off_msg, page_header, render_footer, results_table, show, style_ax, style_legend, synced_input, theme_toggle, add_download, read_param, rows_to_df, share_link_bar,
 )
 
 st.set_page_config(page_title="Fourier Series & Harmonic Analysis — PhysSim", layout="wide")
@@ -137,6 +125,11 @@ if "f_anim_playing" not in st.session_state:
 if "f_anim_n" not in st.session_state:
     st.session_state["f_anim_n"] = None
 
+_def_f_hi = read_param("hi", 1.00, float, -10.0, 10.0)
+_def_f_lo = read_param("lo", -1.00, float, -10.0, 10.0)
+_def_f_N = read_param("N", 7, int, 1, 50)
+_def_f_T = read_param("T", 2.00, float, 0.5, 5.0)
+_def_f_err = read_param("err", False, bool)
 segs = []
 with st.container(border=True):
     c_left, c_right = st.columns(2, gap="large")
@@ -166,14 +159,14 @@ with st.container(border=True):
         else:
             l1, l2 = st.columns(2)
             with l1:
-                A_high = synced_input("Upper level", "f_hi", -10.0, 10.0, 1.00, 0.01, "%.2f", HELP_HI)
+                A_high = synced_input("Upper level", "f_hi", -10.0, 10.0, _def_f_hi, 0.01, "%.2f", HELP_HI)
             with l2:
-                A_low = synced_input("Lower level", "f_lo", -10.0, 10.0, -1.00, 0.01, "%.2f", HELP_LO)
+                A_low = synced_input("Lower level", "f_lo", -10.0, 10.0, _def_f_lo, 0.01, "%.2f", HELP_LO)
 
     with c_right:
         st.markdown("**Period & Harmonics**")
-        N_target = int(synced_input("Number of harmonics N", "f_N", 1, 50, 7, 1, "%.0f", HELP_N))
-        T = synced_input("Period T (s)", "f_T", 0.5, 5.0, 2.00, 0.01, "%.2f", HELP_T)
+        N_target = int(synced_input("Number of harmonics N", "f_N", 1, 50, float(_def_f_N), 1, "%.0f", HELP_N))
+        T = synced_input("Period T (s)", "f_T", 0.5, 5.0, _def_f_T, 0.01, "%.2f", HELP_T)
 
         ac1, ac2, ac3 = st.columns([1.2, 0.9, 1.5], vertical_alignment="center")
         with ac1:
@@ -192,7 +185,8 @@ with st.container(border=True):
                 st.session_state["f_anim_n"] = None
                 st.rerun()
         with ac3:
-            show_error = st.checkbox("Overlay error |fₙ − f|", value=False, key="f_show_err")
+            show_error = st.checkbox("Overlay error |fₙ − f|", value=_def_f_err, key="f_show_err")
+share_link_bar({"hi": A_high, "lo": A_low, "N": N_target, "T": T, "err": show_error}, label="Share this Fourier scenario", key="f_share")
 
 # Validation
 errors = []
@@ -280,7 +274,7 @@ with st.container(border=True):
     style_ax(ax1, "Time t (s)", "Amplitude f(t)", f"{shape} — Exact Waveform vs. {N}-Harmonic Partial Sum")
     style_legend(ax1, loc="upper right")
     fig1.tight_layout()
-    show(fig1)
+    show(fig1, download_name="fourier_waveform")
     st.caption(
         f"**Cursor at t = {t_cursor:.2f} s:** Exact f(t) = `{val_exact_cur:+.4f}` · "
         f"Partial sum fₙ(t) = `{val_part_cur:+.4f}` · |Error| = `{val_err_cur:.4f}` | "
@@ -338,7 +332,7 @@ with tab_spec:
             ax2.set_ylim(0, max(peak_C * 1.25, 0.1))
             style_ax(ax2, "Harmonic n (frequency = n/T)", "Amplitude Cₙ", "Amplitude Spectrum (largest highlighted)")
             fig2.tight_layout()
-            show(fig2)
+            show(fig2, download_name="fourier_amplitude_spectrum")
     with s_right:
         with st.container(border=True):
             fig3, ax3 = plt.subplots(figsize=(6.2, 4.1), dpi=130)
@@ -348,7 +342,7 @@ with tab_spec:
             ax3.set_xticks(xticks)
             style_ax(ax3, "Harmonic n", "Phase φₙ (degrees)", "Phase Spectrum")
             fig3.tight_layout()
-            show(fig3)
+            show(fig3, download_name="fourier_phase_spectrum")
     st.caption("Amplitude tells you how strong each harmonic is; phase tells you where it sits in time.")
 
 with tab_coeff:
@@ -361,6 +355,7 @@ with tab_coeff:
         for i, n in enumerate(n_axis)
     ]
     st.markdown(results_table(["Harmonic", "aₙ", "bₙ", "Cₙ (amplitude)", "φₙ (deg)"], rows), unsafe_allow_html=True)
+    add_download(df=rows_to_df(["Harmonic", "aₙ", "bₙ", "Cₙ (amplitude)", "φₙ (deg)"], rows), name="fourier_table_1", key_prefix="fourier_tbl_1")
     st.caption(f"Mean value a₀/2 = {a0 / 2:+.4f}. Highlighted row marks the dominant harmonic.")
 
 with tab_conv:
@@ -377,6 +372,7 @@ with tab_conv:
         conv_rows.append((f"N = {n_chk}", [f"{float(np.mean(err_chk)):.4f}", f"{float(np.max(err_chk)):.4f}"], bool(n_chk == N)))
     monoton_falls = all(conv_means[i + 1] < conv_means[i] for i in range(len(conv_means) - 1))
     st.markdown(results_table(["Truncation order", "Mean |error|", "Max |error|"], conv_rows), unsafe_allow_html=True)
+    add_download(df=rows_to_df(["Truncation order", "Mean |error|", "Max |error|"], conv_rows), name="fourier_table_2", key_prefix="fourier_tbl_2")
     st.markdown(
         results_table(
             ["Check", "Result", "Verdict"],
@@ -403,7 +399,7 @@ with tab_complex:
         ax4.set_xticks(ns_c if N <= 12 else ns_c[::4])
         style_ax(ax4, "Harmonic index n (negative and positive)", "|cₙ|", "Two-Sided Complex Amplitude Spectrum |cₙ|")
         fig4.tight_layout()
-        show(fig4)
+        show(fig4, download_name="fourier_convergence")
 
     complex_rows = []
     for nn, cc in zip(ns_c, c_c_vals):
@@ -414,6 +410,7 @@ with tab_complex:
         else:
             complex_rows.append((f"n = {int(nn)}", [f"{cc.real:+.4f}{cc.imag:+.4f}i", f"{abs(cc):.4f}", f"{np.degrees(np.angle(cc)):+.2f}"], bool(nn == largest_n)))
     st.markdown(results_table(["Harmonic", "cₙ (complex)", "|cₙ|", "arg cₙ (deg)"], complex_rows), unsafe_allow_html=True)
+    add_download(df=rows_to_df(["Harmonic", "cₙ (complex)", "|cₙ|", "arg cₙ (deg)"], complex_rows), name="fourier_table_3", key_prefix="fourier_tbl_3")
 
 with tab_eq:
     st.markdown("**1. Fourier series**")

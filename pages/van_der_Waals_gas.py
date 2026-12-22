@@ -10,8 +10,9 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 from matplotlib.patches import Rectangle, Circle
-from lib.ui import (get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, fmt, off_msg, results_table, section,
-                    show, style_ax, synced_input, trap, C_HEAD, C_PANEL)
+from lib.ui import (
+    get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, fmt, off_msg, results_table, section, show, style_ax, synced_input, trap, C_HEAD, C_PANEL, add_download, read_param, rows_to_df, share_link_bar,
+)
 
 st.set_page_config(page_title="Van der Waals gas", layout="wide")
 
@@ -316,9 +317,13 @@ with section("Gas properties", "Input",
                  help="Literature van der Waals constants. Choose 'Custom' to type your own a and b.")
     g1, g2 = st.columns(2)
     with g1:
-        a_bar = synced_input("a (bar·L²/mol²)", "vdw_a", 0.0, 20.0, 3.640, 0.001, "%.3f", HELP_A)
+        _def_va = read_param("a", 3.640, float, 0.0, 20.0)
+        _def_vb = read_param("b", 0.04267, float, 0.0, 0.5)
+        _def_vT = read_param("T", 300.0, float, 0.0, 1000.0)
+        _def_vP = read_param("P", 40.0, float, 0.0, 500.0)
+        a_bar = synced_input("a (bar·L²/mol²)", "vdw_a", 0.0, 20.0, _def_va, 0.001, "%.3f", HELP_A)
     with g2:
-        b_L = synced_input("b (L/mol)", "vdw_b", 0.0, 0.5, 0.04267, 0.00001, "%.5f", HELP_B)
+        b_L = synced_input("b (L/mol)", "vdw_b", 0.0, 0.5, _def_vb, 0.00001, "%.5f", HELP_B)
 
 with section("State", "Input",
              "Set the amount of gas, its temperature and pressure, and the vapour quality used "
@@ -330,9 +335,10 @@ with section("State", "Input",
                                 help="Total moles. Total volume V = n × Vₘ. Pressure and "
                                      "molar volume do not depend on n.")
     with s2:
-        T_K = synced_input("Temperature T (K)", "vdw_T", 0.0, 1000.0, 300.0, 1.0, "%.1f", HELP_T)
+        T_K = synced_input("Temperature T (K)", "vdw_T", 0.0, 1000.0, _def_vT, 1.0, "%.1f", HELP_T)
     with s3:
-        P_bar = synced_input("Pressure P (bar)", "vdw_P", 0.0, 500.0, 40.0, 0.01, "%.2f", HELP_P)
+        P_bar = synced_input("Pressure P (bar)", "vdw_P", 0.0, 500.0, _def_vP, 0.01, "%.2f", HELP_P)
+        share_link_bar({"a": a_bar, "b": b_L, "T": T_K, "P": P_bar}, label="Share this Van der Waals scenario", key="vdw_share")
     q1, q2 = st.columns([2, 1])
     with q1:
         x_q = st.slider("Vapour quality x (used only inside the coexistence region)",
@@ -458,6 +464,7 @@ with section("Properties and roots", "Essential",
         ("Inversion temperature T_inv = 2a/(Rb) (K)", [fmt(T_inv, 2)], False),
     ]
     st.markdown(results_table(["Property", "Value"], state_rows), unsafe_allow_html=True)
+    add_download(df=rows_to_df(["Property", "Value"], state_rows), name="vdw_table_1", key_prefix="vdw_tbl_1")
     st.markdown("**All real roots of the cubic in Vₘ (only roots above b are physical)**")
     root_rows = []
     for i, v in enumerate(S["roots"]):
@@ -514,7 +521,7 @@ with _tab_0:
                          f"P–V at T = {T_K:.1f} K: real vs ideal")
                 ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="vdw_plot_1")
         else:
             off_msg("Real vs ideal P–V")
         if show_z:
@@ -533,7 +540,7 @@ with _tab_0:
                          "Compressibility factor against reduced pressure")
                 style_legend(ax, fontsize=8.5)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="vdw_plot_2")
         else:
             off_msg("Z vs reduced pressure")
 
@@ -576,7 +583,7 @@ with _tab_0:
                 ax.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor=p["border"],
                           loc="upper right")
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="vdw_plot_3")
         else:
             off_msg("Coexistence dome")
 
@@ -626,7 +633,7 @@ with _tab_0:
                          f"Isotherm at T = {T_K:.1f} K with Maxwell construction")
                 style_legend(ax, fontsize=8.5)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="vdw_plot_4")
             st.markdown(results_table(["Maxwell construction", "Value"], [
                 ("Saturation pressure Pₛₐₜ (bar)", [f"{Psat:.4f}"], True),
                 ("Liquid molar volume V_l (L/mol)", [f"{Vl:.4f}"], True),
@@ -665,7 +672,7 @@ with _tab_0:
                          f"Equal-area construction at Tᵣ = {Tm:g}")
                 style_legend(ax, fontsize=8.5)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="vdw_plot_5")
             st.markdown(results_table(["Quantity", "Value"], [
                 ("Saturation pressure P_r,sat", [f"{Pr_m:.4f}"], True),
                 ("Saturation pressure (bar)", [f"{Pr_m * Pc:.3f}"], True),
@@ -725,7 +732,7 @@ with _tab_0:
                 ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"],
                           loc="lower right")
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="vdw_plot_6")
             if not tp:
                 st.caption("No triple-point data are stored for this gas. Choose CO₂, N₂, O₂, H₂, "
                            "Ar, H₂O or NH₃ to see one.")
@@ -772,7 +779,7 @@ with _tab_0:
             axT.set_title("P_c against T꜀", fontsize=11, fontweight="bold", color=C_HEAD)
             axV.set_title("V_c against T꜀", fontsize=11, fontweight="bold", color=C_HEAD)
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_7")
 
         with st.container(border=True):
             fig, ax = plt.subplots(figsize=(10, 5.0), dpi=120)
@@ -788,7 +795,7 @@ with _tab_0:
                      "Reduced isochores (constant V_r) through the critical point")
             style_legend(ax, fontsize=8.5)
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_8")
 
         rows_e = [(nm_, [f"{t_:.2f}", f"{p_:.2f}", f"{v_:.4f}", f"{ti_:.1f}"], nm_ == sel_short)
                   for nm_, t_, p_, v_, ti_ in zip(names_e, Tcs_e, Pcs_e, Vcs_e, Tinv_e)]
@@ -843,7 +850,7 @@ with _tab_1:
                      "Pressure against volume during compression")
             axi.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_9")
         st.markdown(results_table(["Quantity", "Value"], [
             ("Piston molar volume Vₘ (L/mol)", [f"{Vp:.4f}"], True),
             ("Pressure on the piston P (bar)", [f"{Pp_bar:.4f}"], True),
@@ -891,7 +898,7 @@ with _tab_1:
             axb.set_title(f"Gas box (2D sketch), V_r = {Vr:.2f}", fontsize=12,
                           fontweight="bold", color=C_HEAD)
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_10")
         st.caption("A smaller V_r means a more crowded box, so molecules feel each other's repulsion "
                    "more often. The sketch is random for illustration only.")
 
@@ -924,7 +931,7 @@ with _tab_1:
             style_ax(ax, "Temperature T (K)", "μ_JT (K/bar)", "Joule–Thomson coefficient")
             ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_11")
         jt_rows, jt_names, jt_tinv, jt_colors = [], [], [], []
         for nm in PRESET_NAMES:
             a_g, b_g, _ = GASES[nm]
@@ -942,7 +949,7 @@ with _tab_1:
             style_ax(ax, "Gas", "Inversion temperature T_inv (K)", "Inversion temperatures of common gases")
             plt.setp(ax.get_xticklabels(), rotation=25, ha="right")
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_12")
         st.markdown(results_table(["Gas", "T_inv (K)", "μ_JT at 300 K (K/bar)",
                                    "T change for a 10 bar drop (K)"], jt_rows),
                     unsafe_allow_html=True)
@@ -972,7 +979,7 @@ with _tab_2:
                      f"Departure functions at Vₘ = {Vm:.4f} L/mol")
             ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_13")
         U_state = -a / Vm * BAR_L_TO_J
         H_state = (R * T_K * b / (Vm - b) - 2 * a / Vm) * BAR_L_TO_J
         st.markdown(results_table(["Quantity", "Value"], [
@@ -1004,7 +1011,7 @@ with _tab_2:
                      f"Heat-capacity difference at Vₘ = {Vm:.4f} L/mol")
             ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_14")
         den_s = 1.0 - 2 * a * (Vm - b) ** 2 / (R * T_K * Vm**3)
         st.markdown(results_table(["Quantity", "Value"], [
             ("(C_p − C_v)/R at the state", [f"{1 / den_s:.4f}" if den_s > 0 else "—"], True),
@@ -1051,7 +1058,7 @@ with _tab_2:
                          f"Isothermal change at T = {T_K:.0f} K")
                 ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="vdw_plot_15")
             st.markdown(results_table(["Quantity", "Value"], [
                 ("Work done by the gas, van der Waals (J/mol)", [f"{W_by:.2f}"], True),
                 ("Work done by the gas, ideal gas (J/mol)", [f"{W_id:.2f}"], False),
@@ -1098,7 +1105,7 @@ with _tab_2:
                          "Isotherm and adiabat from the same starting state")
                 ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="vdw_plot_16")
             st.markdown(results_table(["Quantity", "Isothermal", "Adiabatic"], [
                 ("Final temperature (K)", [f"{T_K:.2f}", f"{T_final_ad:.2f}"], True),
                 ("Work done by the gas (J/mol)", [f"{W_iso:.2f}", f"{W_ad:.2f}"], True),
@@ -1154,7 +1161,7 @@ with _tab_2:
                          f"Carnot cycle, T_h = {T_K:.0f} K, T꜀ = {Tcold:.0f} K")
                 ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="vdw_plot_17")
             st.markdown(results_table(["Quantity", "Value"], [
                 ("Net work per cycle W_net (J/mol)", [f"{W_net_c:.2f}"], True),
                 ("Heat absorbed at T_h, Q_h (J/mol)", [f"{Qh_c:.2f}"], False),
@@ -1213,7 +1220,7 @@ with _tab_2:
                          f"Otto cycle, r = {r_c:.1f}, T₃/T₂ = {ratio_T:.2f}")
                 ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="vdw_plot_18")
             st.markdown(results_table(["Quantity", "Value"], [
                 ("Temperatures T₁, T₂, T₃, T₄ (K)",
                  [f"{T_K:.1f}, {T2o:.1f}, {T3o:.1f}, {T4o:.1f}"], False),
@@ -1255,7 +1262,7 @@ with _tab_3:
             style_ax(axk, "Molar volume Vₘ (L/mol)", "κ_T (1/bar, log scale)",
                      "Isothermal compressibility in the stable region")
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_19")
         sp_roots = np.roots([4.0 * Tr, -9.0, 6.0, -1.0]) if Tr > 0 else np.array([])
         sp_vals = sorted(z.real * Vc for z in sp_roots
                          if abs(z.imag) < 1e-7 and z.real > 1.0 / 3.0 + 1e-9)
@@ -1299,7 +1306,7 @@ with _tab_3:
                 style_ax(ax, "1 − Tᵣ", "Quantity (reduced)", "Critical scaling on a log–log plot")
                 style_legend(ax, fontsize=8.5)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="vdw_plot_20")
             st.markdown(results_table(["Exponent", "Fitted slope", "Mean-field value"], [
                 ("β (density difference)", [f"{s_b:.3f}"], True),
                 ("δ_s (saturation pressure)", [f"{s_d:.3f}"], True),
@@ -1336,7 +1343,7 @@ with _tab_3:
             axr.set_ylim(0, 2.6)
             axd.legend(fontsize=7.5, frameon=True, facecolor="white", edgecolor=p["border"])
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_21")
         rows17 = []
         for nm in PRESET_NAMES:
             a_g, b_g, _ = GASES[nm]
@@ -1385,7 +1392,7 @@ with _tab_3:
             axt.plot(xs_m, Tc_mix_arr, color=C_GREEN, lw=2.2)
             axt.plot(xA, Tc_mix, "o", color=C_CRIT, ms=8)
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_22")
         st.markdown(results_table(["Quantity", "Gas A", "Gas B", "Mixture"], [
             ("Mole fraction", [f"{x1m:.2f}", f"{x2m:.2f}", "1.00"], False),
             ("a (bar·L²/mol²)", [f"{a1m:.4f}", f"{a2m:.4f}", f"{a_mix:.4f}"], True),
@@ -1425,7 +1432,7 @@ with _tab_3:
             style_ax(ax, "Pressure P (bar)", "Compressibility Z", f"Z against P at T = {T_K:.0f} K")
             ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_23")
         st.markdown(results_table(["Model", "Z at the current state"], [
             ("Van der Waals", [f"{eos_Z('vdW', P_bar, T_K, a, b, omega):.4f}"], True),
             ("Redlich–Kwong", [f"{eos_Z('RK', P_bar, T_K, a, b, omega):.4f}"], False),
@@ -1480,7 +1487,7 @@ with _tab_3:
                      "Measured points against the model isotherm")
             ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_24")
 
     # ---- 21 -----------------------------------------------------------
     with section("21. Virial expansion", "Advanced",
@@ -1520,7 +1527,7 @@ with _tab_3:
                      f"Z against 1/V_m at T = {T_K:.0f} K")
             axZ.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
             fig.tight_layout()
-            show(fig)
+            show(fig, download_name="vdw_plot_25")
         st.markdown(results_table(["Quantity", "Value"], [
             ("Second virial coefficient B at T (cm³/mol)", [f"{B_state * 1000:.3f}"], True),
             ("Boyle temperature T_B (K), where B = 0", [f"{T_boyle:.2f}"], True),

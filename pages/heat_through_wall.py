@@ -7,8 +7,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 import streamlit as st
 from matplotlib.patches import Rectangle
-from lib.ui import (get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, fmt, off_msg, results_table, section,
-                    show, style_ax, synced_input, trap, C_HEAD, C_PANEL)
+from lib.ui import (
+    get_palette, page_header, render_footer, style_legend, theme_toggle, apply_css, check_mark, fmt, off_msg, results_table, section, show, style_ax, synced_input, trap, C_HEAD, C_PANEL, add_download, read_param, rows_to_df, share_link_bar,
+)
 
 st.set_page_config(page_title="Heat conduction through a wall", layout="wide")
 
@@ -136,18 +137,23 @@ with section("Wall", "Input",
              "the wall.", expanded=True):
     c1, c2 = st.columns(2)
     with c1:
+        _def_h_k = read_param("k", 0.80, float, 0.01, 400.0)
+        _def_h_L = read_param("L", 0.20, float, 0.01, 2.0)
+        _def_h_A = read_param("A", 10.0, float, 0.1, 100.0)
+        _def_h_th = read_param("th", 25.0, float, -50.0, 300.0)
+        _def_h_tc = read_param("tc", 20.0, float, -50.0, 300.0)
         material = st.selectbox("Material preset", list(MATERIALS), key="h_mat",
                                 help="Common building materials with their typical "
                                      "conductivity. 'Custom' uses the k box.")
     with c2:
-        k_custom = synced_input("Conductivity k (W/m·K)", "h_k", 0.01, 400.0, 0.80,
+        k_custom = synced_input("Conductivity k (W/m·K)", "h_k", 0.01, 400.0, _def_h_k,
                                 0.01, "%.2f", HELP_K)
     c3, c4 = st.columns(2)
     with c3:
-        L = synced_input("Thickness L (m)", "h_L", 0.01, 2.0, 0.20, 0.005, "%.3f",
+        L = synced_input("Thickness L (m)", "h_L", 0.01, 2.0, _def_h_L, 0.005, "%.3f",
                          HELP_L)
     with c4:
-        A = synced_input("Wall area A (m²)", "h_A", 0.1, 100.0, 10.0, 0.1, "%.2f",
+        A = synced_input("Wall area A (m²)", "h_A", 0.1, 100.0, _def_h_A, 0.1, "%.2f",
                          HELP_A)
 
 with section("Face temperatures", "Input",
@@ -155,10 +161,10 @@ with section("Face temperatures", "Input",
              expanded=True):
     t1, t2 = st.columns(2)
     with t1:
-        T_hot = synced_input("Hot face temperature (°C)", "h_th", -50.0, 300.0, 25.0,
+        T_hot = synced_input("Hot face temperature (°C)", "h_th", -50.0, 300.0, _def_h_th,
                              0.5, "%.1f", HELP_TH)
     with t2:
-        T_cold = synced_input("Cold face temperature (°C)", "h_tc", -50.0, 300.0, 20.0,
+        T_cold = synced_input("Cold face temperature (°C)", "h_tc", -50.0, 300.0, _def_h_tc,
                               0.5, "%.1f", HELP_TC)
 
 with section("Plot settings", "Input",
@@ -187,7 +193,8 @@ with section("Wall diagram (live preview)", "Essential",
             fig_prev, ax_prev = plt.subplots(figsize=(9.5, 3.6), dpi=120)
             draw_wall(ax_prev, L, T_hot, T_cold, q)
             fig_prev.tight_layout()
-            show(fig_prev)
+            show(fig_prev, download_name="heat_wall_diagram")
+            share_link_bar({"k": k, "L": L, "A": A, "th": T_hot, "tc": T_cold}, label="Share this wall scenario", key="h_share")
     else:
         off_msg("Wall diagram")
 
@@ -254,7 +261,7 @@ with _tab_0:
                 fig, ax = plt.subplots(figsize=(9, 4.2), dpi=120)
                 draw_profile(ax, L, T_hot, T_cold)
                 fig.tight_layout()
-                show(fig)
+                show(fig, download_name="heat_temperature_profile")
             st.caption("A steeper line (thinner wall, bigger ΔT or poorer conductor) means "
                        "more heat flow. The slope is −q/(kA).")
         else:
@@ -278,6 +285,7 @@ with _tab_1:
                 ("Area A (m²)", [f"{A:g}"], False),
             ]
             st.markdown(results_table(["Quantity", "Value"], rows), unsafe_allow_html=True)
+            add_download(df=rows_to_df(["Quantity", "Value"], rows), name="heat_table_1", key_prefix="heat_tbl_1")
             st.caption("Valid for steady state, a flat wall, constant k, and no heat "
                        "generated inside the wall.")
         else:

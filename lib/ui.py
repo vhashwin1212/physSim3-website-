@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import re
 from urllib.parse import urlencode
 
 import numpy as np
@@ -530,8 +531,10 @@ def style_ax(ax, xlabel: str, ylabel: str, title: str | None = None, title_size:
     ax.set_axisbelow(True)
 
 
-def show(fig) -> None:
-    """Render a matplotlib figure responsively and close it cleanly."""
+def show(fig, download_name: str | None = None, dpi: int = 200) -> None:
+    """Render a matplotlib figure responsively, optionally add PNG download, and close it."""
+    if download_name:
+        add_download(fig=fig, name=download_name, key_prefix=download_name, dpi=dpi)
     st.pyplot(fig, width="stretch")
     plt.close(fig)
 
@@ -732,3 +735,15 @@ def add_download(
             mime="text/csv",
             key=f"dl_csv_{prefix}",
         )
+
+
+def rows_to_df(headers, rows):
+    """Convert results_table(headers, rows) inputs into a clean pandas DataFrame (HTML stripped)."""
+    import pandas as pd
+    _tag_re = re.compile(r"<[^>]+>")
+    clean = lambda s: _tag_re.sub("", str(s)).replace("&nbsp;", " ").strip()
+    recs = []
+    for label, cells, _ in rows:
+        vals = [clean(label)] + [clean(c) for c in cells]
+        recs.append({clean(h): vals[i] if i < len(vals) else "" for i, h in enumerate(headers)})
+    return pd.DataFrame(recs)
