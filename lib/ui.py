@@ -88,12 +88,18 @@ def get_palette() -> dict[str, str]:
 
 
 def theme_toggle(key: str = "physsim_theme_toggle") -> str:
-    """Render a high-visibility dark/light mode switcher button."""
+    """Render an accessible Liquid Glass light/dark switch."""
     current = get_theme()
-    st.markdown("<div style='height:0.35rem'></div>", unsafe_allow_html=True)
-    label = "☀️ Light mode" if current == "dark" else "🌙 Dark mode"
-    if st.button(label, key=key, use_container_width=True, help="Switch between Dark and Light themes."):
-        st.session_state["physsim_theme"] = "light" if current == "dark" else "dark"
+    st.markdown("<div class='ps-theme-control-label'>◐ Appearance</div>", unsafe_allow_html=True)
+    selected_light = st.toggle(
+        "Light mode",
+        value=(current == "light"),
+        key=key,
+        help="Switch between the dark and light PhysSim themes.",
+    )
+    selected = "light" if selected_light else "dark"
+    if selected != current:
+        st.session_state["physsim_theme"] = selected
         st.rerun()
     return get_theme()
 
@@ -728,6 +734,134 @@ def _build_css(p: dict[str, str]) -> str:
             transition: none !important;
         }}
     }}
+
+    /* Liquid Glass appearance switch */
+    .ps-theme-control-label {{
+        color: {p['muted']};
+        font: 600 0.68rem/1.2 "JetBrains Mono", monospace;
+        letter-spacing: .10em;
+        text-transform: uppercase;
+        margin: 0 0 .3rem .1rem;
+    }}
+    [data-testid="stToggle"] [role="switch"] {{
+        border: 1px solid rgba(148,163,184,.42) !important;
+        background: rgba(100,116,139,.20) !important;
+        box-shadow: inset 0 1px 2px rgba(255,255,255,.16), 0 3px 12px rgba(0,0,0,.12) !important;
+        -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+        backdrop-filter: blur(14px) saturate(140%) !important;
+        transition: background .22s ease, box-shadow .22s ease !important;
+    }}
+    [data-testid="stToggle"] [role="switch"][aria-checked="true"] {{
+        background: linear-gradient(135deg, {p['primary_soft']}, rgba(255,255,255,.16)) !important;
+        border-color: {p['primary']} !important;
+        box-shadow: inset 0 1px 2px rgba(255,255,255,.28), 0 0 14px {p['primary_soft']} !important;
+    }}
+    [data-testid="stToggle"] [role="switch"] > div {{
+        background: linear-gradient(145deg, rgba(255,255,255,.98), rgba(203,213,225,.76)) !important;
+        box-shadow: 0 1px 4px rgba(0,0,0,.24), inset 0 1px 1px rgba(255,255,255,.8) !important;
+    }}
+
+    /* Pixel-style slider: square thumb, stepped track and palette glow */
+    [data-testid="stSlider"] [role="slider"] {{
+        border-radius: 2px !important;
+        border: 2px solid {p['surface']} !important;
+        background: {p['primary']} !important;
+        box-shadow: 0 0 0 1px {p['primary']}, 0 0 9px {p['primary_soft']} !important;
+        width: 15px !important;
+        height: 15px !important;
+    }}
+    [data-testid="stSlider"] [data-baseweb="slider"] > div > div {{
+        border-radius: 2px !important;
+    }}
+    [data-testid="stSlider"] [data-baseweb="slider"] > div > div:first-child {{
+        background: repeating-linear-gradient(90deg, {p['primary']} 0 5px, transparent 5px 7px) !important;
+    }}
+    [data-testid="stSlider"] [role="slider"]:focus {{
+        box-shadow: 0 0 0 3px {p['primary_soft']}, 0 0 12px {p['primary']} !important;
+    }}
+
+    /* Pixel reveal when Streamlit section tabs change */
+    [data-baseweb="tab"][aria-selected="true"]::after {{
+        background-image:
+            linear-gradient(rgba(255,255,255,.16) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255,255,255,.16) 1px, transparent 1px) !important;
+        background-size: 5px 5px !important;
+        animation: ps-pixel-switch-reveal 420ms steps(9, end) both !important;
+    }}
+    [data-testid="stTabContent"] {{
+        animation: ps-section-pixel-in 360ms steps(8, end) both;
+    }}
+    @keyframes ps-section-pixel-in {{
+        0% {{ opacity: .25; clip-path: inset(0 0 88% 0); filter: saturate(.55); }}
+        35% {{ opacity: .65; clip-path: inset(0 0 48% 0); }}
+        70% {{ opacity: .9; clip-path: inset(0 0 12% 0); }}
+        100% {{ opacity: 1; clip-path: inset(0 0 0 0); filter: saturate(1); }}
+    }}
+
+    /* Page-specific simulation logo and contour-style glow reveal */
+    .ps-page-mark-row {{
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }}
+    .ps-page-heading {{ min-width: 0; flex: 1; }}
+    .ps-sim-mark {{
+        flex: 0 0 58px;
+        width: 58px;
+        height: 58px;
+        display: grid;
+        place-items: center;
+        border-radius: 15px;
+        background: linear-gradient(145deg, rgba(255,255,255,.10), {p['primary_soft']});
+        border: 1px solid rgba(148,163,184,.26);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.20), 0 0 18px {p['primary_soft']};
+        overflow: visible;
+    }}
+    .ps-sim-mark svg {{ width: 46px; height: 46px; overflow: visible; }}
+    .ps-logo-trace {{
+        fill: none;
+        stroke: {p['primary']};
+        stroke-width: 2.3;
+        stroke-linecap: square;
+        stroke-linejoin: round;
+        stroke-dasharray: 180;
+        stroke-dashoffset: 180;
+        filter: drop-shadow(0 0 3px {p['primary']});
+        animation: ps-logo-draw 1.45s ease-out forwards, ps-logo-glow 2.8s ease-in-out 1.45s infinite alternate;
+    }}
+    .ps-logo-trace-b {{
+        stroke: {p['accent_warm']};
+        stroke-width: 1.6;
+        animation-delay: .18s, 1.63s;
+    }}
+    .ps-logo-core {{
+        opacity: 0;
+        filter: drop-shadow(0 0 5px {p['accent_warm']});
+        animation: ps-logo-core-in .55s ease-out .95s forwards;
+    }}
+    @keyframes ps-logo-draw {{
+        to {{ stroke-dashoffset: 0; }}
+    }}
+    @keyframes ps-logo-glow {{
+        from {{ opacity: .78; filter: drop-shadow(0 0 2px {p['primary']}); }}
+        to {{ opacity: 1; filter: drop-shadow(0 0 7px {p['primary']}); }}
+    }}
+    @keyframes ps-logo-core-in {{
+        to {{ opacity: 1; }}
+    }}
+    @media (max-width: 640px) {{
+        .ps-page-mark-row {{ align-items: flex-start; gap: 10px; }}
+        .ps-sim-mark {{ flex-basis: 46px; width: 46px; height: 46px; }}
+        .ps-sim-mark svg {{ width: 38px; height: 38px; }}
+    }}
+    @media (prefers-reduced-motion: reduce) {{
+        [data-testid="stTabContent"], [data-baseweb="tab"][aria-selected="true"]::after,
+        .ps-logo-trace, .ps-logo-core {{
+            animation: none !important;
+            stroke-dashoffset: 0 !important;
+            opacity: 1 !important;
+        }}
+    }}
 </style>
     """
 
@@ -743,13 +877,43 @@ def apply_css(extra: str = "") -> None:
         st.markdown(compact, unsafe_allow_html=True)
 
 
+def _simulation_mark(title: str, p: dict[str, str]) -> str:
+    """Return a page-specific SVG mark with a restrained glowing contour reveal."""
+    name = title.lower()
+    marks = [
+        (("van der waals", "real gas"), "M7 25 C10 7 18 7 22 25 S34 43 39 25 S50 7 57 25", "M32 8 L32 42 M18 25 L46 25"),
+        (("wave", "string", "sound"), "M5 25 C12 5 18 5 25 25 S38 45 45 25 S58 5 63 25", "M5 25 H63"),
+        (("nuclear",), "M32 7 C47 7 57 17 57 32 S47 57 32 57 S7 47 7 32 S17 7 32 7", "M14 14 L50 50 M50 14 L14 50"),
+        (("fourier",), "M5 32 C10 32 10 10 16 10 S22 54 28 54 S34 10 40 10 S46 54 52 54 S58 32 63 32", "M5 32 H63"),
+        (("collision",), "M8 32 H26 M38 32 H56", "M25 23 L34 32 L25 41 M39 23 L30 32 L39 41"),
+        (("projectile",), "M7 48 Q32 -2 57 48", "M7 48 H57"),
+        (("pendulum",), "M32 8 L52 45", "M32 8 A37 37 0 0 0 5 45 M52 45 A37 37 0 0 0 32 8"),
+        (("heat", "wall"), "M10 10 V54 M22 10 V54 M34 10 V54 M46 10 V54", "M5 32 H57"),
+        (("double-slit", "optics"), "M7 32 Q19 8 32 32 T57 32", "M19 8 V56 M45 8 V56"),
+    ]
+    path_a, path_b = marks[0][1], marks[0][2]
+    for keys, first, second in marks:
+        if any(key in name for key in keys):
+            path_a, path_b = first, second
+            break
+    return (
+        f"<div class='ps-sim-mark' aria-hidden='true'>"
+        f"<svg viewBox='0 0 64 64' role='presentation' xmlns='http://www.w3.org/2000/svg'>"
+        f"<circle cx='32' cy='32' r='29' fill='{p['primary_soft']}' stroke='{p['primary']}' stroke-opacity='.38'/>"
+        f"<path class='ps-logo-trace ps-logo-trace-a' d='{path_a}'/>"
+        f"<path class='ps-logo-trace ps-logo-trace-b' d='{path_b}'/>"
+        f"<circle class='ps-logo-core' cx='32' cy='32' r='3.2' fill='{p['accent_warm']}'/>"
+        f"</svg></div>"
+    )
+
+
 def page_header(
     title: str,
     purpose: str,
     topic: str | None = None,
     difficulty: str | None = None,
 ) -> None:
-    """Render a clean, consistent page header with title, one-line purpose, and tags."""
+    """Render a simulation-specific glowing logo and a consistent page header."""
     tags = ""
     if topic:
         tags += badge_html(topic, "Core") + " "
@@ -761,10 +925,11 @@ def page_header(
         }
         tags += badge_html(difficulty, level_map.get(difficulty, "Input"))
     tag_block = f"<div style='margin-bottom:0.45rem;'>{tags}</div>" if tags else ""
+    mark = _simulation_mark(title, get_palette())
     st.markdown(
-        f"<div class='ps-page-head'>{tag_block}"
+        f"<div class='ps-page-head'><div class='ps-page-mark-row'>{mark}<div class='ps-page-heading'>{tag_block}"
         f"<h1 class='ps-page-title'>{title}</h1>"
-        f"<p class='ps-page-sub'>{purpose}</p></div>",
+        f"<p class='ps-page-sub'>{purpose}</p></div></div></div>",
         unsafe_allow_html=True,
     )
 
