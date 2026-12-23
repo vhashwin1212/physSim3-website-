@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import streamlit as st
+import streamlit.components.v1 as components
 from lib.ui import apply_css, badge_html, get_palette, render_footer, theme_toggle
 
 st.set_page_config(
@@ -299,6 +300,75 @@ HOME_CSS = f"""
 """
 apply_css(HOME_CSS)
 
+# ---------------------------------------------------------------------------
+# Liquid Glass navigation (isolated WebGL2 component; Streamlit remains native)
+# ---------------------------------------------------------------------------
+LIQUID_GLASS_NAV = """
+<div id="ps-glass-stage" style="position:relative;width:100%;height:76px;overflow:hidden;border-radius:18px;">
+  <canvas id="ps-glass-source" aria-hidden="true"
+    style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+  <nav id="ps-glass-nav" aria-label="PhysSim quick navigation"
+    style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+           width:min(510px,94%);height:54px;display:flex;align-items:center;
+           justify-content:space-around;padding:0 8px;box-sizing:border-box;">
+    <button type="button" aria-current="page">⌂ Home</button>
+    <button type="button">Van der Waals</button>
+    <button type="button">Waves</button>
+    <button type="button">Catalog</button>
+  </nav>
+</div>
+<style>
+  html,body{margin:0;background:transparent;overflow:hidden}
+  #ps-glass-nav button{
+    appearance:none;border:0;background:transparent;color:#e2e8f0;
+    font:600 12px Inter,system-ui,sans-serif;white-space:nowrap;
+    padding:10px 11px;border-radius:999px;cursor:pointer;
+  }
+  #ps-glass-nav button[aria-current="page"]{color:#fff}
+  @media(max-width:480px){#ps-glass-nav button{font-size:10px;padding:9px 6px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/liquid-glass-gl@1.0.0/dist/liquid-glass.umd.min.js"></script>
+<script>
+(function(){
+  const canvas=document.getElementById('ps-glass-source');
+  const ctx=canvas.getContext('2d');
+  function paint(){
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    const w=canvas.clientWidth||600,h=canvas.clientHeight||76;
+    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const g=ctx.createLinearGradient(0,0,w,h);
+    g.addColorStop(0,'#0b1120');g.addColorStop(.48,'#12314a');g.addColorStop(1,'#172554');
+    ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+    const glow=ctx.createRadialGradient(w*.5,h*.5,4,w*.5,h*.5,w*.55);
+    glow.addColorStop(0,'rgba(56,189,248,.28)');glow.addColorStop(1,'rgba(56,189,248,0)');
+    ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+    for(let i=0;i<7;i++){
+      ctx.beginPath();ctx.strokeStyle='rgba(148,210,240,.10)';ctx.lineWidth=1;
+      ctx.arc(w*(.12+i*.13),h*.5,18+i*5,0,Math.PI*2);ctx.stroke();
+    }
+  }
+  paint();window.addEventListener('resize',paint);
+  const nav=document.getElementById('ps-glass-nav');
+  function boot(){
+    if(!window.createLiquidGlass)return;
+    const routes=['/','/van_der_Waals_gas','/waves','/#catalog'];
+    const glass=window.createLiquidGlass(nav,{
+      source:canvas,transparent:true,syncRect:true,textLabels:true,
+      hoverSlide:true,mode:'dark',accent:[.22,.74,.97],
+      onSelect(index){if(routes[index])window.top.location.href=routes[index];}
+    });
+    nav.style.aspectRatio=glass.dimensions.width+'/'+glass.dimensions.height;
+    document.fonts&&document.fonts.ready.then(()=>glass.refreshAtlas());
+  }
+  if(window.createLiquidGlass)boot();
+  else window.addEventListener('load',boot,{once:true});
+})();
+</script>
+"""
+
+components.html(LIQUID_GLASS_NAV, height=84, scrolling=False)
+
 with top_l:
     st.markdown(
         f'<div class="ps-brand-row">{MONOGRAM_SVG}<h1 class="ps-brand-name">PhysSim</h1></div>'
@@ -377,7 +447,7 @@ with hero_r:
 # ---------------------------------------------------------------------------
 # Simulation Catalog Grid (2 x 3 with mini-plot thumbnails)
 # ---------------------------------------------------------------------------
-st.markdown('<div class="ps-section-label">Simulation Catalog</div>', unsafe_allow_html=True)
+st.markdown('<div id="catalog" class="ps-section-label">Simulation Catalog</div>', unsafe_allow_html=True)
 
 topics = ["All", "Signals", "Nuclear", "Mechanics", "Heat"]
 selected_topic = st.radio(
