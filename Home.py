@@ -353,10 +353,18 @@ LIQUID_GLASS_NAV = """
   function boot(){
     if(!window.createLiquidGlass)return;
     const routes=['/','/van_der_Waals_gas','/waves','/#catalog'];
+    // Keep navigation independent of the library's gesture/selection callback.
+    // The glass effect may manage pointer gestures internally, so attach a
+    // capture-phase click handler to the actual buttons as a reliable fallback.
+    nav.querySelectorAll('button').forEach((button,index)=>{
+      button.addEventListener('click',()=>{
+        const route=routes[index];
+        if(route) window.top.location.assign(route);
+      },true);
+    });
     const glass=window.createLiquidGlass(nav,{
       source:canvas,transparent:true,syncRect:true,textLabels:true,
-      hoverSlide:true,mode:'dark',accent:[.22,.74,.97],
-      onSelect(index){if(routes[index])window.top.location.href=routes[index];}
+      hoverSlide:true,mode:'dark',accent:[.22,.74,.97]
     });
     nav.style.aspectRatio=glass.dimensions.width+'/'+glass.dimensions.height;
     document.fonts&&document.fonts.ready.then(()=>glass.refreshAtlas());
