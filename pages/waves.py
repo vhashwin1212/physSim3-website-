@@ -594,39 +594,39 @@ with in_col:
         v_src = synced_input("Source speed v_s (m/s)", "w_vs", 0.0, 700.0, _qp_vs, 1.0, "%.1f", HELP_VS)
         v_obs = synced_input("Observer speed v_o (m/s)", "w_vo", 0.0, 300.0, _qp_vo, 1.0, "%.1f", HELP_VO)
 
-    with section("Standing modes", "Input",
-                 "Mode number n, the boundary condition that sets the standing-wave frequencies, and "
-                 "the damping. The preview updates as you change them.", expanded=True):
-        cm_l, cm_r = st.columns([1.05, 1.35], gap="large")
-        with cm_l:
-            n_mode = int(synced_input("Standing mode n", "w_n", 1, 10, _qp_n, 1, "%.0f", HELP_N))
-            if is_long:
-                bc = st.radio("Boundary condition", SOUND_BCS, horizontal=True, key="w_bc_snd", help=HELP_BC)
-            else:
-                bc = st.radio("Boundary condition", STRING_BCS, horizontal=True, key="w_bc_str", help=HELP_BC)
-            b_damp = synced_input("Amplitude damping b (1/s)", "w_damp", 0.0, 5.0, _qp_b, 0.01, "%.2f", HELP_DAMP)
-        with cm_r:
-            _kn = mode_k(n_mode, L, bc)
-            _cs = cos_shape(bc)
-            nodes_m, antis_m = shape_points(_kn, L, _cs)
-            xm = np.linspace(0.0, L, 400)
-            with st.container(border=True):
-                fig_m, ax_m = plt.subplots(figsize=(5.8, 3.0), dpi=105)
-                ax_m.plot(xm, shape_fn(xm, _kn, _cs), color=C_WAVE, lw=2.4)
-                ax_m.axhline(0, color=p["border"], lw=1.0)
-                ax_m.plot(nodes_m, np.zeros_like(nodes_m), "o", color=C_NODE, ms=6, label="Displacement nodes (N)")
-                ax_m.plot(antis_m, shape_fn(antis_m, _kn, _cs), "^", color=C_AN, ms=7,
-                          label="Displacement antinodes (AN)")
-                ax_m.set_ylim(-1.5, 1.5)
-                ax_m.set_title(f"Mode n = {n_mode}: {bc}", fontsize=10, fontweight="bold")
-                style_ax(ax_m, "Position x (m)", "Shape")
-                style_legend(ax_m, loc="upper right", fontsize=8)
-                fig_m.tight_layout()
-                show(fig_m, download_name="waves_mode_preview")
-            st.caption(f"{len(nodes_m)} displacement nodes and {len(antis_m)} antinodes in 0 ≤ x ≤ L. "
-                       + ("Left end " + ("closed" if bc in (SND_CC, SND_CO) else "open")
-                          + ", right end " + ("closed" if bc == SND_CC else "open") + "."
-                          if is_long else "Fixed at x = 0, " + ("free" if bc == STR_FR else "fixed") + " at x = L."))
+with section("Standing modes", "Input",
+             "Mode number n, the boundary condition that sets the standing-wave frequencies, and "
+             "the damping. The preview updates as you change them.", expanded=True):
+    cm_l, cm_r = st.columns([1.0, 1.5], gap="large")
+    with cm_l:
+        n_mode = int(synced_input("Standing mode n", "w_n", 1, 10, _qp_n, 1, "%.0f", HELP_N))
+        if is_long:
+            bc = st.radio("Boundary condition", SOUND_BCS, horizontal=True, key="w_bc_snd", help=HELP_BC)
+        else:
+            bc = st.radio("Boundary condition", STRING_BCS, horizontal=True, key="w_bc_str", help=HELP_BC)
+        b_damp = synced_input("Amplitude damping b (1/s)", "w_damp", 0.0, 5.0, _qp_b, 0.01, "%.2f", HELP_DAMP)
+    with cm_r:
+        _kn = mode_k(n_mode, L, bc)
+        _cs = cos_shape(bc)
+        nodes_m, antis_m = shape_points(_kn, L, _cs)
+        xm = np.linspace(0.0, L, 400)
+        with st.container(border=True):
+            fig_m, ax_m = plt.subplots(figsize=(7.6, 3.2), dpi=110)
+            ax_m.plot(xm, shape_fn(xm, _kn, _cs), color=C_WAVE, lw=2.4)
+            ax_m.axhline(0, color=p["border"], lw=1.0)
+            ax_m.plot(nodes_m, np.zeros_like(nodes_m), "o", color=C_NODE, ms=6, label="Displacement nodes (N)")
+            ax_m.plot(antis_m, shape_fn(antis_m, _kn, _cs), "^", color=C_AN, ms=7,
+                      label="Displacement antinodes (AN)")
+            ax_m.set_ylim(-1.5, 1.5)
+            ax_m.set_title(f"Mode n = {n_mode}: {bc}", fontsize=10, fontweight="bold")
+            style_ax(ax_m, "Position x (m)", "Shape")
+            style_legend(ax_m, loc="upper right", fontsize=8)
+            fig_m.tight_layout()
+            show(fig_m, download_name="waves_mode_preview")
+        st.caption(f"{len(nodes_m)} displacement nodes and {len(antis_m)} antinodes in 0 ≤ x ≤ L. "
+                   + ("Left end " + ("closed" if bc in (SND_CC, SND_CO) else "open")
+                      + ", right end " + ("closed" if bc == SND_CC else "open") + "."
+                      if is_long else "Fixed at x = 0, " + ("free" if bc == STR_FR else "fixed") + " at x = L."))
 
 with section("Plot settings", "Input",
              "Choose which plots are drawn, then press Apply plot settings.", expanded=True):
