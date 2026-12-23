@@ -765,8 +765,8 @@ def _build_css(p: dict[str, str]) -> str:
     [data-testid="stSlider"] [role="slider"] {{
         border-radius: 2px !important;
         border: 2px solid {p['surface']} !important;
-        background: {p['primary']} !important;
-        box-shadow: 0 0 0 1px {p['primary']}, 0 0 9px {p['primary_soft']} !important;
+        background: linear-gradient(135deg, {p['primary']} 0 72%, {p['accent_warm']} 72% 100%) !important;
+        box-shadow: 0 0 0 1px {p['primary']}, 0 0 9px {p['primary_soft']}, 0 0 5px {p['accent_warm']} !important;
         width: 15px !important;
         height: 15px !important;
     }}
@@ -774,7 +774,7 @@ def _build_css(p: dict[str, str]) -> str:
         border-radius: 2px !important;
     }}
     [data-testid="stSlider"] [data-baseweb="slider"] > div > div:first-child {{
-        background: repeating-linear-gradient(90deg, {p['primary']} 0 5px, transparent 5px 7px) !important;
+        background: repeating-linear-gradient(90deg, {p['primary']} 0 5px, transparent 5px 7px, {p['accent_warm']} 7px 9px, transparent 9px 11px) !important;
     }}
     [data-testid="stSlider"] [role="slider"]:focus {{
         box-shadow: 0 0 0 3px {p['primary_soft']}, 0 0 12px {p['primary']} !important;
