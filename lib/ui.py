@@ -806,18 +806,29 @@ def _build_css(p: dict[str, str]) -> str:
     }}
     .ps-page-heading {{ min-width: 0; flex: 1; }}
     .ps-sim-mark {{
-        flex: 0 0 58px;
-        width: 58px;
-        height: 58px;
+        flex: 0 0 66px;
+        width: 66px;
+        height: 66px;
         display: grid;
         place-items: center;
-        border-radius: 15px;
-        background: linear-gradient(145deg, rgba(255,255,255,.10), {p['primary_soft']});
-        border: 1px solid rgba(148,163,184,.26);
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.20), 0 0 18px {p['primary_soft']};
+        border-radius: 16px;
+        background: linear-gradient(145deg, rgba(255,255,255,.20), {p['primary_soft']});
+        border: 1px solid rgba(148,163,184,.48);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 0 24px {p['primary_soft']};
         overflow: visible;
     }}
-    .ps-sim-mark svg {{ width: 46px; height: 46px; overflow: visible; }}
+    .ps-sim-mark svg {{ display:block; width: 56px; height: 56px; overflow: visible; }}
+    .ps-sim-mark svg path {{
+        fill: none !important;
+        stroke-width: 3 !important;
+        stroke-linecap: square !important;
+        stroke-linejoin: round !important;
+        stroke-dasharray: 240 !important;
+        stroke-dashoffset: 240;
+        animation: ps-logo-draw 1.25s ease-out forwards, ps-logo-glow 2s ease-in-out 1.25s infinite alternate !important;
+    }}
+    .ps-sim-mark svg path:first-of-type {{ stroke: {p['primary']} !important; }}
+    .ps-sim-mark svg path:last-of-type {{ stroke: {p['accent_warm']} !important; animation-delay: .15s, 1.4s !important; }}
     .ps-logo-trace {{
         fill: none;
         stroke: {p['primary']};
