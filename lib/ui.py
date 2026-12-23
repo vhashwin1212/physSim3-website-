@@ -777,22 +777,25 @@ def _build_css(p: dict[str, str]) -> str:
         box-shadow: 0 0 0 4px {p['primary_soft']}, 0 0 14px {p['primary']} !important;
     }}
 
-    /* Pixel reveal when Streamlit section tabs change */
-    [data-baseweb="tab"][aria-selected="true"]::after {{
-        background-image:
-            linear-gradient(rgba(255,255,255,.16) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255,255,255,.16) 1px, transparent 1px) !important;
-        background-size: 5px 5px !important;
-        animation: ps-pixel-switch-reveal 420ms steps(9, end) both !important;
+    /* Pixelated page transition for Streamlit multipage navigation (supported browsers) */
+    @view-transition {{
+        navigation: auto;
     }}
-    [data-testid="stTabContent"] {{
-        animation: ps-section-pixel-in 360ms steps(8, end) both;
+    ::view-transition-old(root) {{
+        animation: ps-page-pixel-out 160ms steps(5, end) both;
     }}
-    @keyframes ps-section-pixel-in {{
-        0% {{ opacity: .25; clip-path: inset(0 0 88% 0); filter: saturate(.55); }}
-        35% {{ opacity: .65; clip-path: inset(0 0 48% 0); }}
-        70% {{ opacity: .9; clip-path: inset(0 0 12% 0); }}
-        100% {{ opacity: 1; clip-path: inset(0 0 0 0); filter: saturate(1); }}
+    ::view-transition-new(root) {{
+        animation: ps-page-pixel-in 620ms steps(10, end) both;
+    }}
+    @keyframes ps-page-pixel-out {{
+        to {{ opacity: .25; filter: blur(3px) saturate(.4); }}
+    }}
+    @keyframes ps-page-pixel-in {{
+        0% {{ opacity: 0; clip-path: inset(0 0 92% 0); filter: blur(5px); }}
+        25% {{ opacity: .4; clip-path: inset(0 0 66% 0); }}
+        50% {{ opacity: .7; clip-path: inset(0 0 38% 0); }}
+        75% {{ opacity: .9; clip-path: inset(0 0 12% 0); }}
+        100% {{ opacity: 1; clip-path: inset(0 0 0 0); filter: blur(0); }}
     }}
 
     /* Page-specific simulation logo and contour-style glow reveal */
