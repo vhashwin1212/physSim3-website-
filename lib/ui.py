@@ -755,26 +755,51 @@ def _build_css(p: dict[str, str]) -> str:
         box-shadow: 0 1px 4px rgba(0,0,0,.24), inset 0 1px 1px rgba(255,255,255,.8) !important;
     }}
 
-    /* Pixel sliders: BaseWeb thumb and rail */
+    /* Pixel sliders: style BaseWeb's actual slider root, track, fill and thumb.
+       The native Streamlit input remains in place, so keyboard and simulation updates work. */
+    [data-testid="stSlider"] [data-baseweb="slider"] {{
+        padding: 8px 0 10px !important;
+    }}
+    [data-testid="stSlider"] [data-baseweb="slider"] [role="slider"],
     [data-testid="stSlider"] [role="slider"] {{
         width: 18px !important;
         height: 18px !important;
         min-width: 18px !important;
+        min-height: 18px !important;
         border-radius: 2px !important;
         border: 2px solid {p['surface']} !important;
         background: linear-gradient(135deg, {p['primary']} 0 68%, {p['accent_warm']} 68% 100%) !important;
         box-shadow: 0 0 0 1px {p['primary']}, 0 0 12px {p['primary_soft']} !important;
+        transform: translate(-50%, -50%) !important;
     }}
-    [data-testid="stSlider"] [data-baseweb="slider"] > div > div:nth-child(2) {{
+    /* BaseWeb uses nested divs for the unfilled rail and the active range.
+       Apply the segmented pattern to both levels to survive DOM variations. */
+    [data-testid="stSlider"] [data-baseweb="slider"] > div > div,
+    [data-testid="stSlider"] [data-baseweb="slider"] > div > div > div {{
         border-radius: 0 !important;
-        background: repeating-linear-gradient(90deg, {p['primary']} 0 7px, {p['accent_warm']} 7px 9px, transparent 9px 12px) !important;
+        background-image: repeating-linear-gradient(
+            90deg,
+            {p['primary']} 0 7px,
+            {p['accent_warm']} 7px 9px,
+            transparent 9px 13px
+        ) !important;
+        background-size: 13px 100% !important;
+        background-repeat: repeat-x !important;
     }}
-    [data-testid="stSlider"] [data-baseweb="slider"] > div > div:first-child {{
-        border-radius: 0 !important;
-        background: rgba(148,163,184,.24) !important;
+    [data-testid="stSlider"] [data-baseweb="slider"] > div > div:first-child,
+    [data-testid="stSlider"] [data-baseweb="slider"] > div > div > div:first-child {{
+        background-image: repeating-linear-gradient(
+            90deg,
+            {p['dim']} 0 7px,
+            transparent 7px 13px
+        ) !important;
+        opacity: .72 !important;
     }}
     [data-testid="stSlider"] [role="slider"]:focus {{
         box-shadow: 0 0 0 4px {p['primary_soft']}, 0 0 14px {p['primary']} !important;
+    }}
+    [data-testid="stSlider"] [data-testid="stSliderThumbValue"] {{
+        display: none !important;
     }}
 
     /* Pixelated page transition for Streamlit multipage navigation (supported browsers) */
