@@ -819,7 +819,7 @@ column_config = {
         max_value=20.0,
         step=0.01,
         format="%.2f",
-        width="small",
+        width="medium",
     ),
     COL_R: st.column_config.NumberColumn(
         COL_R,
@@ -827,7 +827,7 @@ column_config = {
         max_value=3.0,
         step=0.01,
         format="%.2f",
-        width="small",
+        width="medium",
     ),
     COL_X: st.column_config.NumberColumn(
         COL_X,
@@ -835,7 +835,7 @@ column_config = {
         max_value=15.0,
         step=0.01,
         format="%.2f",
-        width="small",
+        width="medium",
     ),
     COL_Y: st.column_config.NumberColumn(
         COL_Y,
@@ -843,7 +843,7 @@ column_config = {
         max_value=15.0,
         step=0.01,
         format="%.2f",
-        width="small",
+        width="medium",
     ),
     COL_VX: st.column_config.NumberColumn(
         COL_VX,
@@ -851,7 +851,7 @@ column_config = {
         max_value=15.0,
         step=0.01,
         format="%.2f",
-        width="small",
+        width="medium",
     ),
     COL_VY: st.column_config.NumberColumn(
         COL_VY,
@@ -859,7 +859,7 @@ column_config = {
         max_value=15.0,
         step=0.01,
         format="%.2f",
-        width="small",
+        width="medium",
     ),
 }
 
@@ -1036,7 +1036,7 @@ if sim is not None:
         P_init, V_init = state_at_time(sim, 0.0, com_frame=False)
         lim0, s0, rd0 = make_geometry([P_init], [V_init], m, r, is2d, walls=walls)
         with st.container(border=True):
-            fig_c0, ax_c0 = plt.subplots(figsize=(6.0, 4.0) if is2d else (9.2, 2.3), dpi=120)
+            fig_c0, ax_c0 = plt.subplots(figsize=(6.6, 4.4) if is2d else (9.8, 3.6), dpi=120)
             draw_scene(ax_c0, P_init, V_init, m, r, is2d, "Initial setup (t = 0.00 s)", lim0, s0, rd0, walls=walls)
             fig_c0.tight_layout()
             show(fig_c0, download_name="collisions_diagram")
