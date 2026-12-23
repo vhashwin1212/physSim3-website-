@@ -88,18 +88,12 @@ def get_palette() -> dict[str, str]:
 
 
 def theme_toggle(key: str = "physsim_theme_toggle") -> str:
-    """Render an accessible Liquid Glass light/dark switch."""
+    """Render a clearly visible Liquid Glass light/dark mode button."""
     current = get_theme()
-    st.markdown("<div class='ps-theme-control-label'>◐ Appearance</div>", unsafe_allow_html=True)
-    selected_light = st.toggle(
-        "Light mode",
-        value=(current == "light"),
-        key=key,
-        help="Switch between the dark and light PhysSim themes.",
-    )
-    selected = "light" if selected_light else "dark"
-    if selected != current:
-        st.session_state["physsim_theme"] = selected
+    label = "☀️  Switch to light" if current == "dark" else "🌙  Switch to dark"
+    st.markdown("<div class='ps-theme-control-label'>APPEARANCE</div>", unsafe_allow_html=True)
+    if st.button(label, key=key, use_container_width=True, help="Switch between dark and light themes."):
+        st.session_state["physsim_theme"] = "light" if current == "dark" else "dark"
         st.rerun()
     return get_theme()
 
