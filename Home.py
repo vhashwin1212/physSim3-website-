@@ -447,7 +447,7 @@ with hero_r:
 # ---------------------------------------------------------------------------
 # Simulation Catalog Grid (2 x 3 with mini-plot thumbnails)
 # ---------------------------------------------------------------------------
-st.markdown('<div class="ps-section-label">Simulation Catalog</div>', unsafe_allow_html=True)
+st.markdown('<div id="catalog" class="ps-section-label">Simulation Catalog</div>', unsafe_allow_html=True)
 
 topics = ["All", "Signals", "Nuclear", "Mechanics", "Heat"]
 selected_topic = st.radio(
