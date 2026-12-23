@@ -375,7 +375,7 @@ WAVES_PREVIEW_SVG = (
 
 hero_l, hero_r = st.columns([1.65, 1.0], gap="medium")
 with hero_l:
-    with st.container(border=True):
+    with st.container(border=True, key="sim-card-flagship"):
         flag_badges = (
             badge_html("Flagship", "Essential")
             + " "
@@ -395,7 +395,7 @@ with hero_l:
         st.markdown(VDW_PREVIEW_SVG, unsafe_allow_html=True)
 
 with hero_r:
-    with st.container(border=True):
+    with st.container(border=True, key="sim-card-featured"):
         feat_badges = (
             badge_html("Featured", "Essential")
             + " "
