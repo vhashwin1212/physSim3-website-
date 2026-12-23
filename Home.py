@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import streamlit as st
-import streamlit.components.v1 as components
 from lib.ui import apply_css, badge_html, get_palette, render_footer, theme_toggle
 
 st.set_page_config(
@@ -296,86 +295,49 @@ HOME_CSS = f"""
     flex-wrap: wrap;
     margin-bottom: 0.85rem;
 }}
+/* Glass styling is limited to simulation catalog cards. */
+[class*="st-key-sim-card-"] {{
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: rgba(255,255,255,0.045) !important;
+    border: 1px solid rgba(148,205,235,0.22) !important;
+    border-radius: 16px !important;
+    -webkit-backdrop-filter: blur(16px) saturate(135%);
+    backdrop-filter: blur(16px) saturate(135%);
+    box-shadow: 0 8px 26px rgba(0,0,0,0.14),
+                inset 0 1px 0 rgba(255,255,255,0.12);
+    transition: transform 180ms ease, border-color 180ms ease,
+                box-shadow 180ms ease, background 180ms ease;
+}}
+[class*="st-key-sim-card-"]::before {{
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: linear-gradient(125deg,
+        rgba(255,255,255,0.13) 0%,
+        rgba(255,255,255,0.035) 24%,
+        transparent 48%,
+        rgba(56,189,248,0.045) 100%);
+}}
+[class*="st-key-sim-card-"] > div {{
+    position: relative;
+    z-index: 1;
+}}
+[class*="st-key-sim-card-"]:hover {{
+    transform: translateY(-4px);
+    border-color: rgba(56,189,248,0.48) !important;
+    background: rgba(255,255,255,0.065) !important;
+    box-shadow: 0 14px 34px rgba(0,0,0,0.22),
+                0 0 22px rgba(56,189,248,0.08),
+                inset 0 1px 0 rgba(255,255,255,0.2);
+}}
 </style>
 """
 apply_css(HOME_CSS)
-
-# ---------------------------------------------------------------------------
-# Liquid Glass navigation (isolated WebGL2 component; Streamlit remains native)
-# ---------------------------------------------------------------------------
-LIQUID_GLASS_NAV = """
-<div id="ps-glass-stage" style="position:relative;width:100%;height:76px;overflow:hidden;border-radius:18px;">
-  <canvas id="ps-glass-source" aria-hidden="true"
-    style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
-  <nav id="ps-glass-nav" aria-label="PhysSim quick navigation"
-    style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-           width:min(510px,94%);height:54px;display:flex;align-items:center;
-           justify-content:space-around;padding:0 8px;box-sizing:border-box;">
-    <button type="button" aria-current="page">⌂ Home</button>
-    <button type="button">Van der Waals</button>
-    <button type="button">Waves</button>
-    <button type="button">Catalog</button>
-  </nav>
-</div>
-<style>
-  html,body{margin:0;background:transparent;overflow:hidden}
-  #ps-glass-nav button{
-    appearance:none;border:0;background:transparent;color:#e2e8f0;
-    font:600 12px Inter,system-ui,sans-serif;white-space:nowrap;
-    padding:10px 11px;border-radius:999px;cursor:pointer;
-  }
-  #ps-glass-nav button[aria-current="page"]{color:#fff}
-  @media(max-width:480px){#ps-glass-nav button{font-size:10px;padding:9px 6px}}
-</style>
-<script src="https://cdn.jsdelivr.net/npm/liquid-glass-gl@1.0.0/dist/liquid-glass.umd.min.js"></script>
-<script>
-(function(){
-  const canvas=document.getElementById('ps-glass-source');
-  const ctx=canvas.getContext('2d');
-  function paint(){
-    const dpr=Math.min(window.devicePixelRatio||1,2);
-    const w=canvas.clientWidth||600,h=canvas.clientHeight||76;
-    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    const g=ctx.createLinearGradient(0,0,w,h);
-    g.addColorStop(0,'#0b1120');g.addColorStop(.48,'#12314a');g.addColorStop(1,'#172554');
-    ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
-    const glow=ctx.createRadialGradient(w*.5,h*.5,4,w*.5,h*.5,w*.55);
-    glow.addColorStop(0,'rgba(56,189,248,.28)');glow.addColorStop(1,'rgba(56,189,248,0)');
-    ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
-    for(let i=0;i<7;i++){
-      ctx.beginPath();ctx.strokeStyle='rgba(148,210,240,.10)';ctx.lineWidth=1;
-      ctx.arc(w*(.12+i*.13),h*.5,18+i*5,0,Math.PI*2);ctx.stroke();
-    }
-  }
-  paint();window.addEventListener('resize',paint);
-  const nav=document.getElementById('ps-glass-nav');
-  function boot(){
-    if(!window.createLiquidGlass)return;
-    const routes=['/','/van_der_Waals_gas','/waves','/#catalog'];
-    // Keep navigation independent of the library's gesture/selection callback.
-    // The glass effect may manage pointer gestures internally, so attach a
-    // capture-phase click handler to the actual buttons as a reliable fallback.
-    nav.querySelectorAll('button').forEach((button,index)=>{
-      button.addEventListener('click',()=>{
-        const route=routes[index];
-        if(route) window.top.location.assign(route);
-      },true);
-    });
-    const glass=window.createLiquidGlass(nav,{
-      source:canvas,transparent:true,syncRect:true,textLabels:true,
-      hoverSlide:true,mode:'dark',accent:[.22,.74,.97]
-    });
-    nav.style.aspectRatio=glass.dimensions.width+'/'+glass.dimensions.height;
-    document.fonts&&document.fonts.ready.then(()=>glass.refreshAtlas());
-  }
-  if(window.createLiquidGlass)boot();
-  else window.addEventListener('load',boot,{once:true});
-})();
-</script>
-"""
-
-components.html(LIQUID_GLASS_NAV, height=84, scrolling=False)
 
 with top_l:
     st.markdown(
@@ -479,7 +441,7 @@ for row_start in range(0, len(filtered_sims), cols_per_row):
     cols = st.columns(cols_per_row)
     for col, sim in zip(cols, row_sims):
         with col:
-            with st.container(border=True):
+            with st.container(border=True, key=f"sim-card-{sim['key']}"):
                 topic_badge = badge_html(sim["topic"], "Core")
                 diff_badge = badge_html(
                     sim["difficulty"], DIFFICULTY_LEVEL.get(sim["difficulty"], "Input")
