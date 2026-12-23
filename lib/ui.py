@@ -755,23 +755,26 @@ def _build_css(p: dict[str, str]) -> str:
         box-shadow: 0 1px 4px rgba(0,0,0,.24), inset 0 1px 1px rgba(255,255,255,.8) !important;
     }}
 
-    /* Pixel-style slider: square thumb, stepped track and palette glow */
+    /* Pixel sliders: BaseWeb thumb and rail */
     [data-testid="stSlider"] [role="slider"] {{
+        width: 18px !important;
+        height: 18px !important;
+        min-width: 18px !important;
         border-radius: 2px !important;
         border: 2px solid {p['surface']} !important;
-        background: linear-gradient(135deg, {p['primary']} 0 72%, {p['accent_warm']} 72% 100%) !important;
-        box-shadow: 0 0 0 1px {p['primary']}, 0 0 9px {p['primary_soft']}, 0 0 5px {p['accent_warm']} !important;
-        width: 15px !important;
-        height: 15px !important;
+        background: linear-gradient(135deg, {p['primary']} 0 68%, {p['accent_warm']} 68% 100%) !important;
+        box-shadow: 0 0 0 1px {p['primary']}, 0 0 12px {p['primary_soft']} !important;
     }}
-    [data-testid="stSlider"] [data-baseweb="slider"] > div > div {{
-        border-radius: 2px !important;
+    [data-testid="stSlider"] [data-baseweb="slider"] > div > div:nth-child(2) {{
+        border-radius: 0 !important;
+        background: repeating-linear-gradient(90deg, {p['primary']} 0 7px, {p['accent_warm']} 7px 9px, transparent 9px 12px) !important;
     }}
     [data-testid="stSlider"] [data-baseweb="slider"] > div > div:first-child {{
-        background: repeating-linear-gradient(90deg, {p['primary']} 0 5px, transparent 5px 7px, {p['accent_warm']} 7px 9px, transparent 9px 11px) !important;
+        border-radius: 0 !important;
+        background: rgba(148,163,184,.24) !important;
     }}
     [data-testid="stSlider"] [role="slider"]:focus {{
-        box-shadow: 0 0 0 3px {p['primary_soft']}, 0 0 12px {p['primary']} !important;
+        box-shadow: 0 0 0 4px {p['primary_soft']}, 0 0 14px {p['primary']} !important;
     }}
 
     /* Pixel reveal when Streamlit section tabs change */
