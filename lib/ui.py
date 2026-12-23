@@ -593,7 +593,49 @@ def _build_css(p: dict[str, str]) -> str:
         .res-table td, .res-table th {{ padding: 7px 8px; }}
         .ps-page-title {{ font-size: 1.5rem; }}
     }}
-    </style>
+    
+    /* Subtle Liquid Glass treatment for interactive buttons only. */
+    [data-testid="stButton"] button,
+    [data-testid="stDownloadButton"] button {
+        position: relative;
+        overflow: hidden;
+        -webkit-backdrop-filter: blur(10px) saturate(115%);
+        backdrop-filter: blur(10px) saturate(115%);
+        border: 1px solid rgba(255,255,255,0.22) !important;
+        border-top-color: rgba(255,255,255,0.42) !important;
+        background-image: linear-gradient(
+            145deg,
+            rgba(255,255,255,0.13) 0%,
+            rgba(255,255,255,0.035) 42%,
+            rgba(255,255,255,0.015) 100%
+        ) !important;
+        box-shadow:
+            inset 0 1px 0 rgba(255,255,255,0.16),
+            0 2px 7px rgba(0,0,0,0.08);
+        transition: transform 180ms ease, box-shadow 180ms ease,
+                    border-color 180ms ease, filter 180ms ease !important;
+    }
+    [data-testid="stButton"] button:hover,
+    [data-testid="stDownloadButton"] button:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.045);
+        border-color: rgba(255,255,255,0.38) !important;
+        box-shadow:
+            inset 0 1px 0 rgba(255,255,255,0.22),
+            0 5px 13px rgba(0,0,0,0.13);
+    }
+    [data-testid="stButton"] button:active,
+    [data-testid="stDownloadButton"] button:active {
+        transform: translateY(0);
+        filter: brightness(0.99);
+    }
+    @media (prefers-reduced-motion: reduce) {
+        [data-testid="stButton"] button,
+        [data-testid="stDownloadButton"] button {
+            transition: none !important;
+        }
+    }
+</style>
     """
 
 
