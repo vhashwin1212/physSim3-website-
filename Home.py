@@ -336,24 +336,24 @@ HOME_CSS = f"""
                 inset 0 1px 0 rgba(255,255,255,0.2);
 }}
 /* Pixel palette switch for the homepage simulation filters */
-[data-testid="stRadio"] [role="radiogroup"] {
+[data-testid="stRadio"] [role="radiogroup"] {{
     gap: 5px !important;
-}
-[data-testid="stRadio"] [role="radiogroup"] label {
+}}
+[data-testid="stRadio"] [role="radiogroup"] label {{
     border: 1px solid rgba(148,163,184,.34) !important;
     border-radius: 5px !important;
     padding: 6px 11px !important;
     background: rgba(100,116,139,.10) !important;
     transition: background .16s steps(3,end), border-color .16s steps(3,end), box-shadow .16s ease !important;
-}
-[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {
+}}
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {{
     border-color: {p['primary']} !important;
     background: {p['primary_soft']} !important;
     box-shadow: inset 0 -3px 0 {p['accent_warm']}, 0 0 10px {p['primary_soft']} !important;
-}
-[data-testid="stRadio"] [role="radiogroup"] label:hover {
+}}
+[data-testid="stRadio"] [role="radiogroup"] label:hover {{
     border-color: {p['primary']} !important;
-}
+}}
 </style>
 """
 apply_css(HOME_CSS)
