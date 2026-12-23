@@ -423,6 +423,80 @@ def _build_css(p: dict[str, str]) -> str:
         background: {p['primary_soft']} !important;
     }}
     {mode_overrides}
+    /* Pixel Mode Switch styling for section tabs */
+    [data-baseweb="tab-list"] {{
+        display: flex !important;
+        align-items: center !important;
+        flex-wrap: wrap !important;
+        gap: 4px !important;
+        width: fit-content !important;
+        max-width: 100% !important;
+        padding: 5px !important;
+        margin: 0 0 1rem 0 !important;
+        border: 1px solid rgba(148, 163, 184, 0.22) !important;
+        border-radius: 14px !important;
+        background: rgba(100, 116, 139, 0.10) !important;
+        -webkit-backdrop-filter: blur(14px) saturate(125%) !important;
+        backdrop-filter: blur(14px) saturate(125%) !important;
+    }}
+    [data-baseweb="tab"] {{
+        position: relative !important;
+        isolation: isolate !important;
+        overflow: hidden !important;
+        flex: 0 1 auto !important;
+        min-height: 36px !important;
+        padding: 7px 13px !important;
+        border: 1px solid transparent !important;
+        border-radius: 10px !important;
+        background: transparent !important;
+        color: {p['muted']} !important;
+        transition: color 160ms ease, background 160ms ease,
+                    border-color 160ms ease, box-shadow 160ms ease !important;
+    }}
+    [data-baseweb="tab"]::after {{
+        content: "" !important;
+        position: absolute !important;
+        z-index: -1 !important;
+        inset: 0 !important;
+        pointer-events: none !important;
+        opacity: 0 !important;
+        background-image:
+            linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255,255,255,0.12) 1px, transparent 1px) !important;
+        background-size: 5px 5px !important;
+    }}
+    [data-baseweb="tab"][aria-selected="true"] {{
+        color: {p['primary']} !important;
+        background: {p['primary_soft']} !important;
+        border-color: rgba(56, 189, 248, 0.28) !important;
+        box-shadow:
+            inset 0 1px 0 rgba(255,255,255,0.12),
+            0 2px 10px rgba(0,0,0,0.10) !important;
+    }}
+    [data-baseweb="tab"][aria-selected="true"]::after {{
+        opacity: 1 !important;
+        animation: ps-pixel-switch-reveal 360ms steps(8, end) both !important;
+    }}
+    [data-baseweb="tab"] p {{
+        position: relative !important;
+        z-index: 1 !important;
+        color: inherit !important;
+        font-weight: 600 !important;
+        white-space: nowrap !important;
+    }}
+    [data-baseweb="tab-highlight"],
+    [data-baseweb="tab-border"] {{
+        display: none !important;
+    }}
+    @keyframes ps-pixel-switch-reveal {{
+        0% {{ clip-path: inset(0 100% 0 0); opacity: 0.15; }}
+        100% {{ clip-path: inset(0 0 0 0); opacity: 1; }}
+    }}
+    @media (prefers-reduced-motion: reduce) {{
+        [data-baseweb="tab"][aria-selected="true"]::after {{
+            animation: none !important;
+        }}
+    }}
     /* Liquid Glass ambient page background */
     .stApp {{
         background-image: {glass_background} !important;
