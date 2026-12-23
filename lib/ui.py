@@ -115,6 +115,16 @@ def _build_css(p: dict[str, str]) -> str:
     sidebar_btn_fg = "#0F172A" if is_light else "#E6EDF3"
     sidebar_btn_bd = "#CBD5E1" if is_light else "#334155"
 
+    glass_background = (
+        "radial-gradient(ellipse at 12% 8%, rgba(56, 189, 248, 0.14), transparent 38%), "
+        "radial-gradient(ellipse at 88% 24%, rgba(167, 139, 250, 0.10), transparent 34%), "
+        "radial-gradient(ellipse at 52% 100%, rgba(56, 189, 248, 0.07), transparent 42%)"
+        if not is_light else
+        "radial-gradient(ellipse at 12% 8%, rgba(2, 132, 199, 0.10), transparent 38%), "
+        "radial-gradient(ellipse at 88% 24%, rgba(124, 58, 237, 0.07), transparent 34%), "
+        "radial-gradient(ellipse at 52% 100%, rgba(2, 132, 199, 0.05), transparent 42%)"
+    )
+
     mode_overrides = ""
     if is_light:
         mode_overrides = """
@@ -413,6 +423,15 @@ def _build_css(p: dict[str, str]) -> str:
         background: {p['primary_soft']} !important;
     }}
     {mode_overrides}
+    /* Liquid Glass ambient page background */
+    .stApp {{
+        background-image: {glass_background} !important;
+        background-attachment: fixed !important;
+    }}
+    [data-testid="stAppViewContainer"],
+    [data-testid="stHeader"] {{
+        background: transparent !important;
+    }}
     /* High-visibility sidebar collapse/expand toggle in BOTH dark and light modes */
     [data-testid="collapsedControl"],
     [data-testid="stSidebarCollapseButton"],
