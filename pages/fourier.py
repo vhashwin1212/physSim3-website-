@@ -309,10 +309,11 @@ tab_spec, tab_coeff, tab_conv, tab_complex, tab_eq = st.tabs([
 
 with tab_spec:
     xticks = n_axis if N <= 20 else n_axis[::5]
-    s_left, s_right = st.columns(2, gap="large")
+    s_left = st.container()
+    s_right = st.container()
     with s_left:
         with st.container(border=True):
-            fig2, ax2 = plt.subplots(figsize=(6.2, 4.1), dpi=130)
+            fig2, ax2 = plt.subplots(figsize=(10.2, 4.0), dpi=130)
             bar_cols = [p["highlight"] if int(n) == largest_n else p["approx"] for n in n_axis]
             ax2.bar(n_axis, C, color=bar_cols, width=0.65, zorder=3)
             for idx in np.argsort(C)[::-1][:2]:
@@ -335,7 +336,7 @@ with tab_spec:
             show(fig2, download_name="fourier_amplitude_spectrum")
     with s_right:
         with st.container(border=True):
-            fig3, ax3 = plt.subplots(figsize=(6.2, 4.1), dpi=130)
+            fig3, ax3 = plt.subplots(figsize=(10.2, 3.8), dpi=130)
             phase_cols = [p["highlight"] if int(n) == largest_n else p["muted"] for n in n_axis]
             ax3.bar(n_axis, phi_deg, color=phase_cols, width=0.65, alpha=0.88, zorder=3)
             ax3.axhline(0, color=p["border"], lw=0.9, zorder=1)

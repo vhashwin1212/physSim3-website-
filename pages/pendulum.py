@@ -509,7 +509,7 @@ with _tab_1:
                 ax2.plot(t, E_pot, label="Potential energy per kg", color="tab:green", lw=2.0)
                 ax2.plot(t, E_tot, label="Total energy per kg", color=p["text"], lw=2.2)
                 style_ax(ax2, "Time t (s)", "Energy per kg (J/kg)", "Energy against time")
-                ax2.legend(frameon=True, facecolor="white", edgecolor=p["border"])
+                style_legend(ax2)
                 fig.tight_layout()
                 add_download(fig=fig, name="pendulum_angle_vs_time", key_prefix="pen_energy_fig")
                 show(fig)
@@ -519,6 +519,46 @@ with _tab_1:
             c2.metric("Small-angle period (s)", fmt(T_small, 3))
             st.caption("With damping = 0 the total energy stays flat. Large starting angles make the "
                        "period longer than the small-angle value.")
+            with st.container(border=True):
+                fig_ph, ax_ph = plt.subplots(figsize=(8.2, 4.2), dpi=120)
+                sc_ph = ax_ph.scatter(np.degrees(theta), omega, c=t, cmap="plasma", s=8, alpha=0.85)
+                ax_ph.plot(np.degrees(theta[0]), omega[0], "o", color="#10B981", ms=8, label="Start (t = 0)")
+                ax_ph.plot(np.degrees(theta[-1]), omega[-1], "s", color="#F59E0B", ms=7, label="End")
+                cbar_ph = fig_ph.colorbar(sc_ph, ax=ax_ph)
+                cbar_ph.set_label("Time t (s)", color=p["muted"], fontsize=9)
+                cbar_ph.ax.tick_params(colors=p["muted"], labelsize=8)
+                style_ax(ax_ph, "Angle θ (degrees)", "Angular velocity θ̇ (rad/s)", "Phase-space portrait (θ̇ vs θ)")
+                style_legend(ax_ph, loc="upper right")
+                fig_ph.tight_layout()
+                show(fig_ph, download_name="pendulum_phase_space")
+            st.markdown("**Live animation**")
+            if "pen_anim_idx" not in st.session_state:
+                st.session_state["pen_anim_idx"] = 0
+            pa_l, pa_r = st.columns([1.2, 3.8], vertical_alignment="center")
+            with pa_l:
+                play_pen = st.button("▶ Play / Replay", key="pen_play_btn", use_container_width=True)
+            with pa_r:
+                st.caption("Steps through the simulated swing showing real-time damping decay.")
+            anim_slot = st.empty()
+            if play_pen:
+                import time as _time
+                step_p = max(1, len(t) // 36)
+                for _i in range(0, len(t), step_p):
+                    fig_a, ax_a = plt.subplots(figsize=(4.4, 3.6), dpi=85)
+                    bx = L * np.sin(theta[_i])
+                    by = -L * np.cos(theta[_i])
+                    ax_a.plot([0, bx], [0, by], color=p["primary"], lw=2.4)
+                    ax_a.scatter([0], [0], color=p["muted"], s=35, zorder=4)
+                    ax_a.scatter([bx], [by], color="#F59E0B", s=160, zorder=5)
+                    ax_a.set_xlim(-1.2 * L, 1.2 * L)
+                    ax_a.set_ylim(-1.25 * L, 0.25 * L)
+                    ax_a.set_aspect("equal", adjustable="box")
+                    style_ax(ax_a, "x (m)", "y (m)", f"t = {t[_i]:.2f} s  |  θ = {np.degrees(theta[_i]):.1f}°")
+                    fig_a.tight_layout()
+                    with anim_slot.container():
+                        st.pyplot(fig_a, use_container_width=False)
+                    plt.close(fig_a)
+                    _time.sleep(0.03)
         else:
             off_msg("Angle and energy plots")
 

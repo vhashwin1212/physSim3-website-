@@ -290,10 +290,12 @@ def _build_css(p: dict[str, str]) -> str:
     }}
     [data-testid="stMetricLabel"],
     [data-testid="stMetricLabel"] p {{
-        font-size: 0.72rem !important;
+        font-size: clamp(0.66rem, 0.82vw, 0.74rem) !important;
         color: {p['muted']} !important;
         justify-content: center !important;
-        white-space: nowrap !important;
+        white-space: normal !important;
+        line-height: 1.2 !important;
+        text-align: center !important;
     }}
     [data-testid="stMetricValue"],
     [data-testid="stMetricValue"] div {{
@@ -306,11 +308,26 @@ def _build_css(p: dict[str, str]) -> str:
         line-height: 1.3 !important;
     }}
     .ps-in-lbl {{
-        font-size: 0.84rem;
+        font-size: clamp(0.74rem, 0.92vw, 0.84rem);
         font-weight: 500;
         line-height: 1.25;
         margin: 0;
         padding: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }}
+    [data-testid="stCheckbox"] label,
+    [data-testid="stCheckbox"] label p {{
+        font-size: clamp(0.72rem, 0.88vw, 0.82rem) !important;
+        white-space: normal !important;
+        overflow-wrap: break-word !important;
+        line-height: 1.25 !important;
+    }}
+    [data-testid="stNumberInput"] input {{
+        padding-left: 6px !important;
+        padding-right: 6px !important;
+        font-size: clamp(0.74rem, 0.88vw, 0.84rem) !important;
+        min-width: 0 !important;
     }}
     [data-testid="stNumberInputStepDown"],
     [data-testid="stNumberInputStepUp"] {{
@@ -670,7 +687,7 @@ def style_ax(ax, xlabel: str, ylabel: str, title: str | None = None, title_size:
     ax.set_axisbelow(True)
 
 
-def show(fig, download_name: str | None = None, dpi: int = 200) -> None:
+def show(fig, download_name: str | None = None, dpi: int = 160) -> None:
     """Render a matplotlib figure responsively with a compact right-aligned PNG button."""
     if download_name:
         _sp, _btn = st.columns([4.2, 1.8], vertical_alignment="center")
@@ -727,7 +744,7 @@ def synced_input(label, key, lo, hi, default, step, fmt_str, help_text, swatch: 
 
     p = get_palette()
     safe_help = (help_text or "").replace('"', "&quot;")
-    row_l, row_r = st.columns([2.4, 1.0], vertical_alignment="center")
+    row_l, row_r = st.columns([1.45, 1.05], vertical_alignment="center")
     with row_l:
         dot = (
             f"<span style='display:inline-block;width:9px;height:9px;border-radius:999px;"

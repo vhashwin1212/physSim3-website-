@@ -569,7 +569,7 @@ with in_col:
     with section("Wave and mode", "Input",
                  "Amplitude, travelling frequency, initial phase, direction, and the shared time slider.",
                  expanded=True):
-        A = synced_input("Amplitude A (m)", "w_A", 0.0000001, 0.1, _qp_A, 0.0000001, "%.2e", HELP_A)
+        A = synced_input("Amplitude A (m)", "w_A", 0.000001, 0.1, max(float(_qp_A), 0.000001), 0.0001, "%.4f", HELP_A)
         f_trav = synced_input("Travelling frequency f₁ (Hz)", "w_f", 1.0, 500.0, _qp_f, 1.0, "%.1f", HELP_F)
         phi_deg = synced_input("Initial phase φ (°)", "w_phi", 0.0, 360.0, _qp_phi, 1.0, "%.0f", HELP_PHI)
         snap = synced_input("Shared time t (fraction of one period)", "w_tf", 0.0, 1.0, _qp_tf, 0.01,
@@ -597,7 +597,7 @@ with in_col:
     with section("Standing modes", "Input",
                  "Mode number n, the boundary condition that sets the standing-wave frequencies, and "
                  "the damping. The preview updates as you change them.", expanded=True):
-        cm_l, cm_r = st.columns([1, 1], gap="medium")
+        cm_l, cm_r = st.columns([1.05, 1.35], gap="large")
         with cm_l:
             n_mode = int(synced_input("Standing mode n", "w_n", 1, 10, _qp_n, 1, "%.0f", HELP_N))
             if is_long:
@@ -611,7 +611,7 @@ with in_col:
             nodes_m, antis_m = shape_points(_kn, L, _cs)
             xm = np.linspace(0.0, L, 400)
             with st.container(border=True):
-                fig_m, ax_m = plt.subplots(figsize=(4.8, 2.4), dpi=110)
+                fig_m, ax_m = plt.subplots(figsize=(5.8, 3.0), dpi=105)
                 ax_m.plot(xm, shape_fn(xm, _kn, _cs), color=C_WAVE, lw=2.4)
                 ax_m.axhline(0, color=p["border"], lw=1.0)
                 ax_m.plot(nodes_m, np.zeros_like(nodes_m), "o", color=C_NODE, ms=6, label="Displacement nodes (N)")
@@ -990,7 +990,7 @@ with tab_trav:
                 fig.tight_layout()
                 with ph.container():
                     show(fig)
-                time.sleep(0.1)
+                time.sleep(0.03)
             st.success("Cycle finished. Press play again to replay.")
         else:
             st.caption("Press play to animate. The frame rate is fixed, so one cycle takes a few seconds.")
@@ -1471,7 +1471,7 @@ with tab_energy:
                 (Pt_, C_AN, "Power P (W)", "Power P = −K·S·∂u/∂x·∂u/∂t"),
             ]
             with st.container(border=True):
-                fig, axes = plt.subplots(2, 2, figsize=(11, 7), dpi=120)
+                fig, axes = plt.subplots(2, 2, figsize=(11.5, 8.2), dpi=115)
                 for ax, (yy, col, ylab, ttl) in zip(axes.flatten(), panels):
                     ax.plot(tt, yy, color=col, lw=2.2)
                     ax.axhline(0, color=p["border"], lw=1.0)
@@ -1565,7 +1565,7 @@ with tab_energy:
             psp = -K * S * uxsp * utsp
             tt_e, KE_t, PE_t = cached_standing_energy(A, kn, wn, lin, Kt, L, Tn, cs)
             with st.container(border=True):
-                fig, (axe, axsp, axen) = plt.subplots(1, 3, figsize=(16, 4.8), dpi=120)
+                fig, (axe, axsp, axen) = plt.subplots(3, 1, figsize=(10.5, 9.2), dpi=115)
                 axe.plot(tc, Ec, color=C_WAVE, lw=2.6, label="Energy passed the probe")
                 axe.plot(tc, P_signed * tc, ls="--", color=C_SECOND, lw=1.8, label="⟨P⟩ · t")
                 axe.axhline(0, color=p["border"], lw=1.0)
@@ -1705,7 +1705,7 @@ with tab_gas:
                     fig.tight_layout()
                     with ph_g.container():
                         show(fig)
-                    time.sleep(0.08)
+                    time.sleep(0.025)
                 st.success("Animation finished. Press play again to replay.")
             else:
                 st.caption("Press play to watch the particles move. One cycle takes a few seconds.")

@@ -452,8 +452,8 @@ def plot_trajectories(res, title, v0, angle, g, e, k, c_q, w):
     ax.grid(True, linestyle="--", linewidth=0.5, color=p["border"], alpha=0.8)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
-    ax.legend(loc="upper right", fontsize=8.5, frameon=True,
-              facecolor="white", edgecolor=p["border"])
+    style_legend(ax, loc="upper right", fontsize=8.5, frameon=True,
+              )
     fig.tight_layout()
     return fig
 
@@ -497,8 +497,8 @@ def plot_critical(basic, quad, v0, w, k, c_q):
     ax.grid(True, linestyle="--", linewidth=0.5, color=p["border"], alpha=0.8)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
-    ax.legend(loc="upper left", fontsize=8.5, frameon=True,
-              facecolor="white", edgecolor=p["border"])
+    style_legend(ax, loc="upper left", fontsize=8.5, frameon=True,
+              )
     fig.tight_layout()
     return fig
 

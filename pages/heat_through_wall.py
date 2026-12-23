@@ -132,53 +132,55 @@ st.caption("Fourier's law for a flat wall: heat flows from the hot face to the c
 # ------------------------------------------------------------------
 # INPUT SECTIONS (open by default)
 # ------------------------------------------------------------------
-with section("Wall", "Input",
-             "The material (or your own conductivity), the thickness and the area of "
-             "the wall.", expanded=True):
-    c1, c2 = st.columns(2)
-    with c1:
-        _def_h_k = read_param("k", 0.80, float, 0.01, 400.0)
-        _def_h_L = read_param("L", 0.20, float, 0.01, 2.0)
-        _def_h_A = read_param("A", 10.0, float, 0.1, 100.0)
-        _def_h_th = read_param("th", 25.0, float, -50.0, 300.0)
-        _def_h_tc = read_param("tc", 20.0, float, -50.0, 300.0)
-        material = st.selectbox("Material preset", list(MATERIALS), key="h_mat",
-                                help="Common building materials with their typical "
-                                     "conductivity. 'Custom' uses the k box.")
-    with c2:
-        k_custom = synced_input("Conductivity k (W/m·K)", "h_k", 0.01, 400.0, _def_h_k,
-                                0.01, "%.2f", HELP_K)
-    c3, c4 = st.columns(2)
-    with c3:
-        L = synced_input("Thickness L (m)", "h_L", 0.01, 2.0, _def_h_L, 0.005, "%.3f",
-                         HELP_L)
-    with c4:
-        A = synced_input("Wall area A (m²)", "h_A", 0.1, 100.0, _def_h_A, 0.1, "%.2f",
-                         HELP_A)
+_def_h_k = read_param("k", 0.80, float, 0.01, 400.0)
+_def_h_L = read_param("L", 0.20, float, 0.01, 2.0)
+_def_h_A = read_param("A", 10.0, float, 0.1, 100.0)
+_def_h_th = read_param("th", 25.0, float, -50.0, 300.0)
+_def_h_tc = read_param("tc", 20.0, float, -50.0, 300.0)
 
-with section("Face temperatures", "Input",
-             "The temperature on each side of the wall. Heat flows from hot to cold.",
-             expanded=True):
-    t1, t2 = st.columns(2)
-    with t1:
-        T_hot = synced_input("Hot face temperature (°C)", "h_th", -50.0, 300.0, _def_h_th,
-                             0.5, "%.1f", HELP_TH)
-    with t2:
-        T_cold = synced_input("Cold face temperature (°C)", "h_tc", -50.0, 300.0, _def_h_tc,
-                              0.5, "%.1f", HELP_TC)
+h_in_col, h_pv_col = st.columns([1.25, 1.0], gap="medium")
+with h_in_col:
+    with section("Wall", "Input",
+                 "The material (or your own conductivity), the thickness and the area of "
+                 "the wall.", expanded=True):
+        c1, c2 = st.columns(2)
+        with c1:
+            material = st.selectbox("Material preset", list(MATERIALS), key="h_mat",
+                                    help="Common building materials with their typical "
+                                         "conductivity. 'Custom' uses the k box.")
+        with c2:
+            k_custom = synced_input("Conductivity k (W/m·K)", "h_k", 0.01, 400.0, _def_h_k,
+                                    0.01, "%.2f", HELP_K)
+        c3, c4 = st.columns(2)
+        with c3:
+            L = synced_input("Thickness L (m)", "h_L", 0.01, 2.0, _def_h_L, 0.005, "%.3f",
+                             HELP_L)
+        with c4:
+            A = synced_input("Wall area A (m²)", "h_A", 0.1, 100.0, _def_h_A, 0.1, "%.2f",
+                             HELP_A)
 
-with section("Plot settings", "Input",
-             "Choose which diagrams and tables are drawn (updates immediately).",
-             expanded=True):
-    p1, p2, p3 = st.columns(3)
-    show_wall = p1.checkbox("Wall diagram", value=True, key="pl_wall",
-                            help="The wall drawn to scale with the heat-flow arrows.")
-    show_profile = p2.checkbox("Temperature profile", value=True, key="pl_profile",
-                               help="Temperature against distance through the wall.")
-    show_table = p3.checkbox("Results table", value=True, key="pl_table",
-                             help="All the numbers of the run in one table.")
+    with section("Face temperatures", "Input",
+                 "The temperature on each side of the wall. Heat flows from hot to cold.",
+                 expanded=True):
+        t1, t2 = st.columns(2)
+        with t1:
+            T_hot = synced_input("Hot face temperature (°C)", "h_th", -50.0, 300.0, _def_h_th,
+                                 0.5, "%.1f", HELP_TH)
+        with t2:
+            T_cold = synced_input("Cold face temperature (°C)", "h_tc", -50.0, 300.0, _def_h_tc,
+                                  0.5, "%.1f", HELP_TC)
 
-# Wall preview (beside inputs)
+    with section("Plot settings", "Input",
+                 "Choose which diagrams and tables are drawn (updates immediately).",
+                 expanded=True):
+        p1, p2, p3 = st.columns(3)
+        show_wall = p1.checkbox("Wall diagram", value=True, key="pl_wall",
+                                help="The wall drawn to scale with the heat-flow arrows.")
+        show_profile = p2.checkbox("Temperature profile", value=True, key="pl_profile",
+                                   help="Temperature against distance through the wall.")
+        show_table = p3.checkbox("Results table", value=True, key="pl_table",
+                                 help="All the numbers of the run in one table.")
+
 k = MATERIALS[material] if MATERIALS[material] is not None else k_custom
 dT = T_hot - T_cold
 R_th = L / (k * A)
@@ -186,17 +188,18 @@ q = dT / R_th
 flux = q / A
 R_value = L / k
 
-with section("Wall diagram (live preview)", "Essential",
-             "Live cross-section of the wall right beside your inputs.", expanded=True):
-    if show_wall:
-        with st.container(border=True):
-            fig_prev, ax_prev = plt.subplots(figsize=(9.5, 3.6), dpi=120)
-            draw_wall(ax_prev, L, T_hot, T_cold, q)
-            fig_prev.tight_layout()
-            show(fig_prev, download_name="heat_wall_diagram")
-            share_link_bar({"k": k, "L": L, "A": A, "th": T_hot, "tc": T_cold}, label="Share this wall scenario", key="h_share")
-    else:
-        off_msg("Wall diagram")
+with h_pv_col:
+    with section("Wall diagram (live preview)", "Essential",
+                 "Live cross-section of the wall right beside your inputs.", expanded=True):
+        if show_wall:
+            with st.container(border=True):
+                fig_prev, ax_prev = plt.subplots(figsize=(6.2, 4.2), dpi=120)
+                draw_wall(ax_prev, L, T_hot, T_cold, q)
+                fig_prev.tight_layout()
+                show(fig_prev, download_name="heat_wall_diagram")
+        else:
+            off_msg("Wall diagram")
+    share_link_bar({"k": k, "L": L, "A": A, "th": T_hot, "tc": T_cold}, label="Share this wall scenario", key="h_share")
 
 # ------------------------------------------------------------------
 # Physics

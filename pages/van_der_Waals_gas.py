@@ -431,7 +431,7 @@ with section("Summary values", "Essential",
               help="Z_c = P_c·V_c/(R·T_c) = 3/8 for every van der Waals gas.")
     j1, j2, j3, j4 = st.columns(4)
     j1.metric("Reduced temperature Tᵣ", fmt(Tr, 3), help=HELP_RED)
-    j2.metric("Reduced pressure P_r", fmt(Pr, 3), help=HELP_RED)
+    j2.metric(r"Reduced pressure $P_r$", fmt(Pr, 3), help=HELP_RED)
     j3.metric("Reduced molar volume V_r", fmt(Vr, 3), help=HELP_RED)
     j4.metric("Compressibility Z of the state", fmt(Z, 4), help=HELP_Z)
     if T_K < Tc:
@@ -514,12 +514,12 @@ with _tab_0:
                 fig, ax = plt.subplots(figsize=(10, 5.2), dpi=120)
                 ax.plot(Vgrid[okr], Preal[okr], color=C_VDW, lw=2.6, label="Real gas (van der Waals)")
                 ax.plot(Vgrid, np.minimum(Pid, 3 * Pc), color=C_IDEAL, lw=2.0, ls="--",
-                        label="Ideal gas RT/V_m")
+                        label=r"Ideal gas $RT/V_m$")
                 ax.plot(Vm, P_bar, "*", color=C_USER, ms=14, zorder=5, label="Current state")
                 ax.set_ylim(0, 3 * Pc)
                 style_ax(ax, "Molar volume Vₘ (L/mol)", "Pressure P (bar)",
                          f"P–V at T = {T_K:.1f} K: real vs ideal")
-                ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+                style_legend(ax, fontsize=9, frameon=True)
                 fig.tight_layout()
                 show(fig, download_name="vdw_plot_1")
         else:
@@ -530,13 +530,13 @@ with _tab_0:
                 fig, ax = plt.subplots(figsize=(10, 5.0), dpi=120)
                 for idx, Tr_i in enumerate([0.9, 1.0, 1.2, 1.5, 2.0]):
                     ax.plot(Pr_z, z_stable_curve(Tr_i, Pr_z), color=ISO_COLORS[idx], lw=2.2,
-                            label=f"T_r = {Tr_i:g}")
+                            label=f"$T_r$ = {Tr_i:g}")
                 ax.axhline(1.0, color=C_IDEAL, ls="--", lw=1.6, label="Ideal gas (Z = 1)")
                 ax.plot(1, ZC, "o", color=C_CRIT, ms=9, label="Critical point (Z = 0.375)")
                 ax.plot(Pr, Z, "*", color=C_USER, ms=14, zorder=6,
                         label=f"Current state (Z = {Z:.3f})")
                 ax.set_ylim(0, 1.6)
-                style_ax(ax, "Reduced pressure P_r", "Compressibility Z = PV_m/(RT)",
+                style_ax(ax, r"Reduced pressure $P_r$", r"Compressibility $Z = P V_m / (RT)$",
                          "Compressibility factor against reduced pressure")
                 style_legend(ax, fontsize=8.5)
                 fig.tight_layout()
@@ -560,7 +560,7 @@ with _tab_0:
                     Pr_i = pr_iso(Vr_grid, Tr_i)
                     ok = (Pr_i > 0) & (Pr_i < 2.6)
                     ax.plot(Vr_grid[ok], Pr_i[ok], color=ISO_COLORS[idx % 8], lw=2.0,
-                            label=f"T_r = {Tr_i:g}")
+                            label=f"$T_r$ = {Tr_i:g}")
                 Tr_dome = np.linspace(0.6, 0.995, 60)
                 dome = [psat_reduced(float(t_)) for t_ in Tr_dome]
                 Pr_d = np.array([d_[0] for d_ in dome])
@@ -578,10 +578,9 @@ with _tab_0:
                 ax.plot(Vr, Pr, "*", color=C_USER, ms=14, zorder=7, label="Current state")
                 ax.set_xlim(0.4, 3.0)
                 ax.set_ylim(0, 2.6)
-                style_ax(ax, "Reduced molar volume V_r = Vₘ/V_c", "Reduced pressure P_r = P/P_c",
+                style_ax(ax, r"Reduced molar volume $V_r = V_m/V_c$", r"Reduced pressure $P_r = P/P_c$",
                          "Reduced isotherms with the coexistence dome")
-                ax.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor=p["border"],
-                          loc="upper right")
+                style_legend(ax, fontsize=8.5, frameon=True, loc="upper right")
                 fig.tight_layout()
                 show(fig, download_name="vdw_plot_3")
         else:
@@ -660,7 +659,7 @@ with _tab_0:
             with st.container(border=True):
                 fig, ax = plt.subplots(figsize=(10, 5.6), dpi=120)
                 ax.plot(Vx[okm], Pxc[okm], color=C_VDW, lw=2.6, label="Van der Waals isotherm")
-                ax.axhline(Pr_m, color=C_HEAD, lw=2.0, label=f"Maxwell line, P_r,sat = {Pr_m:.4f}")
+                ax.axhline(Pr_m, color=C_HEAD, lw=2.0, label=f"Maxwell line, $P_{{r,sat}}$ = {Pr_m:.4f}")
                 ax.fill_between(xg_r, pr_iso(xg_r, Tm), Pr_m, where=(yg_r >= 0),
                                 color=C_GREEN, alpha=0.35, label="Area above the line")
                 ax.fill_between(xg_r, pr_iso(xg_r, Tm), Pr_m, where=(yg_r < 0),
@@ -668,7 +667,7 @@ with _tab_0:
                 ax.plot([Vl_m, Vg_m], [Pr_m, Pr_m], "o", color=C_DOME, ms=8, zorder=5,
                         label="Liquid and vapour ends")
                 ax.set_ylim(-0.2, 2.0)
-                style_ax(ax, "Reduced volume V_r = Vₘ/V_c", "Reduced pressure P_r = P/P_c",
+                style_ax(ax, r"Reduced volume $V_r = V_m/V_c$", r"Reduced pressure $P_r = P/P_c$",
                          f"Equal-area construction at Tᵣ = {Tm:g}")
                 style_legend(ax, fontsize=8.5)
                 fig.tight_layout()
@@ -729,8 +728,7 @@ with _tab_0:
                     + ([tp[1]] if tp else [])
                 ax.set_ylim(min(low_vals) * 0.5, top)
                 style_ax(ax, "Temperature T (K)", "Pressure P (bar, log scale)", "P–T phase diagram")
-                ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"],
-                          loc="lower right")
+                style_legend(ax, fontsize=9, frameon=True, loc="lower right")
                 fig.tight_layout()
                 show(fig, download_name="vdw_plot_6")
             if not tp:
@@ -775,7 +773,7 @@ with _tab_0:
                     ax_.scatter([Tc], [yuser], s=160, marker="*", color=C_USER, zorder=4,
                                 label="Your constants")
                 style_ax(ax_, "Critical temperature T꜀ (K)", ylab)
-                ax_.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor=p["border"])
+                style_legend(ax_, fontsize=8.5, frameon=True)
             axT.set_title("P_c against T꜀", fontsize=11, fontweight="bold", color=C_HEAD)
             axV.set_title("V_c against T꜀", fontsize=11, fontweight="bold", color=C_HEAD)
             fig.tight_layout()
@@ -787,11 +785,11 @@ with _tab_0:
             for idx, Vr_i in enumerate([0.5, 0.75, 1.0, 1.5, 2.0]):
                 ax.plot(Tr_iso, pr_iso(Vr_i, Tr_iso), color=ISO_COLORS[idx * 2 % 8], lw=2.2,
                         label=f"V_r = {Vr_i:g}")
-            ax.axvline(1.0, color=C_CRIT, ls=":", lw=1.4, label="T_r = 1")
+            ax.axvline(1.0, color=C_CRIT, ls=":", lw=1.4, label=r"$T_r = 1$")
             ax.axhline(1.0, color=C_CRIT, ls=":", lw=1.0)
             ax.plot(1, 1, "o", color=C_CRIT, ms=10, zorder=5)
             ax.set_ylim(-0.5, 3.0)
-            style_ax(ax, "Reduced temperature Tᵣ = T/T_c", "Reduced pressure P_r = P/P_c",
+            style_ax(ax, r"Reduced temperature $T_r = T/T_c$", r"Reduced pressure $P_r = P/P_c$",
                      "Reduced isochores (constant V_r) through the critical point")
             style_legend(ax, fontsize=8.5)
             fig.tight_layout()
@@ -848,14 +846,14 @@ with _tab_1:
             axi.set_ylim(0, 3 * Pc)
             style_ax(axi, "Molar volume Vₘ (L/mol)", "Pressure P (bar)",
                      "Pressure against volume during compression")
-            axi.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+            style_legend(axi, fontsize=9, frameon=True)
             fig.tight_layout()
             show(fig, download_name="vdw_plot_9")
         st.markdown(results_table(["Quantity", "Value"], [
             ("Piston molar volume Vₘ (L/mol)", [f"{Vp:.4f}"], True),
             ("Pressure on the piston P (bar)", [f"{Pp_bar:.4f}"], True),
             ("Total volume V = n·V_m (L)", [f"{n_mol * Vp:.4f}"], False),
-            ("Compressibility Z = PV_m/(RT)", [f"{Pp_bar * Vp / (R * T_K):.4f}"], False),
+            (r"Compressibility $Z = P V_m / (RT)$", [f"{Pp_bar * Vp / (R * T_K):.4f}"], False),
         ]), unsafe_allow_html=True)
         st.caption("If the pressure on the piston is negative, the gas is under tension, which a "
                    "real gas cannot sustain in equilibrium. Such points are not drawn.")
@@ -884,7 +882,7 @@ with _tab_1:
             axu.plot(r_rel, U_lj, color=C_HEAD, lw=2.6)
             axu.axhline(0, color="gray", lw=1)
             axu.set_ylim(-1.2, 1.5)
-            axu.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"], loc="upper right")
+            style_legend(axu, fontsize=9, frameon=True, loc="upper right")
 
             axb.set_facecolor(C_PANEL)
             axb.add_patch(Rectangle((0.0, 0.0), S_box, S_box, fill=False, lw=2.5, ec=C_HEAD))
@@ -929,7 +927,7 @@ with _tab_1:
             ax.axvline(T_inv, color=C_CRIT, ls=":", lw=1.8, label=f"T_inv = {T_inv:.1f} K")
             ax.axvline(T_K, color=C_USER, ls="--", lw=1.2, label=f"Current T = {T_K:.0f} K")
             style_ax(ax, "Temperature T (K)", "μ_JT (K/bar)", "Joule–Thomson coefficient")
-            ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+            style_legend(ax, fontsize=9, frameon=True)
             fig.tight_layout()
             show(fig, download_name="vdw_plot_11")
         jt_rows, jt_names, jt_tinv, jt_colors = [], [], [], []
@@ -977,7 +975,7 @@ with _tab_2:
             ax.axvline(T_K, color=C_USER, ls="--", lw=1.2, label=f"Current T = {T_K:.0f} K")
             style_ax(ax, "Temperature T (K)", "Residual function (J/mol)",
                      f"Departure functions at Vₘ = {Vm:.4f} L/mol")
-            ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+            style_legend(ax, fontsize=9, frameon=True)
             fig.tight_layout()
             show(fig, download_name="vdw_plot_13")
         U_state = -a / Vm * BAR_L_TO_J
@@ -1009,7 +1007,7 @@ with _tab_2:
             ax.set_ylim(0.8, 4.0)
             style_ax(ax, "Temperature T (K)", "(C_p − C_v) / R",
                      f"Heat-capacity difference at Vₘ = {Vm:.4f} L/mol")
-            ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+            style_legend(ax, fontsize=9, frameon=True)
             fig.tight_layout()
             show(fig, download_name="vdw_plot_14")
         den_s = 1.0 - 2 * a * (Vm - b) ** 2 / (R * T_K * Vm**3)
@@ -1056,7 +1054,7 @@ with _tab_2:
                 ax.set_ylim(0, float(np.nanmax(Pfull[okf])) * 1.1)
                 style_ax(ax, "Molar volume Vₘ (L/mol)", "Pressure P (bar)",
                          f"Isothermal change at T = {T_K:.0f} K")
-                ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+                style_legend(ax, fontsize=9, frameon=True)
                 fig.tight_layout()
                 show(fig, download_name="vdw_plot_15")
             st.markdown(results_table(["Quantity", "Value"], [
@@ -1103,7 +1101,7 @@ with _tab_2:
                 ax.set_ylim(0, 3 * Pc)
                 style_ax(ax, "Molar volume Vₘ (L/mol)", "Pressure P (bar)",
                          "Isotherm and adiabat from the same starting state")
-                ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+                style_legend(ax, fontsize=9, frameon=True)
                 fig.tight_layout()
                 show(fig, download_name="vdw_plot_16")
             st.markdown(results_table(["Quantity", "Isothermal", "Adiabatic"], [
@@ -1159,7 +1157,7 @@ with _tab_2:
                             va="bottom")
                 style_ax(ax, "Molar volume Vₘ (L/mol)", "Pressure P (bar)",
                          f"Carnot cycle, T_h = {T_K:.0f} K, T꜀ = {Tcold:.0f} K")
-                ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+                style_legend(ax, fontsize=9, frameon=True)
                 fig.tight_layout()
                 show(fig, download_name="vdw_plot_17")
             st.markdown(results_table(["Quantity", "Value"], [
@@ -1218,7 +1216,7 @@ with _tab_2:
                             va="bottom")
                 style_ax(ax, "Molar volume Vₘ (L/mol)", "Pressure P (bar)",
                          f"Otto cycle, r = {r_c:.1f}, T₃/T₂ = {ratio_T:.2f}")
-                ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+                style_legend(ax, fontsize=9, frameon=True)
                 fig.tight_layout()
                 show(fig, download_name="vdw_plot_18")
             st.markdown(results_table(["Quantity", "Value"], [
@@ -1256,7 +1254,7 @@ with _tab_3:
             axs.plot(Vm, P_bar, "*", color=C_USER, ms=14, zorder=5, label="Current state")
             axs.set_ylim(0, 3 * Pc)
             style_ax(axs, "Molar volume Vₘ (L/mol)", "Pressure P (bar)", "Isotherm coloured by stability")
-            axs.legend(fontsize=8.5, frameon=True, facecolor="white", edgecolor=p["border"])
+            style_legend(axs, fontsize=8.5, frameon=True)
             kap = np.where(stb, -1.0 / (Vs_ * np.where(stb, ds_, np.nan)), np.nan)
             axk.semilogy(Vs_, kap, color=C_VDW, lw=2.0)
             style_ax(axk, "Molar volume Vₘ (L/mol)", "κ_T (1/bar, log scale)",
@@ -1299,7 +1297,7 @@ with _tab_3:
                 fig, ax = plt.subplots(figsize=(10, 5.0), dpi=120)
                 ax.loglog(arr16[:, 0], arr16[:, 1], "o", color=C_VDW, ms=6,
                           label="Density difference (reduced)")
-                ax.loglog(arr16[:, 0], arr16[:, 2], "s", color=C_ORANGE, ms=6, label="|P_r,sat − 1|")
+                ax.loglog(arr16[:, 0], arr16[:, 2], "s", color=C_ORANGE, ms=6, label=r"$|P_{r,sat} - 1|$")
                 xr = np.logspace(-3, -0.7, 50)
                 ax.loglog(xr, 2.0 * xr**0.5, "--", color=C_VDW, lw=1.4, label="Slope 1/2 (reference)")
                 ax.loglog(xr, xr, "--", color=C_ORANGE, lw=1.4, label="Slope 1 (reference)")
@@ -1338,10 +1336,10 @@ with _tab_3:
                 axr.plot(Vr_cs[okc], Pr_cs[okc], color=ISO_COLORS[idx], lw=2.0,
                          label=nm.split(" (")[0])
             style_ax(axd, "Molar volume Vₘ (L/mol)", "Pressure P (bar)", "Real units")
-            style_ax(axr, "Reduced volume V_r", "Reduced pressure P_r", "Reduced units: curves collapse")
+            style_ax(axr, r"Reduced volume $V_r$", r"Reduced pressure $P_r$", "Reduced units: curves collapse")
             axd.set_ylim(0, 400)
             axr.set_ylim(0, 2.6)
-            axd.legend(fontsize=7.5, frameon=True, facecolor="white", edgecolor=p["border"])
+            style_legend(axd, fontsize=7.5, frameon=True)
             fig.tight_layout()
             show(fig, download_name="vdw_plot_21")
         rows17 = []
@@ -1430,7 +1428,7 @@ with _tab_3:
             ax.plot(P_bar, Z, "*", color=C_USER, ms=14, zorder=5, label="Current state (vdW)")
             ax.set_ylim(0, 1.6)
             style_ax(ax, "Pressure P (bar)", "Compressibility Z", f"Z against P at T = {T_K:.0f} K")
-            ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+            style_legend(ax, fontsize=9, frameon=True)
             fig.tight_layout()
             show(fig, download_name="vdw_plot_23")
         st.markdown(results_table(["Model", "Z at the current state"], [
@@ -1485,7 +1483,7 @@ with _tab_3:
             ax.set_ylim(0, 3 * Pc)
             style_ax(ax, "Molar volume Vₘ (L/mol)", "Pressure P (bar)",
                      "Measured points against the model isotherm")
-            ax.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+            style_legend(ax, fontsize=9, frameon=True)
             fig.tight_layout()
             show(fig, download_name="vdw_plot_24")
 
@@ -1517,7 +1515,7 @@ with _tab_3:
                         label=f"Boyle temperature = {T_boyle:.1f} K")
             axB.axvline(T_K, color=C_USER, ls="--", lw=1.2, label=f"Current T = {T_K:.0f} K")
             style_ax(axB, "Temperature T (K)", "B (cm³/mol)", "Second virial coefficient")
-            axB.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+            style_legend(axB, fontsize=9, frameon=True)
             axZ.plot(1.0 / Vz21[ok21], Zex21[ok21], color=C_VDW, lw=2.4, label="Exact van der Waals Z")
             axZ.plot(1.0 / Vz21, Zvi21, color=C_ORANGE, lw=2.0, ls="--", label="Virial, first order")
             axZ.axhline(1.0, color=C_IDEAL, lw=1.0)
@@ -1525,7 +1523,7 @@ with _tab_3:
             axZ.set_ylim(0, 1.6)
             style_ax(axZ, "1 / molar volume (L⁻¹·mol)", "Compressibility Z",
                      f"Z against 1/V_m at T = {T_K:.0f} K")
-            axZ.legend(fontsize=9, frameon=True, facecolor="white", edgecolor=p["border"])
+            style_legend(axZ, fontsize=9, frameon=True)
             fig.tight_layout()
             show(fig, download_name="vdw_plot_25")
         st.markdown(results_table(["Quantity", "Value"], [

@@ -756,7 +756,7 @@ with section("Setup", "Input",
              "Choose 1D (line) or 2D (plane), how many balls, a preset, or randomize the "
              "table. Presets and the Randomize and Reset buttons apply immediately.",
              expanded=True):
-    c1, c2, c3 = st.columns([1.3, 1, 1.7])
+    c1, c2, c3 = st.columns([1.2, 0.58, 2.0])
 
     mode = c1.radio(
         "Simulation",
@@ -819,6 +819,7 @@ column_config = {
         max_value=20.0,
         step=0.01,
         format="%.2f",
+        width="small",
     ),
     COL_R: st.column_config.NumberColumn(
         COL_R,
@@ -826,6 +827,7 @@ column_config = {
         max_value=3.0,
         step=0.01,
         format="%.2f",
+        width="small",
     ),
     COL_X: st.column_config.NumberColumn(
         COL_X,
@@ -833,6 +835,7 @@ column_config = {
         max_value=15.0,
         step=0.01,
         format="%.2f",
+        width="small",
     ),
     COL_Y: st.column_config.NumberColumn(
         COL_Y,
@@ -840,6 +843,7 @@ column_config = {
         max_value=15.0,
         step=0.01,
         format="%.2f",
+        width="small",
     ),
     COL_VX: st.column_config.NumberColumn(
         COL_VX,
@@ -847,6 +851,7 @@ column_config = {
         max_value=15.0,
         step=0.01,
         format="%.2f",
+        width="small",
     ),
     COL_VY: st.column_config.NumberColumn(
         COL_VY,
@@ -854,6 +859,7 @@ column_config = {
         max_value=15.0,
         step=0.01,
         format="%.2f",
+        width="small",
     ),
 }
 
@@ -875,7 +881,7 @@ with section("Ball inputs", "Input",
         shown,
         column_config=column_config,
         num_rows="fixed",
-        width="stretch",
+        width="content",
         key=(
             f"col_editor_{int(is2d)}_{n}_"
             f"{st.session_state['col_ver']}"
@@ -1030,7 +1036,7 @@ if sim is not None:
         P_init, V_init = state_at_time(sim, 0.0, com_frame=False)
         lim0, s0, rd0 = make_geometry([P_init], [V_init], m, r, is2d, walls=walls)
         with st.container(border=True):
-            fig_c0, ax_c0 = plt.subplots(figsize=(7.2, 5.0) if is2d else (10.0, 3.4), dpi=120)
+            fig_c0, ax_c0 = plt.subplots(figsize=(6.0, 4.0) if is2d else (9.2, 2.3), dpi=120)
             draw_scene(ax_c0, P_init, V_init, m, r, is2d, "Initial setup (t = 0.00 s)", lim0, s0, rd0, walls=walls)
             fig_c0.tight_layout()
             show(fig_c0, download_name="collisions_diagram")
@@ -1081,7 +1087,7 @@ if sim is not None:
                  "The event log keeps its own books: every collision records the momentum "
                  "impulse it applied and the kinetic energy it removed. Adding those up "
                  "must reproduce the total change between the first and last frame.",
-                 expanded=False):
+                 expanded=True):
         D_dim = 2 if is2d else 1
         imp_sum = np.zeros(D_dim)
         for ev_ in sim["events"]:
@@ -1277,7 +1283,7 @@ with _tab_1:
     with section("2. Results table", "Core",
                  "Before and after velocities, momenta and kinetic energies for every ball, "
                  "with the number of collisions, the energy lost and the restitution check at "
-                 "the bottom.", expanded=False):
+                 "the bottom.", expanded=True):
         if not show_table:
             off_msg("Results table")
         elif sim is None:
@@ -1486,7 +1492,7 @@ with _tab_2:
     with section("3. Collision log and download", "Important",
                  "Every collision in order: the time, the participants, the contact point, the "
                  "measured restitution and the energy lost, with a CSV download.",
-                 expanded=False):
+                 expanded=True):
         if not show_log:
             off_msg("Collision log")
         elif sim is None:
@@ -1576,7 +1582,7 @@ with _tab_3:
     with section("4. Motion graphs", "Supporting",
                  "Position against time (1D) or the paths (2D), and the total kinetic energy "
                  "over the run, with every collision marked.",
-                 expanded=False):
+                 expanded=True):
         if not show_graphs:
             off_msg("Motion graphs")
         elif sim is None:
@@ -1591,7 +1597,7 @@ with _tab_3:
                 fig, (ax1, ax2) = plt.subplots(
                     2,
                     1,
-                    figsize=(9, 6.2),
+                    figsize=(8.2, 4.6),
                     sharex=True,
                     dpi=120,
                 )
@@ -1599,7 +1605,7 @@ with _tab_3:
                 fig, (ax_xy, ax2) = plt.subplots(
                     2,
                     1,
-                    figsize=(8, 9.5),
+                    figsize=(7.6, 6.8),
                     dpi=120,
                 )
 
@@ -1796,7 +1802,7 @@ with _tab_3:
 with _tab_4:
     with section("Full equation list", "Optional",
                  "Every equation used on this page: momentum conservation, the restitution "
-                 "law and the impact-time condition.", expanded=False):
+                 "law and the impact-time condition.", expanded=True):
         st.latex(
             r"\sum_i m_i \vec u_i = \sum_i m_i \vec v_i "
             r"\quad \text{(momentum is conserved in ball-ball impacts)}"

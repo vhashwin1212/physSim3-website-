@@ -274,11 +274,11 @@ with in_col:
 
         c_t1, c_t2, c_t3 = st.columns(3)
         with c_t1:
-            show_env = st.checkbox("Show single-slit envelope", value=_qp_env, key="ds_env")
+            show_env = st.checkbox("Single-slit envelope", value=_qp_env, key="ds_env")
         with c_t2:
-            show_sa = st.checkbox("Overlay small-angle approx", value=_qp_sa, key="ds_sa")
+            show_sa = st.checkbox("Small-angle approx", value=_qp_sa, key="ds_sa")
         with c_t3:
-            white_mode = st.checkbox("White-light RGB screen", value=_qp_white, key="ds_white")
+            white_mode = st.checkbox("White-light RGB", value=_qp_white, key="ds_white")
 
 # Guard physical constraint a <= d and clamp probe to screen
 if a_um > d_um:
@@ -371,7 +371,7 @@ with preview_slot:
 
     k1, k2, k3 = st.columns(3)
     k1.metric("Fringe Δy", f"{dy_mm:.2f} mm" if n_slits > 1 else "—")
-    k2.metric("Central 2λL/a", f"{w0_mm:.2f} mm")
+    k2.metric("Central width", f"{w0_mm:.2f} mm")
     k3.metric("d / a ratio", f"{ratio_da:.2f}")
 
 # ----------------------------------------------------------------
