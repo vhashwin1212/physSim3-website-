@@ -29,12 +29,20 @@ C_QUAD = "#2563EB"     # blue: quadratic drag
 
 EXTRA_CSS = """
 <style>
-.big-card {background:var(--secondary-background-color, #111827); border-radius:12px; padding:14px 16px;
-           border:1px solid rgba(148,163,184,0.25); border-left-width:6px; margin-bottom:8px;}
+.big-card {--card-accent:#38BDF8; background:rgba(15,23,42,0.72);
+           background:linear-gradient(145deg, color-mix(in srgb, var(--card-accent) 17%, transparent), rgba(15,23,42,0.34));
+           border-radius:16px; padding:16px 17px;
+           border:1px solid color-mix(in srgb, var(--card-accent) 38%, transparent);
+           border-left:5px solid var(--card-accent); margin-bottom:8px;
+           backdrop-filter:blur(16px) saturate(145%); -webkit-backdrop-filter:blur(16px) saturate(145%);
+           box-shadow:inset 0 1px 0 rgba(255,255,255,0.16), 0 10px 24px rgba(2,8,23,0.14);
+           transition:transform 180ms ease, box-shadow 180ms ease;}
+.big-card:hover {transform:translateY(-2px); box-shadow:inset 0 1px 0 rgba(255,255,255,0.2), 0 14px 28px rgba(2,8,23,0.2);}
 .big-card .title {font-weight:700; font-size:1.05rem;}
 .big-card .value {font-size:1.9rem; font-weight:800; color:inherit; line-height:1.2;}
 .big-card .sub {color:#94A3B8; font-size:0.9rem; margin-bottom:8px;}
 .big-card .row {font-size:0.98rem; line-height:1.7; color:inherit;}
+@media (prefers-reduced-motion: reduce) {.big-card {transition:none;} .big-card:hover {transform:none;}}
 @media (max-width: 640px) {
   .big-card .value {font-size:1.5rem;}
 }
@@ -390,7 +398,7 @@ def big_card(col, title, color, total_range, first, n_bounces):
     first = first or {}
     col.markdown(
         f"""
-<div class="big-card" style="border-left-color:{color};">
+<div class="big-card" style="--card-accent:{color}; border-left-color:{color};">
   <div class="title" style="color:{color};">{title}</div>
   <div class="value">{total_range:.2f} m</div>
   <div class="sub">total range, {n_bounces} bounce(s)</div>
