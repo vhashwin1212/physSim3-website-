@@ -291,12 +291,40 @@ def _build_css(p: dict[str, str]) -> str:
         border-radius: 14px !important;
         overflow: hidden;
     }}
-    [data-testid="stMetric"] {{
-        background: {p['surface_alt']} !important;
-        border: 1px solid {p['border']} !important;
-        border-radius: 10px !important;
-        padding: 8px 8px !important;
+    /* Liquid-glass summary cards: consistent treatment across every simulation. */
+    [data-testid="stHorizontalBlock"] > [data-testid="column"] [data-testid="stMetric"] {{
+        position: relative;
+        isolation: isolate;
+        background: linear-gradient(145deg, rgba(56, 189, 248, 0.15), rgba(56, 189, 248, 0.045)) !important;
+        border: 1px solid rgba(56, 189, 248, 0.28) !important;
+        border-radius: 14px !important;
+        padding: 12px 10px !important;
         text-align: center !important;
+        backdrop-filter: blur(16px) saturate(145%);
+        -webkit-backdrop-filter: blur(16px) saturate(145%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 22px rgba(2, 8, 23, 0.10);
+        transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+        overflow: hidden;
+    }}
+    [data-testid="stHorizontalBlock"] > [data-testid="column"]:nth-child(2) [data-testid="stMetric"] {{
+        background: linear-gradient(145deg, rgba(167, 139, 250, 0.16), rgba(167, 139, 250, 0.045)) !important;
+        border-color: rgba(167, 139, 250, 0.30) !important;
+    }}
+    [data-testid="stHorizontalBlock"] > [data-testid="column"]:nth-child(3) [data-testid="stMetric"] {{
+        background: linear-gradient(145deg, rgba(245, 158, 11, 0.16), rgba(245, 158, 11, 0.045)) !important;
+        border-color: rgba(245, 158, 11, 0.30) !important;
+    }}
+    [data-testid="stHorizontalBlock"] > [data-testid="column"]:nth-child(4) [data-testid="stMetric"] {{
+        background: linear-gradient(145deg, rgba(16, 185, 129, 0.15), rgba(16, 185, 129, 0.045)) !important;
+        border-color: rgba(16, 185, 129, 0.30) !important;
+    }}
+    [data-testid="stMetric"]:hover {{
+        transform: translateY(-2px);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.24), 0 12px 26px rgba(2, 8, 23, 0.16);
+    }}
+    @media (prefers-reduced-motion: reduce) {{
+        [data-testid="stMetric"] {{ transition: none; }}
+        [data-testid="stMetric"]:hover {{ transform: none; }}
     }}
     [data-testid="stMetricLabel"],
     [data-testid="stMetricLabel"] p {{
