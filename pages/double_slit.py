@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
-from matplotlib.patches import FancyArrowPatch, Rectangle
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 
 from lib.ui import (
     add_download, apply_css, check_mark, fmt, get_palette, page_header,
@@ -326,8 +326,15 @@ p_dphi_deg = float(np.degrees(p_dphi[0]) % 360.0)
 # Live optical bench mini-preview in right column
 with preview_slot:
     fig_pv, ax = plt.subplots(figsize=(5.6, 4.8))
-    fig_pv.patch.set_facecolor(PAL["surface"])
-    ax.set_facecolor(PAL["bg"])
+    # Let the app's page surface show through, with a faint glass panel behind the bench.
+    fig_pv.patch.set_alpha(0)
+    ax.set_facecolor((0, 0, 0, 0))
+    ax.add_patch(FancyBboxPatch(
+        (0.015, -0.69), 0.97, 1.43,
+        boxstyle="round,pad=0.012,rounding_size=0.035",
+        facecolor=PAL["surface"], edgecolor=PAL["grid"],
+        linewidth=1.0, alpha=0.28, zorder=0,
+    ))
 
     x_src, x_slit, x_scr = 0.08, 0.36, 0.90
     ax.axhline(0, xmin=0.05, xmax=0.94, color=PAL["muted"], ls="--", lw=0.9, alpha=0.6)
@@ -337,23 +344,38 @@ with preview_slot:
     for frac in np.linspace(0.14, 0.31, 4):
         ax.plot([frac, frac], [-0.45, 0.45], color=wf_col, lw=1.6, alpha=0.5)
 
-    # Laser box
-    ax.add_patch(Rectangle((0.02, -0.14), 0.09, 0.28, facecolor=PAL["primary"], alpha=0.25, edgecolor=wf_col, lw=1.4))
+    # Laser housing: translucent body with a crisp illuminated rim.
+    ax.add_patch(Rectangle(
+        (0.02, -0.14), 0.09, 0.28,
+        facecolor=PAL["primary"], alpha=0.16,
+        edgecolor=wf_col, linewidth=1.5, zorder=3,
+    ))
+    ax.plot([0.035, 0.095], [0.105, 0.105], color="white", alpha=0.42, lw=1.0, zorder=4)
 
-    # Slit barrier
+    # Slit barrier: softened glass-like body; openings remain fully clear.
     show_n = min(n_slits, 7)
     slit_ys = np.array([0.0]) if show_n == 1 else np.linspace(-0.38, 0.38, show_n)
-    ax.add_patch(Rectangle((x_slit - 0.015, -0.62), 0.03, 1.24, facecolor="#475569", edgecolor="none"))
+    ax.add_patch(Rectangle(
+        (x_slit - 0.015, -0.62), 0.03, 1.24,
+        facecolor="#64748b", alpha=0.34,
+        edgecolor=PAL["grid"], linewidth=0.8, zorder=2,
+    ))
     for sy in slit_ys:
         ax.add_patch(Rectangle((x_slit - 0.018, sy - 0.045), 0.036, 0.09, facecolor=PAL["bg"], edgecolor="none"))
 
-    # Rays to probe
+    # Rays to probe: a soft translucent glow under a sharper core line.
     yp_norm = 0.48 * (y_probe_eff / y_max)
     for sy in slit_ys:
-        ax.plot([x_slit + 0.015, x_scr], [sy, yp_norm], color=wf_col, lw=1.1, alpha=0.72)
+        ax.plot([x_slit + 0.015, x_scr], [sy, yp_norm], color=wf_col, lw=4.0, alpha=0.10, zorder=3)
+        ax.plot([x_slit + 0.015, x_scr], [sy, yp_norm], color=wf_col, lw=1.25, alpha=0.88, zorder=4)
 
-    # Screen & probe dot
-    ax.add_patch(Rectangle((x_scr, -0.62), 0.022, 1.24, facecolor="#334155", edgecolor="none"))
+    # Observation screen: translucent glass strip with a bright edge.
+    ax.add_patch(Rectangle(
+        (x_scr, -0.62), 0.022, 1.24,
+        facecolor="#64748b", alpha=0.30,
+        edgecolor=PAL["grid"], linewidth=0.9, zorder=3,
+    ))
+    ax.plot([x_scr + 0.022, x_scr + 0.022], [-0.60, 0.60], color="white", alpha=0.38, lw=0.8, zorder=4)
     ax.scatter([x_scr], [yp_norm], s=55, color=wf_col, edgecolor="white", linewidth=0.8, zorder=5)
 
     max_theta_deg = float(np.degrees(np.arctan((y_max * 1e-3) / L_m)))
