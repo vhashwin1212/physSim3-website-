@@ -325,7 +325,7 @@ p_dphi_deg = float(np.degrees(p_dphi[0]) % 360.0)
 
 # Live optical bench mini-preview in right column
 with preview_slot:
-    fig_pv, ax = plt.subplots(figsize=(5.6, 3.3))
+    fig_pv, ax = plt.subplots(figsize=(5.6, 4.8))
     fig_pv.patch.set_facecolor(PAL["surface"])
     ax.set_facecolor(PAL["bg"])
 
